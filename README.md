@@ -1,108 +1,248 @@
-# StudioErinn — 前端 + 圖片/音樂/影片轉檔（單一伺服器版本）
+# StudioErinn — 圖片 / 音樂 / 影片轉檔工具
 
-跟你原本 `imageOptimizer` 的做法一樣：Express 同時 serve 前端靜態頁面跟轉檔 API，
-**只有一個 process、一個 port、一個終端機**，`app.js`、`server.js` 就放在最外層，
-跟 `imageOptimizer` 原本的樣子一致。
+使用者上傳圖片、音樂或影片，選擇要壓縮或轉成指定格式，系統處理後回傳新檔案，並顯示原始大小、處理後大小與節省比例，提供預覽與下載連結。前端與轉檔 API 由同一個 Express 伺服器提供，單一 process、單一 port 即可運作。
+
+## 技術棧
+
+- Node.js + Express — API server
+- formidable — 接收檔案上傳
+- sharp — 圖片壓縮、縮放、轉檔
+- heic-convert — HEIC/HEIF 圖片解碼
+- fluent-ffmpeg + ffmpeg-static + ffprobe-static — 音樂、影片轉檔
+- dotenv — 管理環境變數
+- cors — 跨網域請求支援
+- Vite + React — 前端介面
+
+## 安裝
+
+```bash
+npm run install:all
+```
+
+> ⚠️ 請用 `npm run install:all`，不要單純 `npm install`。單純 `npm install` 只會裝到
+> 根目錄的後端依賴，不會進到 `frontend/` 裝前端依賴（vite 等），`npm start` 會在
+> build 前端那一步失敗（`vite: command not found`）。
+
+## 啟動
+
+```bash
+# 一般模式（自動先 build 前端，再啟動伺服器）
+npm start
+
+# 開發模式（分頁 1：API，改 routes/ 自動重啟）
+npm run dev
+
+# 開發模式（分頁 2：前端 dev server，熱更新）
+npm run dev:frontend
+```
+
+啟動後開瀏覽器輸入 `http://localhost:3001`。
+
+> ⚠️ 請直接在網址列輸入，不要用「開啟檔案」的方式打開 `index.html`，否則前端會找不到後端 API。
+
+開發模式下前端在 5173、API 在 3001，需要在 `frontend/.env` 打開
+`VITE_MEDIA_API_URL=http://localhost:3001`（`.env.example` 已寫好、註解掉了）。
 
 ## 專案結構
 
 ```
 studioerinn/
-├── package.json      # 依賴 + 指令（install:all / build / start）
-├── server.js          # 進入點
-├── app.js             # 路由組裝：靜態檔案 + /images /audio /videos API
-├── routes/            # 三個轉檔功能的路由邏輯
-├── public/            # 前端 build 完的產物會複製到這裡（gitignore，執行 build 才會出現）
-├── uploads/            # 上傳暫存
-├── output/             # 轉檔輸出
-├── .env
-└── frontend/           # 前端原始碼（Vite + React），只是「build 的輸入」，不是另一個要啟動的服務
+├── server.js           # 啟動伺服器
+├── app.js              # 組裝 middleware 與路由
+├── routes/
+│   ├── images.js        # 圖片上傳、壓縮、轉檔的路由與邏輯
+│   ├── audio.js         # 音樂上傳、轉檔的路由與邏輯
+│   └── videos.js        # 影片上傳、壓縮、轉檔的路由與邏輯
+├── public/              # 前端 build 完的產物（gitignore，執行 build 才會出現）
+├── uploads/             # formidable 暫存區（處理完自動刪除）
+├── output/              # 處理完成的檔案
+├── frontend/             # 前端原始碼（Vite + React），build 後輸出到 public/
+└── .env
 ```
 
-`app.js`、`server.js`、`routes/` 都在最外層，跟你原本 `imageOptimizer` 的樣子一樣。
-`frontend/` 是前端的**原始碼**，不是一個要另外啟動的服務——它只在 `npm run build`
-時被編譯成靜態檔案、複製進 `public/`，之後就跟 `imageOptimizer` 原本的 `public/`
-資料夾一樣，被 Express 直接 serve 出去。
-
-## 這次更新：HEIC 支援 + 拿掉瀏覽器處理模式
-
-- **新增 HEIC/HEIF 轉檔**：`routes/images.js` 用 `heic-convert`（底層是 WASM 版的 libheif，沒有原生二進位檔的平台相容性問題）先把 HEIC 解碼成 JPEG buffer，再交給既有的 sharp pipeline 處理成 WebP/JPEG/PNG。判斷是不是 HEIC 檔案時，除了看 mimetype，也用副檔名 `.heic`/`.heif` 輔助判斷（瀏覽器對 HEIC 的 mimetype 標示不穩定，Chrome 常常直接送 `application/octet-stream`）。已實測：用 Python 產生一張真正的 HEIC 測試圖，成功轉成 WebP/JPEG/PNG，下載回來的檔案用 `file` 指令驗證過是合法圖片、尺寸吻合。
-- **拿掉圖片壓縮頁的「瀏覽器處理」模式**：`ImageCompress.tsx` 現在只保留伺服器處理，Canvas 相關程式碼已全部移除。頁面上方會即時顯示伺服器連線狀態。
-
-## 版面已換成新設計
-
-前端版面(Header、Footer、首頁、三個轉檔工具頁)已經改成你 Replit 專案裡的版型：白底、slate/indigo 配色、首頁多了即時搜尋功能。網址也跟著改了：
-
-- 圖片壓縮：`/compress`（原本是 `/tools/image-compress`）
-- 音樂轉檔：`/music`（原本是 `/tools/music-convert`）
-- 影片轉檔：`/video`（原本是 `/tools/video-convert`）
-
-**後端完全沒動**——`server.js`、`app.js`、`routes/` 都是原本實測過能動的那份，只是前端呼叫的網址、參數name 有跟著新版面調整過（例如音樂轉檔原本 Replit 版用 `bitrate`，改回我們後端實際支援的 `quality`）。已經重新整套實測過一次：三個 API 都回應 201、轉檔成功。
-
-## 第一次使用
-
-```bash
-# 1. 一次裝好所有依賴（自己的 + frontend/ 的）
-npm run install:all
-
-# 2. 啟動（會自動先 build 前端，再啟動伺服器）
-npm start
-```
-
-打開 http://localhost:3001 就能看到完整網站，圖片/音樂/影片轉檔功能都在同一個網址下運作。
-
-### ⚠️ 常見錯誤：只打 `npm install`（漏了 `run install:all`）
-
-如果你打的是單純的 `npm install`（不是 `npm run install:all`），只會裝到根目錄自己的
-依賴（express、sharp 這些後端套件），**不會**進到 `frontend/` 資料夾裡幫你裝 `vite`
-等前端依賴。這時候 `npm start` 會在 build 前端那一步失敗：
+## 環境變數說明（.env）
 
 ```
-sh: vite: command not found
-```
-
-而且因為指令是用 `&&` 串接的，前面 build 失敗，後面的 `node server.js` 根本不會被執行到，
-伺服器完全沒啟動，網頁自然打不開。解法就是改跑 `npm run install:all`，把兩邊的依賴都裝好。
-
-### 已經實測驗證過
-
-- ✅ 從完全乾淨的狀態（沒有 `node_modules`、沒有 `public/`、沒有 `dist/`）
-  跑 `npm run install:all` → `npm start`，全自動 build + 啟動成功
-- ✅ 首頁 `GET /` → 200
-- ✅ `POST /images/process` 實測轉檔成功（JPG→WebP，省 88.5%）
-
-## 之後改了程式碼要怎麼重新套用
-
-改了前端程式碼後，**重新執行 `npm start` 就會自動重新 build**（`start` 內建先跑
-`npm run build`）。如果只是要重啟伺服器、前端沒有改動，可以直接：
-
-```bash
-node server.js
-```
-
-## 如果想要即時看到前端改動（開發用，非必要）
-
-正式使用完全不需要這個，但如果你想一邊改前端一邊即時預覽（Vite 的熱更新）：
-
-```bash
-npm run dev            # 分頁 1：跑 API（nodemon，改 routes/ 會自動重啟）
-npm run dev:frontend   # 分頁 2：跑 Vite dev server（http://localhost:5173，改了馬上看到）
-```
-
-這時候前端在 5173、API 在 3001，是不同 origin，要在 `frontend/.env` 打開
-`VITE_MEDIA_API_URL=http://localhost:3001` 這行（`.env.example` 裡已經寫好、註解掉了）。
-這只是開發模式的方便做法，跟正式使用（`npm start`）互不影響。
-
-## 環境變數（`.env`）
-
-```
-PORT=3001                  # 伺服器 port（前端跟 API 都是這個 port）
+PORT=3001                  # 伺服器埠號，前端跟 API 都是這個 port
 UPLOAD_DIR=./uploads       # 上傳暫存目錄
-OUTPUT_DIR=./output        # 轉檔輸出目錄
-MAX_IMAGE_SIZE_MB=5        # 圖片單檔上限
-MAX_AUDIO_SIZE_MB=100      # 音樂單檔上限
-MAX_VIDEO_SIZE_MB=200      # 影片單檔上限
+OUTPUT_DIR=./output        # 處理結果目錄
+MAX_IMAGE_SIZE_MB=5        # 圖片單檔上限（MB）
+MAX_AUDIO_SIZE_MB=300      # 音樂單檔上限（MB）
+MAX_VIDEO_SIZE_MB=2048     # 影片單檔上限（MB）
 ```
+
+## API
+
+### GET /health
+
+確認整體服務是否正常啟動。
+
+```bash
+curl http://localhost:3001/health
+```
+
+回應：
+
+```json
+{
+  "status": "ok",
+  "service": "media-converter",
+  "resources": ["images", "audio", "videos"]
+}
+```
+
+各資源也各自提供獨立的健康檢查：`GET /images/health`、`GET /audio/health`、`GET /videos/health`。
+
+---
+
+### POST /images/process
+
+上傳圖片並進行壓縮或轉檔，使用 `multipart/form-data`。
+
+| 欄位 | 類型 | 必填 | 說明 |
+|---|---|---|---|
+| `image` | file | ✅ | 上傳的圖片（支援 JPG / PNG / WebP / HEIC / HEIF，限 5MB） |
+| `format` | string | ❌ | 輸出格式，預設 `webp`，可選 `jpeg` / `png` |
+| `quality` | number | ❌ | 壓縮品質 1-100，預設 `80` |
+| `maxWidth` | number | ❌ | 最大寬度（px），原圖較小時不會放大 |
+
+**測試一條主流程（curl）：**
+
+```bash
+curl -X POST http://localhost:3001/images/process \
+  -F "image=@你的圖片.jpg" \
+  -F "format=webp" \
+  -F "quality=70"
+```
+
+成功回應範例：
+
+```json
+{
+  "filename": "1719999999999-a1b2c3d4.webp",
+  "originalSize": 204800,
+  "outputSize": 61440,
+  "savedPercent": 70.0,
+  "format": "webp",
+  "previewUrl": "/downloads/1719999999999-a1b2c3d4.webp",
+  "downloadUrl": "/downloads/1719999999999-a1b2c3d4.webp"
+}
+```
+
+`savedPercent` 公式：`(1 - 處理後大小 / 原始大小) * 100`
+
+**常見錯誤**
+
+| 情境 | 狀態碼 | 錯誤訊息 |
+|---|---|---|
+| 沒有上傳圖片 | 400 | 請上傳圖片 |
+| 上傳非圖片格式 | 400 | 只支援圖片檔案 |
+| 檔案超過上限 | 413 | 圖片太大，請上傳較小的檔案 |
+| quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
+| maxWidth 非正整數 | 400 | maxWidth 必須是正整數 |
+| 圖片處理失敗 | 500 | 圖片處理失敗，請稍後再試 |
+
+---
+
+### POST /audio/process
+
+上傳音樂並進行轉檔，使用 `multipart/form-data`。
+
+| 欄位 | 類型 | 必填 | 說明 |
+|---|---|---|---|
+| `audio` | file | ✅ | 上傳的音樂（支援 FLAC / MP3 / AAC / M4A / ALAC / WAV，限 300MB） |
+| `format` | string | ❌ | 輸出格式，預設 `aac`，可選 `mp3` / `alac` / `wav` / `flac` |
+| `quality` | number | ❌ | 品質 1-100，預設 `80`；只影響 `mp3`/`aac`（位元率）與 `flac`（壓縮率） |
+| `sampleRate` | number | ❌ | 取樣率（Hz），只能降頻，不會做無意義的升頻 |
+
+**測試一條主流程（curl）：**
+
+```bash
+curl -X POST http://localhost:3001/audio/process \
+  -F "audio=@你的音樂.flac" \
+  -F "format=mp3" \
+  -F "quality=80"
+```
+
+成功回應範例：
+
+```json
+{
+  "filename": "1719999999999-a1b2c3d4.mp3",
+  "originalSize": 30485760,
+  "outputSize": 6291456,
+  "savedPercent": 79.4,
+  "format": "mp3",
+  "appleMusicCompatible": true,
+  "qualityNote": "位元率約 272kbps",
+  "sampleRateApplied": null,
+  "previewUrl": "/downloads/1719999999999-a1b2c3d4.mp3",
+  "downloadUrl": "/downloads/1719999999999-a1b2c3d4.mp3"
+}
+```
+
+`savedPercent` 公式：`(1 - 處理後大小 / 原始大小) * 100`；`alac`/`wav`/`flac` 為無損格式，轉檔後檔案也可能變大（`savedPercent` 為負數）。
+
+**常見錯誤**
+
+| 情境 | 狀態碼 | 錯誤訊息 |
+|---|---|---|
+| 沒有上傳音樂 | 400 | 請上傳音樂檔案 |
+| 上傳非支援格式 | 400 | 只支援音樂檔案（FLAC / MP3 / AAC / ALAC / WAV） |
+| 檔案超過上限 | 413 | 音樂檔案太大，請上傳較小的檔案 |
+| quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
+| sampleRate 非正整數 | 400 | sampleRate 必須是正整數（例如 44100 或 48000） |
+| 音樂處理失敗 | 500 | 音樂轉檔失敗，請稍後再試 |
+
+---
+
+### POST /videos/process
+
+上傳影片並進行壓縮或轉檔，使用 `multipart/form-data`。
+
+| 欄位 | 類型 | 必填 | 說明 |
+|---|---|---|---|
+| `video` | file | ✅ | 上傳的影片（支援 MP4 / MOV / WebM / AVI / MKV / WMV，限 2GB） |
+| `format` | string | ❌ | 輸出格式，預設 `mp4`，可選 `webm` / `mov` / `avi` / `wmv` |
+| `quality` | number | ❌ | 壓縮品質 1-100，預設 `80` |
+| `maxWidth` | number | ❌ | 最大寬度（px），原影片較窄時不會放大 |
+
+**測試一條主流程（curl）：**
+
+```bash
+curl -X POST http://localhost:3001/videos/process \
+  -F "video=@你的影片.mov" \
+  -F "format=mp4" \
+  -F "quality=75"
+```
+
+成功回應範例：
+
+```json
+{
+  "filename": "1719999999999-a1b2c3d4.mp4",
+  "originalSize": 104857600,
+  "outputSize": 41943040,
+  "savedPercent": 60.0,
+  "format": "mp4",
+  "qualityNote": "CRF 21（固定品質模式，位元率由 ffmpeg 依畫面內容自動決定）",
+  "previewUrl": "/downloads/1719999999999-a1b2c3d4.mp4",
+  "downloadUrl": "/downloads/1719999999999-a1b2c3d4.mp4"
+}
+```
+
+`savedPercent` 公式：`(1 - 處理後大小 / 原始大小) * 100`。`mp4`/`webm`/`mov` 使用 CRF 固定品質模式；`avi`/`wmv` 為相容性優先的舊編碼，改用位元率控制畫質，同畫質下檔案會較大。單次轉檔逾時保護為 10 分鐘。
+
+**常見錯誤**
+
+| 情境 | 狀態碼 | 錯誤訊息 |
+|---|---|---|
+| 沒有上傳影片 | 400 | 請上傳影片 |
+| 上傳非影片格式 | 400 | 只支援影片檔案 |
+| 檔案超過上限 | 413 | 影片太大，請上傳較小的檔案 |
+| quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
+| maxWidth 非正整數 | 400 | maxWidth 必須是正整數 |
+| 影片處理失敗 | 500 | 影片處理失敗，請稍後再試 |
 
 ## 部署到正式環境時
 
@@ -111,22 +251,3 @@ MAX_VIDEO_SIZE_MB=200      # 影片單檔上限
 2. 部署前記得跑過一次 `npm start`（或至少 `npm run build`），確保 `public/` 裡有最新的前端
 3. 上傳/輸出目錄（`uploads/`、`output/`）目前是本地檔案系統，正式環境建議改用物件儲存
    （S3/R2 等），因為大部分 PaaS 平台重新部署時會清空本地檔案
-
-## 已知待辦
-
-- 首頁 Logo（`frontend/client/public/images/logo.svg`）與 Banner（`hero-banner.svg`）
-  是暫時的 SVG 佔位圖，等你有正式設計稿，直接覆蓋這兩個檔案即可。
-
-## 程式碼清理紀錄
-
-檢查整個專案後，移除了以下確認沒有作用的檔案（架構、功能完全沒動）：
-
-- **前端孤兒頁面/元件**：`ComponentShowcase.tsx`（沒被路由到）、`AIChatBox.tsx`、`ManusDialog.tsx`、`Map.tsx`（都只被上面那個孤兒頁面引用）
-- **shadcn ui 元件庫**：52 個沒被實際頁面用到的元件（用 import 依賴關係圖分析確認，只保留真正有用到的 `button`、`slider`、`sonner`、`tooltip` 4 個）
-- **3 個沒用到的自訂 hooks**：`useComposition.ts`、`useMobile.tsx`、`usePersistFn.ts`（只被上面刪掉的 ui 元件用到）
-- **前端 npm 依賴**：`package.json` 的 `dependencies` 從 48 個降到 12 個、`devDependencies` 從 14 個降到 10 個（例如 `recharts`、`framer-motion`、`react-hook-form`、`date-fns` 等，掃過整個 import 鏈確認完全沒被引用）
-- **殘留設定檔**：`todo.md`、`ideas.md`、`template.json`（Manus 平台匯出時留下的舊筆記/範本，內容講的是早就不存在的架構）、`tsconfig.node.json`、`.gitkeep`（都沒有任何地方引用）
-
-清理後端建置產物：CSS 從 118KB 降到 **37.86KB**，前端 `node_modules` 從 467 個套件降到 124 個。
-
-清理後重新完整測試過一輪：`tsc --noEmit`、`vite build` 通過，三個工具（圖片/音樂/影片）的健康檢查與實際轉檔全部正常。
