@@ -1,0 +1,394 @@
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { Music, Upload, Download, X, Settings2, AlertCircle, ChevronLeft, Trash2 } from "lucide-react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { toast } from "sonner";
+import { API_BASE, convertMedia, resolveMediaUrl, fetchResourceInfo, MediaApiError } from "@/lib/mediaApi";
+
+type OutputFormat = "mp3" | "aac" | "alac" | "wav" | "flac";
+const LOSSLESS: OutputFormat[] = ["alac", "wav", "flac"];
+
+interface MusicFile {
+  id: string;
+  file: File;
+  status: "pending" | "processing" | "done" | "error";
+  previewUrl?: string;
+  downloadUrl?: string;
+  format?: string;
+  originalSize: number;
+  outputSize?: number;
+  errorMessage?: string;
+}
+
+// format(轉檔格式代碼) → 實際檔案副檔名。
+// 重點：aac、alac 都是「編碼方式」，不是檔案容器格式，實際存放的容器都是 m4a
+// （跟後端 routes/audio.js 的 EXT_MAP 對應，兩邊必須保持一致）。
+// 之前這裡直接把 format 字串當副檔名用，導致下載出來的檔案叫「xxx.alac」──
+// 這不是一個真實存在的檔案類型，macOS 完全不認得，才會跳出「未設定應用程式開啟」。
+const FORMAT_EXTENSION: Record<OutputFormat, string> = {
+  mp3: "mp3",
+  aac: "m4a",
+  alac: "m4a",
+  wav: "wav",
+  flac: "flac",
+};
+
+// Chrome 等主流瀏覽器的 <audio> 標籤原生不支援解碼播放 ALAC，
+// 只有 Safari／macOS 生態系的播放器認得，所以線上試聽這裡改成顯示提示文字，
+// 不要放一個「看起來能播放、實際上永遠播不出來」的播放器誤導使用者。
+function isBrowserPlayable(format?: string) {
+  return format !== "alac";
+}
+
+// 轉檔完成後，組出「使用者實際會下載到的檔名」（跟 downloadFile 用同一套副檔名對應），
+// 顯示在畫面上，讓使用者不用點下載就能先知道自己會拿到哪個格式的檔案。
+function getOutputFilename(file: MusicFile): string | null {
+  if (!file.format) return null;
+  const ext = FORMAT_EXTENSION[file.format as OutputFormat] || file.format;
+  const baseName = file.file.name.substring(0, file.file.name.lastIndexOf(".")) || file.file.name;
+  return `${baseName}.${ext}`;
+}
+
+export default function MusicConverter() {
+  const { t } = useLanguage();
+  const [files, setFiles] = useState<MusicFile[]>([]);
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>("aac");
+  const [quality, setQuality] = useState(80);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
+
+  useEffect(() => {
+    fetchResourceInfo(API_BASE.music, "/audio").then((info) => {
+      if (info.maxFileSizeMB) setMaxFileSizeMB(info.maxFileSizeMB);
+    });
+  }, []);
+
+  const handleFiles = useCallback(
+    (newFiles: FileList | null) => {
+      if (!newFiles) return;
+      const items: MusicFile[] = Array.from(newFiles)
+        .filter((file) => file.type.startsWith("audio/") || file.name.match(/\.(mp3|wav|ogg|flac|aac|m4a|alac)$/i))
+        .map((file) => ({
+          id: Math.random().toString(36).substring(7),
+          file,
+          status: "pending",
+          originalSize: file.size,
+        }));
+      if (items.length === 0) {
+        toast.error(t("請上傳音樂檔案", "Please upload audio files"));
+        return;
+      }
+      setFiles((prev) => [...prev, ...items]);
+    },
+    [t]
+  );
+
+  const processFile = async (id: string) => {
+    const fileData = files.find((f) => f.id === id);
+    // 防呆：已經在處理中或已完成，就不再重複送出請求
+    // （避免連續快速點擊、或 processAll 跟個別「處理」按鈕同時觸發同一個檔案）
+    if (!fileData || fileData.status === "processing" || fileData.status === "done") return;
+
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "processing" } : f)));
+
+    try {
+      const result = await convertMedia(API_BASE.music, "/audio/process", "audio", fileData.file, {
+        format: outputFormat,
+        quality,
+      });
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === id
+            ? {
+                ...f,
+                status: "done",
+                previewUrl: resolveMediaUrl(API_BASE.music, result.previewUrl),
+                downloadUrl: resolveMediaUrl(API_BASE.music, result.downloadUrl),
+                outputSize: result.outputSize,
+                format: result.format,
+              }
+            : f
+        )
+      );
+    } catch (err) {
+      const message =
+        err instanceof MediaApiError && err.message === "SERVER_UNREACHABLE"
+          ? t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.")
+          : t("轉換失敗", "Conversion failed");
+      setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: message } : f)));
+      toast.error(message);
+    }
+  };
+
+  const processAll = () => {
+    files.forEach((f) => {
+      if (f.status === "pending" || f.status === "error") processFile(f.id);
+    });
+  };
+
+  const removeFile = (id: string) => {
+    setFiles((prev) => prev.filter((f) => f.id !== id));
+  };
+
+  const clearAll = () => {
+    setFiles([]);
+  };
+
+  const downloadFile = (id: string) => {
+    const f = files.find((item) => item.id === id);
+    if (!f || f.status !== "done" || !f.downloadUrl) return;
+    const a = document.createElement("a");
+    a.href = f.downloadUrl;
+    const ext = FORMAT_EXTENSION[(f.format as OutputFormat) || outputFormat] || f.format || outputFormat;
+    const baseName = f.file.name.substring(0, f.file.name.lastIndexOf(".")) || f.file.name;
+    a.download = `${baseName}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const formatSize = (bytes: number) => {
+    if (bytes === 0) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+  };
+
+  const isLossless = LOSSLESS.includes(outputFormat);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50/50">
+      <Header />
+
+      <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-5xl mx-auto">
+          <div className="flex items-center space-x-2 text-sm text-slate-400 mb-6">
+            <Link href="/" className="hover:text-slate-600 transition-colors">Home</Link>
+            <ChevronLeft className="w-4 h-4" />
+            <span className="text-slate-600 font-medium">{t("音樂格式轉換", "Music Converter")}</span>
+          </div>
+
+          <div className="flex flex-col md:flex-row gap-6 mb-8 items-start">
+            <div className="w-12 h-12 shrink-0 bg-indigo-50 rounded-xl flex items-center justify-center">
+              <Music className="w-6 h-6 text-indigo-600" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 mb-2">{t("音樂格式轉換", "Music Converter")}</h1>
+              <p className="text-slate-500">
+                {t("伺服器端 ffmpeg 高速轉換，支援多種音訊格式互轉。", "High-speed server-side ffmpeg conversion, supporting various audio formats.")}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1 space-y-6">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div className="flex items-center space-x-2 mb-5">
+                  <Settings2 className="w-5 h-5 text-slate-400" />
+                  <h2 className="font-semibold text-slate-900">{t("轉換設定", "Settings")}</h2>
+                </div>
+
+                <div className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
+                    <select
+                      value={outputFormat}
+                      onChange={(e) => setOutputFormat(e.target.value as OutputFormat)}
+                      className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                    >
+                      <option value="mp3">MP3</option>
+                      <option value="aac">AAC (Apple Music)</option>
+                      <option value="alac">ALAC</option>
+                      <option value="wav">WAV</option>
+                      <option value="flac">FLAC</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between items-center mb-1.5">
+                      <label className="block text-sm font-medium text-slate-700">{t("音質 / 位元率", "Quality / Bitrate")}</label>
+                      <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
+                    </div>
+                    <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} disabled={isLossless} className="py-2" />
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      {isLossless
+                        ? t("此格式為無損，音質不受品質參數影響。", "This format is lossless — quality has no effect.")
+                        : t("64kbps ~ 320kbps，數值越高音質越好。", "64kbps ~ 320kbps — higher means better quality.")}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {t(
+                        "音質上限取決於原始檔案本身——例如上傳一個 128kbps 的 MP3，就算選 320kbps，也無法還原成 320kbps 該有的音質，只會讓檔案變大。",
+                        "Quality is capped by the source file itself — e.g. uploading a 128kbps MP3 and selecting 320kbps won't restore true 320kbps fidelity, it just makes the file larger."
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 space-y-6">
+              <div
+                className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
+                  isDragging ? "border-indigo-400 bg-indigo-50/50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-slate-50"
+                }`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  handleFiles(e.dataTransfer.files);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <div className="w-14 h-14 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Upload className="w-6 h-6" />
+                </div>
+                <h3 className="text-lg font-medium text-slate-900 mb-1">{t("點擊或拖曳音樂至此", "Click or drag audio here")}</h3>
+                <p className="text-sm text-slate-500">
+                  {t("支援 MP3, WAV, FLAC 等格式", "Supports MP3, WAV, FLAC, etc.")}
+                  {maxFileSizeMB !== null && t(`，單檔最大 ${maxFileSizeMB} MB`, `, up to ${maxFileSizeMB} MB per file`)}
+                </p>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={(e) => handleFiles(e.target.files)}
+                  multiple
+                  accept="audio/*,.mp3,.wav,.ogg,.flac,.aac,.m4a,.alac"
+                  className="hidden"
+                />
+              </div>
+
+              {files.length > 0 && (
+                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                  <div className="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                    <h3 className="font-medium text-slate-900">
+                      {t(`已選擇 ${files.length} 個檔案`, `${files.length} files selected`)}
+                    </h3>
+                    <Button variant="outline" size="sm" onClick={processAll}>
+                      <Settings2 className="w-4 h-4 mr-2" />
+                      {t("全部處理", "Process All")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={clearAll}
+                      className="ml-3 text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      {t("全部刪除", "Clear All")}
+                    </Button>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {files.map((file) => (
+                      <div key={file.id} className="p-4 flex flex-col sm:flex-row items-center gap-4 hover:bg-slate-50 transition-colors">
+                        <div className="w-12 h-12 shrink-0 bg-indigo-50 rounded-lg flex items-center justify-center">
+                          <Music className="w-5 h-5 text-indigo-600" />
+                        </div>
+
+                        <div className="flex-grow min-w-0 flex flex-col items-center sm:items-start text-center sm:text-left w-full">
+                          <p className="font-medium text-slate-900 truncate w-full mb-1" title={file.file.name}>
+                            {file.file.name}
+                          </p>
+                          {file.status === "done" && getOutputFilename(file) && (
+                            <p className="text-xs text-indigo-600 truncate w-full mb-1 flex items-center gap-1">
+                              <Download className="w-3 h-3 shrink-0" />
+                              {getOutputFilename(file)}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-slate-500">{formatSize(file.originalSize)}</span>
+                            {file.outputSize && (
+                              <>
+                                <span className="text-slate-300">→</span>
+                                <span className="text-indigo-600 font-medium">{formatSize(file.outputSize)}</span>
+                              </>
+                            )}
+                          </div>
+                          {file.status === "error" && file.errorMessage && (
+                            <p className="text-xs text-red-500 mt-1">{file.errorMessage}</p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-center mt-2 sm:mt-0">
+                          {file.status === "pending" && (
+                            <>
+                              <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-medium border border-slate-200">
+                                {t("等待中", "Pending")}
+                              </span>
+                              <Button size="sm" variant="outline" onClick={() => processFile(file.id)} className="shrink-0">
+                                <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+                                {t("處理", "Process")}
+                              </Button>
+                            </>
+                          )}
+                          {file.status === "processing" && (
+                            <span className="px-2 py-1 bg-indigo-50 text-indigo-600 rounded text-xs font-medium border border-indigo-100 animate-pulse">
+                              {t("處理中...", "Processing...")}
+                            </span>
+                          )}
+                          {file.status === "error" && (
+                            <>
+                              <span className="px-2 py-1 bg-red-50 text-red-600 rounded text-xs font-medium flex items-center border border-red-100">
+                                <AlertCircle className="w-3 h-3 mr-1" />
+                                {t("失敗", "Error")}
+                              </span>
+                              <Button size="sm" variant="outline" onClick={() => processFile(file.id)} className="shrink-0">
+                                <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+                                {t("重試", "Retry")}
+                              </Button>
+                            </>
+                          )}
+                          {file.status === "done" && (
+                            <>
+                              {file.previewUrl && isBrowserPlayable(file.format) && (
+                                <audio
+                                  controls
+                                  src={file.previewUrl}
+                                  preload="none"
+                                  className="h-9 w-full sm:w-56 max-w-full"
+                                />
+                              )}
+                              {file.previewUrl && !isBrowserPlayable(file.format) && (
+                                <span className="text-xs text-slate-400 italic">
+                                  {t("ALAC 瀏覽器無法線上試聽，請下載後用 Apple Music／QuickTime 開啟", "ALAC can't be previewed in-browser — download and open with Apple Music/QuickTime")}
+                                </span>
+                              )}
+                              <Button size="sm" onClick={() => downloadFile(file.id)} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
+                                <Download className="w-4 h-4 mr-1.5" />
+                                {t("下載", "Download")}
+                              </Button>
+                            </>
+                          )}
+
+                          <button
+                            onClick={() => removeFile(file.id)}
+                            className="p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded-md transition-colors"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

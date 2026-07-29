@@ -1,0 +1,517 @@
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { Video, Upload, Download, X, Settings2, AlertCircle, ChevronLeft, Trash2 } from "lucide-react";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { toast } from "sonner";
+import { API_BASE, convertMedia, resolveMediaUrl, fetchResourceInfo, MediaApiError } from "@/lib/mediaApi";
+
+type OutputFormat = "mp4" | "webm" | "mov" | "avi" | "wmv";
+
+// mp4/webm/mov 用 CRF（固定品質模式）：ffmpeg 自動依解析度/畫面內容決定位元率。
+// avi/wmv 這兩顆老編碼器沒有 CRF 可用，只能靠「位元率」控制畫質，
+// 而且現在位元率會跟著「最大寬度」的設定連動 —— 這兩個格式的設定面板要跟其他格式長得不一樣，
+// 用意是讓使用者知道「最大寬度」在這裡不只是縮放工具，還直接決定了畫質/檔案大小。
+function isBitrateMode(format: OutputFormat) {
+  return format === "avi" || format === "wmv";
+}
+
+// 大部分人是用「480p / 720p / 1080p」這種說法在認影片規格，不是用寬度的像素數字，
+// 這裡列出常見解析度的完整資訊（名稱、實際解析度、典型用途），做成一個像規格表的選擇器，
+// 讓使用者不用自己換算，一眼就能對應到自己想要的畫質等級。
+// 注意：這裡的「解析度」欄位是假設 16:9 畫面算出來的參考值，實際輸出的高度
+// 是根據使用者上傳影片本身的長寬比自動等比例縮放（不會變形），不一定完全等於這個數字。
+const RESOLUTION_PRESETS: {
+  label: string;
+  width: string;
+  resolution: string;
+  useCase: { zh: string; en: string };
+}[] = [
+  { label: "4K / UHD", width: "3840", resolution: "3840 × 2160", useCase: { zh: "專業拍攝、大螢幕展示", en: "Professional footage, large displays" } },
+  { label: "2K / QHD", width: "2560", resolution: "2560 × 1440", useCase: { zh: "高品質線上影片", en: "High-quality online video" } },
+  { label: "1080p / Full HD", width: "1920", resolution: "1920 × 1080", useCase: { zh: "最通用的網路影片標準", en: "The most common web video standard" } },
+  { label: "720p / HD", width: "1280", resolution: "1280 × 720", useCase: { zh: "流量敏感情境、行動端", en: "Bandwidth-sensitive, mobile" } },
+  { label: "480p / SD", width: "854", resolution: "854 × 480", useCase: { zh: "低頻寬、預覽用途", en: "Low bandwidth, previews" } },
+];
+
+function ResolutionPresetButtons({ maxWidth, onChange }: { maxWidth: string; onChange: (value: string) => void }) {
+  const { t } = useLanguage();
+  const rows: { label: string; width: string; resolution: string; useCase: { zh: string; en: string } | null }[] = [
+    { label: t("原始解析度", "Original Resolution"), width: "", resolution: t("維持上傳影片原本大小", "Same as uploaded file"), useCase: null },
+    ...RESOLUTION_PRESETS,
+  ];
+
+  return (
+    <div className="border border-slate-200 rounded-lg overflow-hidden mb-2">
+      {rows.map((row) => {
+        const isSelected = maxWidth === row.width;
+        return (
+          <button
+            key={row.label}
+            type="button"
+            onClick={() => onChange(row.width)}
+            className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-left border-b last:border-b-0 border-slate-100 transition-colors ${
+              isSelected ? "bg-indigo-50" : "bg-white hover:bg-slate-50"
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-2">
+                <span className={`text-sm font-medium ${isSelected ? "text-indigo-700" : "text-slate-800"}`}>{row.label}</span>
+                <span className="text-xs text-slate-400 font-mono shrink-0">{row.resolution}</span>
+              </div>
+              {row.useCase && (
+                <p className="text-xs text-slate-400 mt-0.5 truncate">{t(row.useCase.zh, row.useCase.en)}</p>
+              )}
+            </div>
+            <span
+              className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                isSelected ? "border-indigo-600" : "border-slate-300"
+              }`}
+            >
+              {isSelected && <span className="w-2 h-2 rounded-full bg-indigo-600" />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface VideoFile {
+  id: string;
+  file: File;
+  status: "pending" | "processing" | "done" | "error";
+  previewUrl?: string;
+  downloadUrl?: string;
+  format?: string;
+  qualityNote?: string;
+  originalSize: number;
+  outputSize?: number;
+  errorMessage?: string;
+}
+
+// 轉檔完成後，組出「使用者實際會下載到的檔名」，顯示在畫面上，
+// 讓使用者不用點下載就能先知道自己會拿到哪個格式的檔案。
+function getOutputFilename(file: VideoFile): string | null {
+  if (!file.format) return null;
+  const baseName = file.file.name.substring(0, file.file.name.lastIndexOf(".")) || file.file.name;
+  return `${baseName}.${file.format}`;
+}
+
+export default function VideoConverter() {
+  const { t } = useLanguage();
+  const [files, setFiles] = useState<VideoFile[]>([]);
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>("mp4");
+  const [quality, setQuality] = useState(80);
+  const [maxWidth, setMaxWidth] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
+
+  useEffect(() => {
+    fetchResourceInfo(API_BASE.video, "/videos").then((info) => {
+      if (info.maxFileSizeMB) setMaxFileSizeMB(info.maxFileSizeMB);
+    });
+  }, []);
+
+  const handleFiles = useCallback(
+    (newFiles: FileList | null) => {
+      if (!newFiles) return;
+      const items: VideoFile[] = Array.from(newFiles)
+        .filter((file) => file.type.startsWith("video/"))
+        .map((file) => ({
+          id: Math.random().toString(36).substring(7),
+          file,
+          status: "pending",
+          originalSize: file.size,
+        }));
+      if (items.length === 0) {
+        toast.error(t("請上傳影片檔案", "Please upload video files"));
+        return;
+      }
+      setFiles((prev) => [...prev, ...items]);
+    },
+    [t]
+  );
+
+  const processFile = async (id: string) => {
+    const fileData = files.find((f) => f.id === id);
+    if (!fileData) return;
+
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "processing" } : f)));
+
+    try {
+      const result = await convertMedia(API_BASE.video, "/videos/process", "video", fileData.file, {
+        format: outputFormat,
+        quality,
+        maxWidth: maxWidth || undefined,
+      });
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          f.id === id
+            ? {
+                ...f,
+                status: "done",
+                previewUrl: resolveMediaUrl(API_BASE.video, result.previewUrl),
+                downloadUrl: resolveMediaUrl(API_BASE.video, result.downloadUrl),
+                outputSize: result.outputSize,
+                format: result.format,
+                qualityNote: result.qualityNote,
+              }
+            : f
+        )
+      );
+    } catch (err) {
+      const message =
+        err instanceof MediaApiError && err.message === "SERVER_UNREACHABLE"
+          ? t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.")
+          : t("轉換失敗", "Conversion failed");
+      setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: message } : f)));
+      toast.error(message);
+    }
+  };
+
+  const processAll = () => {
+    files.forEach((f) => {
+      if (f.status === "pending" || f.status === "error") processFile(f.id);
+    });
+  };
+
+  const removeFile = (id: string) => {
+    setFiles((prev) => prev.filter((f) => f.id !== id));
+  };
+
+  const clearAll = () => {
+    setFiles([]);
+  };
+
+  const downloadFile = (id: string) => {
+    const f = files.find((item) => item.id === id);
+    if (!f || f.status !== "done" || !f.downloadUrl) return;
+    const a = document.createElement("a");
+    a.href = f.downloadUrl;
+    const ext = f.format || outputFormat;
+    const baseName = f.file.name.substring(0, f.file.name.lastIndexOf(".")) || f.file.name;
+    a.download = `${baseName}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const formatSize = (bytes: number) => {
+    if (bytes === 0) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50/50">
+      <Header />
+
+      <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-5xl mx-auto">
+          <div className="flex items-center space-x-2 text-sm text-slate-400 mb-6">
+            <Link href="/" className="hover:text-slate-600 transition-colors">Home</Link>
+            <ChevronLeft className="w-4 h-4" />
+            <span className="text-slate-600 font-medium">{t("影片格式轉換", "Video Converter")}</span>
+          </div>
+
+          <div className="flex flex-col md:flex-row gap-6 mb-8 items-start">
+            <div className="w-12 h-12 shrink-0 bg-indigo-50 rounded-xl flex items-center justify-center">
+              <Video className="w-6 h-6 text-indigo-600" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 mb-2">{t("影片格式轉換", "Video Converter")}</h1>
+              <p className="text-slate-500">
+                {t("伺服器端 ffmpeg 壓縮與格式轉換，支援 MP4、WebM、MOV、AVI、WMV。", "Server-side ffmpeg compression and format conversion, supporting MP4, WebM, MOV, AVI, and WMV.")}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1 space-y-6">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div className="flex items-center space-x-2 mb-5">
+                  <Settings2 className="w-5 h-5 text-slate-400" />
+                  <h2 className="font-semibold text-slate-900">{t("轉換設定", "Settings")}</h2>
+                </div>
+
+                <div className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
+                    <select
+                      value={outputFormat}
+                      onChange={(e) => setOutputFormat(e.target.value as OutputFormat)}
+                      className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                    >
+                      <option value="mp4">MP4</option>
+                      <option value="webm">WebM</option>
+                      <option value="mov">MOV</option>
+                      <option value="avi">AVI</option>
+                      <option value="wmv">WMV</option>
+                    </select>
+                    <p className="text-xs text-slate-400 mt-1.5">
+                      {["avi", "wmv"].includes(outputFormat)
+                        ? t(
+                            "相容性優先的舊格式，畫質相同下檔案會比 MP4 大不少，適合舊裝置或播放器。",
+                            "Legacy compatibility-first format — larger files than MP4 at the same quality, best for older devices/players."
+                          )
+                        : t(
+                            "現代格式，壓縮效率好，畫質/檔案大小平衡最佳。",
+                            "Modern format with efficient compression — the best balance of quality and file size."
+                          )}
+                    </p>
+                  </div>
+
+                  {isBitrateMode(outputFormat) ? (
+                    // 位元率模式（AVI/WMV）：品質 + 最大寬度是「連動」的一組設定，
+                    // 用一個框把兩者包在一起，並清楚標出「這是位元率模式」，
+                    // 跟下面 CRF 模式的獨立品質滑桿在視覺上做出區隔。
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 space-y-5">
+                      <p className="text-xs font-medium text-amber-700 flex items-center gap-1.5">
+                        <Settings2 className="w-3.5 h-3.5" />
+                        {t("位元率模式", "Bitrate Mode")}
+                      </p>
+
+                      <div>
+                        <div className="flex justify-between items-center mb-1.5">
+                          <label className="block text-sm font-medium text-slate-700">{t("壓縮品質", "Quality")}</label>
+                          <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
+                        </div>
+                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} className="py-2" />
+                        <p className="text-xs text-slate-500 mt-1.5">
+                          {t(
+                            "這個格式沒有「固定畫質」模式，只能靠位元率控制，而位元率會直接依下面的解析度換算，兩者請一起設定。",
+                            "This format has no fixed-quality mode — only bitrate control, which is calculated directly from the resolution below. Set both together."
+                          )}
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出解析度上限 (選填)", "Max Output Resolution (optional)")}</label>
+                        <ResolutionPresetButtons maxWidth={maxWidth} onChange={setMaxWidth} />
+                        <input
+                          type="number"
+                          placeholder={t("或自行輸入寬度(px)", "Or enter a custom width (px)")}
+                          value={maxWidth}
+                          onChange={(e) => setMaxWidth(e.target.value)}
+                          className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                        />
+                        <p className="text-xs text-slate-500 mt-1.5">
+                          {t(
+                            "解析度越高，同樣的品質設定會換算出越高的位元率、檔案越大——縮小解析度是控制檔案大小最有效的方式。",
+                            "Higher resolution means a higher calculated bitrate at the same quality setting, and a larger file — lowering resolution is the most effective way to control file size."
+                          )}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          {t(
+                            "只能縮小，不會放大原影片；選擇比原始解析度更高的選項，會維持原始解析度。",
+                            "Only shrinks — never enlarges the original; choosing a resolution higher than the source keeps the original resolution."
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    // CRF 模式（MP4/WebM/MOV）：品質、最大寬度互不影響，各自獨立設定即可
+                    <>
+                      <div>
+                        <div className="flex justify-between items-center mb-1.5">
+                          <label className="block text-sm font-medium text-slate-700">{t("壓縮品質", "Quality")}</label>
+                          <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
+                        </div>
+                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} className="py-2" />
+                        <p className="text-xs text-slate-400 mt-1.5">
+                          {t(
+                            "固定品質模式（CRF），數值越高畫質越好；位元率由 ffmpeg 依畫面內容自動決定，不用另外操心。",
+                            "Fixed-quality mode (CRF) — higher means better quality; bitrate is automatically decided by ffmpeg based on content, no manual tuning needed."
+                          )}
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出解析度上限 (選填)", "Max Output Resolution (optional)")}</label>
+                        <ResolutionPresetButtons maxWidth={maxWidth} onChange={setMaxWidth} />
+                        <input
+                          type="number"
+                          placeholder={t("或自行輸入寬度(px)", "Or enter a custom width (px)")}
+                          value={maxWidth}
+                          onChange={(e) => setMaxWidth(e.target.value)}
+                          className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                        />
+                        <p className="text-xs text-slate-400 mt-1.5">
+                          {t(
+                            "只能縮小，不會放大原影片；選擇比原始解析度更高的選項，會維持原始解析度。",
+                            "Only shrinks — never enlarges the original; choosing a resolution higher than the source keeps the original resolution."
+                          )}
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 space-y-6">
+              <div
+                className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
+                  isDragging ? "border-indigo-400 bg-indigo-50/50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-slate-50"
+                }`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  handleFiles(e.dataTransfer.files);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <div className="w-14 h-14 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Upload className="w-6 h-6" />
+                </div>
+                <h3 className="text-lg font-medium text-slate-900 mb-1">{t("點擊或拖曳影片至此", "Click or drag videos here")}</h3>
+                <p className="text-sm text-slate-500">
+                  {t("可上傳 MP4、MOV、WebM、AVI、MKV、WMV，轉檔可能需要一些時間", "Upload MP4, MOV, WebM, AVI, MKV, or WMV — conversion may take a while")}
+                  {maxFileSizeMB !== null && t(`，單檔最大 ${maxFileSizeMB} MB`, `, up to ${maxFileSizeMB} MB per file`)}
+                </p>
+                <p className="text-xs text-slate-400 mt-1">{t("可轉出 MP4、WebM、MOV、AVI、WMV（見左側「輸出格式」）", "Convert to MP4, WebM, MOV, AVI, or WMV (see \"Output Format\" on the left)")}</p>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={(e) => handleFiles(e.target.files)}
+                  multiple
+                  accept="video/*"
+                  className="hidden"
+                />
+              </div>
+
+              {files.length > 0 && (
+                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                  <div className="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                    <h3 className="font-medium text-slate-900">
+                      {t(`已選擇 ${files.length} 個檔案`, `${files.length} files selected`)}
+                    </h3>
+                    <Button variant="outline" size="sm" onClick={processAll}>
+                      <Settings2 className="w-4 h-4 mr-2" />
+                      {t("全部處理", "Process All")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={clearAll}
+                      className="ml-3 text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      {t("全部刪除", "Clear All")}
+                    </Button>
+                  </div>
+
+                  <div className="divide-y divide-slate-100">
+                    {files.map((file) => (
+                      <div key={file.id} className="p-4 flex flex-col sm:flex-row items-center gap-4 hover:bg-slate-50 transition-colors">
+                        <div className="w-12 h-12 shrink-0 bg-indigo-50 rounded-lg flex items-center justify-center">
+                          <Video className="w-5 h-5 text-indigo-600" />
+                        </div>
+
+                        <div className="flex-grow min-w-0 flex flex-col items-center sm:items-start text-center sm:text-left w-full">
+                          <p className="font-medium text-slate-900 truncate w-full mb-1" title={file.file.name}>
+                            {file.file.name}
+                          </p>
+                          {file.status === "done" && getOutputFilename(file) && (
+                            <p className="text-xs text-indigo-600 truncate w-full mb-1 flex items-center gap-1">
+                              <Download className="w-3 h-3 shrink-0" />
+                              {getOutputFilename(file)}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="text-slate-500">{formatSize(file.originalSize)}</span>
+                            {file.outputSize && (
+                              <>
+                                <span className="text-slate-300">→</span>
+                                <span className="text-indigo-600 font-medium">{formatSize(file.outputSize)}</span>
+                              </>
+                            )}
+                          </div>
+                          {file.status === "done" && file.qualityNote && (
+                            <p className="text-xs text-slate-400 mt-1">{file.qualityNote}</p>
+                          )}
+                          {file.status === "error" && file.errorMessage && (
+                            <p className="text-xs text-red-500 mt-1">{file.errorMessage}</p>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-center mt-2 sm:mt-0">
+                          {file.status === "pending" && (
+                            <>
+                              <span className="px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-medium border border-slate-200">
+                                {t("等待中", "Pending")}
+                              </span>
+                              <Button size="sm" variant="outline" onClick={() => processFile(file.id)} className="shrink-0">
+                                <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+                                {t("處理", "Process")}
+                              </Button>
+                            </>
+                          )}
+                          {file.status === "processing" && (
+                            <span className="px-2 py-1 bg-indigo-50 text-indigo-600 rounded text-xs font-medium border border-indigo-100 animate-pulse">
+                              {t("處理中...", "Processing...")}
+                            </span>
+                          )}
+                          {file.status === "error" && (
+                            <>
+                              <span className="px-2 py-1 bg-red-50 text-red-600 rounded text-xs font-medium flex items-center border border-red-100">
+                                <AlertCircle className="w-3 h-3 mr-1" />
+                                {t("失敗", "Error")}
+                              </span>
+                              <Button size="sm" variant="outline" onClick={() => processFile(file.id)} className="shrink-0">
+                                <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+                                {t("重試", "Retry")}
+                              </Button>
+                            </>
+                          )}
+                          {file.status === "done" && (
+                            <>
+                              {file.previewUrl && (
+                                <video
+                                  controls
+                                  src={file.previewUrl}
+                                  preload="none"
+                                  className="h-16 w-28 rounded-md bg-black shrink-0"
+                                />
+                              )}
+                              <Button size="sm" onClick={() => downloadFile(file.id)} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
+                                <Download className="w-4 h-4 mr-1.5" />
+                                {t("下載", "Download")}
+                              </Button>
+                            </>
+                          )}
+
+                          <button
+                            onClick={() => removeFile(file.id)}
+                            className="p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded-md transition-colors"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
