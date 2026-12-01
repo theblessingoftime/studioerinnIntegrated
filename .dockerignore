@@ -1,0 +1,33 @@
+# Docker build 時「不要」送進建置環境的檔案。
+# ⚠️ 放在專案根目錄：docker build 的 context 是根目錄（要同時讀 frontend/ 和 backend/），
+#    Docker 只會讀 context 根目錄的 .dockerignore
+
+# 套件：一律在容器裡重新安裝（Mac 上裝的 sharp、ffmpeg 是 macOS 版本，Linux 不能用）
+**/node_modules
+
+# 機密與本機設定：環境變數在啟動容器時才傳入，不封進映像檔
+**/.env
+**/.env.*
+
+# 版控與系統檔
+.git
+**/.DS_Store
+**/*.log
+
+# 建置產物與執行時產生的檔案（容器裡會重新產生）
+frontend/dist
+backend/public
+backend/uploads
+backend/output
+
+# 測試只在開發與 CI 時執行，不進正式映像檔
+backend/tests
+**/coverage
+
+# 部署到 EC2 用的設定（Nginx 等），不需要放進映像檔
+deploy
+
+# Docker 相關檔案本身
+**/Dockerfile
+**/.dockerignore
+docker-compose.yml

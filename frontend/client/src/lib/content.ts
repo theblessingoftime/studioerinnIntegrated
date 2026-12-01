@@ -1,8 +1,6 @@
 export const navLinks = [
   { href: "/", title: { zh: "所有產品", en: "All Products" } },
   { href: "/#media-tools", title: { zh: "媒體處理", en: "Media" } },
-  { href: "/#ai-collection", title: { zh: "AI 收藏", en: "AI" } },
-  { href: "/#gaming", title: { zh: "遊戲工具", en: "Gaming" } },
   { href: "/about", title: { zh: "關於", en: "About" } },
 ];
 export const footerLinks = [

@@ -1,0 +1,140 @@
+// 組裝 middleware 與路由 —— 單一伺服器版本
+// Express 同時做兩件事：
+//   1. 用 express.static() 把前端 build 完的靜態檔案（public/，由 vite build 產生後複製過來）serve 出去
+//   2. 處理 /images、/audio、/videos 的轉檔 API
+// 前端跟 API 是「同一個 origin」，所以完全不需要 CORS、不需要另外跑一個 port，
+// 只需要一個 `node bin/www.js` 就能把整個網站（含轉檔功能）跑起來。
+const express = require('express');
+const helmet = require('helmet');
+const path = require('path');
+const fs = require('fs');
+
+const config = require('./config');
+const appError = require('./utils/appError');
+const imagesRouter = require('./routes/images');
+const audioRouter = require('./routes/audio');
+const videosRouter = require('./routes/videos');
+const downloadsRouter = require('./routes/downloads');
+const convertLimiter = require('./middlewares/convertLimiter');
+const concurrencyLimit = require('./middlewares/concurrencyLimit');
+const errorHandler = require('./middlewares/errorHandler');
+
+const app = express();
+const PUBLIC_DIR = config.get('storage.publicDir');
+
+// 要不要相信 X-Forwarded-For 裡的使用者 IP（rate limit 依 IP 計算次數）。
+// 本機：0（不信任，否則可以偽造標頭繞過限流）；EC2 前面有 Nginx：1（見 config 的 TRUST_PROXY 說明）
+app.set('trust proxy', config.get('web.trustProxy'));
+
+// 全域 middleware（要在所有路由之前）
+// helmet：加上常見的安全性 HTTP 標頭。
+// CSP（內容安全政策）告訴瀏覽器「這個網站只能從哪些來源載入程式、樣式、圖片」。
+// 萬一出現 XSS 漏洞，攻擊者塞進來的外部程式也會被瀏覽器拒絕執行，是最後一道防線
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        // Google Fonts：CSS 從 fonts.googleapis.com 載入，字型檔從 fonts.gstatic.com 載入。
+        // 'unsafe-inline' 只開給「樣式」：前端套件（通知元件等）執行時會動態插入 <style>，
+        // 不開的話每頁都會被擋。樣式不能執行程式，風險遠低於腳本；
+        // 防 XSS 的關鍵是上面的 scriptSrc，維持只允許自己網站的 JS
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+        // blob:：圖片頁在上傳前，用 URL.createObjectURL 顯示使用者選的圖片預覽
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'self'"],
+        // 會把頁面上的 http 請求自動改成 https。現在還沒設定 HTTPS（本機、剛上 EC2 時都是 http），
+        // 開了反而會讓網站載不到自己的 JS / CSS，等 Nginx 設好 HTTPS（Certbot）再打開
+        upgradeInsecureRequests: null,
+      },
+    },
+  })
+);
+app.use(express.json());
+
+// ── 轉檔 API 的防濫用限制（只套用在三支 POST /process，/health 與前端頁面不受影響）──
+// 1. 每個 IP 每小時最多轉檔 CONVERT_LIMIT_PER_HOUR 次（middlewares/convertLimiter.js）
+// 2. 全站同時最多 MAX_CONCURRENT_JOBS 個轉檔。
+//    三種轉檔共用同一個名額，因為它們搶的是同一顆 CPU
+const heavyJobLimit = concurrencyLimit(config.get('limits.concurrentJobs'));
+
+// 放在 app.use('/images', ...) 之前；通過檢查後 next() 會繼續交給下面的 router 處理
+app.post(
+  ['/images/process', '/audio/process', '/videos/process'],
+  convertLimiter,
+  heavyJobLimit
+);
+
+// 靜態資源：前端 build 完的頁面（index.html、JS、CSS、圖片等）
+app.use(express.static(PUBLIC_DIR));
+
+// 處理完的檔案可透過 /downloads 路徑取得（圖片/音樂/影片共用同一個輸出目錄）。
+// 找不到檔案（例如超過 1 小時被自動清掉）時回 404，
+// 不能讓它掉到下面的 SPA fallback，否則會回傳首頁 HTML + 200，前端預覽會默默壞掉。
+// downloadsRouter（全部下載：POST /downloads/zip、GET /downloads/zip/:token）放在 static 前面；
+// 轉檔產生的檔名一定是「數字-亂數.副檔名」，不會叫 zip，兩者不會搶到同一個路徑
+app.use(
+  '/downloads',
+  downloadsRouter,
+  express.static(config.get('storage.outputDir')),
+  (req, res, next) => {
+    next(appError(404, '檔案不存在或已過期，請重新轉檔'));
+  }
+);
+
+// 轉檔 API 路由
+app.use('/images', imagesRouter);
+app.use('/audio', audioRouter);
+app.use('/videos', videosRouter);
+
+// 總覽用的健康檢查（各資源自己的 /images/health、/audio/health、/videos/health 仍然保留）
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'success',
+    data: {
+      service: 'media-converter',
+      resources: ['images', 'audio', 'videos'],
+    },
+  });
+});
+
+// SPA fallback：前端用 wouter 做「客戶端路由」（例如 /video），
+// 這種路徑在伺服器端根本不存在對應的檔案，使用者直接刷新頁面或輸入網址時，
+// 瀏覽器會發出 GET 請求，這裡一律回傳 index.html，剩下的路由交給前端 JS 自己處理。
+// ⚠️ Express 5 不接受 app.get('*')（啟動時會丟 PathError）。
+// 這裡改用「不寫路徑」的 app.use：所有走到這裡的請求都會進來，再自己判斷是不是 GET / HEAD，
+// 不需要萬用路徑語法，也不影響上面任何一支 API 的路徑。
+// 放在 API 路由後面，確保上面的靜態檔案、API 路由都優先比對。
+app.use((req, res, next) => {
+  // 只有瀏覽器「開頁面」才回首頁；POST 等其他方法交給下面的 404
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return next();
+  }
+
+  const indexPath = path.join(PUBLIC_DIR, 'index.html');
+  if (!fs.existsSync(indexPath)) {
+    // 還沒 build 過前端，public/ 是空的 —— 給一個清楚的提示，而不是莫名其妙的 404
+    return res
+      .status(503)
+      .send('前端尚未 build。請先執行 npm run build（或直接 npm start，會自動 build）。');
+  }
+  res.sendFile(indexPath);
+});
+
+// 其他方法（POST / PUT / DELETE…）打到不存在的路徑
+app.use((req, res, next) => {
+  next(appError(404, '無此路由'));
+});
+
+// 錯誤處理一定放最後
+app.use(errorHandler);
+
+// ⚠️ 這裡不呼叫 app.listen()，啟動交給 bin/www.js 負責（Supertest 才能直接 require app 來測）
+module.exports = app;

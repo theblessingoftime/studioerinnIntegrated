@@ -4,8 +4,10 @@ dist
 *.log
 .DS_Store
 
-public
-uploads/*
-!uploads/.gitkeep
-output/*
-!output/.gitkeep
+# 後端執行時產生的檔案。
+# ⚠️ 路徑要寫完整（開頭加 /），只寫 public 會連 frontend/client/public（favicon、圖片）一起忽略
+/backend/public/
+/backend/uploads/*
+!/backend/uploads/.gitkeep
+/backend/output/*
+!/backend/output/.gitkeep

@@ -1,0 +1,77 @@
+<svg viewBox="0 0 640 480" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBF6EE" />
+      <stop offset="100%" stop-color="#F3E7D3" />
+    </linearGradient>
+    <linearGradient id="deskGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#D9A66C" />
+      <stop offset="100%" stop-color="#B9824C" />
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="480" fill="url(#bgGrad)" />
+
+  <!-- Soft decorative circles -->
+  <circle cx="560" cy="80" r="70" fill="#E8A552" fill-opacity="0.12" />
+  <circle cx="70" cy="400" r="90" fill="#C97B3D" fill-opacity="0.10" />
+
+  <!-- Workbench -->
+  <rect x="40" y="360" width="560" height="26" rx="6" fill="url(#deskGrad)" />
+  <rect x="40" y="386" width="560" height="10" fill="#8C5F35" />
+
+  <!-- Compass badge (center, echoes the logo) -->
+  <g transform="translate(320,190)">
+    <circle r="66" fill="#FBF6EE" stroke="#E0C9A6" stroke-width="2" />
+    <circle r="52" fill="none" stroke="#D98D3F" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="3 5" />
+    <polygon points="0,-34 9,0 0,34 -9,0" fill="#D98D3F" />
+    <polygon points="0,-34 9,0 0,0" fill="#E8A552" />
+    <circle r="8" fill="#3B2A1E" />
+    <circle r="3" fill="#FBF6EE" />
+  </g>
+
+  <!-- Image tool card -->
+  <g transform="translate(120,150)">
+    <rect width="110" height="90" rx="14" fill="#FFFFFF" stroke="#E6D6BC" stroke-width="2" />
+    <rect x="16" y="16" width="78" height="46" rx="6" fill="#F3E7D3" />
+    <circle cx="34" cy="34" r="6" fill="#E8A552" />
+    <polygon points="24,58 46,36 62,52 70,44 86,58" fill="#C97B3D" fill-opacity="0.7" />
+    <rect x="16" y="70" width="78" height="8" rx="4" fill="#E6D6BC" />
+  </g>
+
+  <!-- Music tool card -->
+  <g transform="translate(60,250)">
+    <rect width="100" height="90" rx="14" fill="#FFFFFF" stroke="#E6D6BC" stroke-width="2" />
+    <path d="M35 60 V26 L70 20 V54" stroke="#C97B3D" stroke-width="4" fill="none" stroke-linecap="round" />
+    <circle cx="31" cy="62" r="9" fill="#D98D3F" />
+    <circle cx="66" cy="56" r="9" fill="#E8A552" />
+  </g>
+
+  <!-- Video tool card -->
+  <g transform="translate(460,150)">
+    <rect width="110" height="90" rx="14" fill="#FFFFFF" stroke="#E6D6BC" stroke-width="2" />
+    <rect x="16" y="20" width="78" height="50" rx="8" fill="#3B2A1E" fill-opacity="0.85" />
+    <polygon points="48,34 48,56 68,45" fill="#FBF6EE" />
+    <rect x="16" y="16" width="78" height="10" fill="#C97B3D" />
+  </g>
+
+  <!-- Collection / tag card -->
+  <g transform="translate(480,258)">
+    <rect width="100" height="82" rx="14" fill="#FFFFFF" stroke="#E6D6BC" stroke-width="2" />
+    <path d="M22 20 H58 L78 40 V62 A6 6 0 0 1 72 68 H22 A6 6 0 0 1 16 62 V26 A6 6 0 0 1 22 20 Z" fill="#F3E7D3" stroke="#D98D3F" stroke-width="2" />
+    <circle cx="34" cy="38" r="4" fill="#D98D3F" />
+  </g>
+
+  <!-- Sparkles -->
+  <g fill="#E8A552">
+    <circle cx="230" cy="90" r="4" />
+    <circle cx="410" cy="80" r="3" />
+    <circle cx="470" cy="110" r="2.5" />
+    <circle cx="180" cy="330" r="3" />
+  </g>
+
+  <!-- Ground shadow under compass -->
+  <ellipse cx="320" cy="360" rx="90" ry="10" fill="#3B2A1E" fill-opacity="0.10" />
+
+  <text x="320" y="440" text-anchor="middle" font-family="Georgia, 'Noto Serif TC', serif" font-size="22" font-weight="700" fill="#3B2A1E" fill-opacity="0.75" letter-spacing="1">StudioErinn Workshop</text>
+</svg>

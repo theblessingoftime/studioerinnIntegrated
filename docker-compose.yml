@@ -1,0 +1,89 @@
+# 在專案根目錄執行：
+#   docker compose up --build -d     建置並在背景啟動
+#   docker compose ps                看狀態（healthy 代表健康檢查通過）
+#   docker compose logs -f app       看 log
+#   docker compose down              停止並移除容器
+#
+# 要連同 Nginx 一起測試（跟 EC2 上的流量路線一樣）：
+#   docker compose --profile nginx up --build -d --force-recreate
+#   然後開 http://localhost:8080（經過 Nginx）；http://localhost:3001 仍可直接連後端
+#   測完：docker compose --profile nginx down
+#   ⚠️ 一定要加 --force-recreate：nginx 借用 app 的網路，app 單獨被重新建立時，
+#      nginx 還接在舊 app 已經消失的網路上，會完全連不上（8080 回應空白）
+services:
+  app:
+    build: .                         # 根目錄的 Dockerfile（需要同時讀 frontend/ 和 backend/）
+    image: blessingtime/studioerinn:latest
+
+    # 主機:容器。前面加 127.0.0.1 = 只有這台電腦自己連得到，外部網路連不進來。
+    # 部署到 EC2 時，外部流量一律經過 Nginx（80 / 443）再轉進來，3001 不對外開放
+    ports:
+      - "127.0.0.1:3001:3001"
+      # 給下面的 nginx 服務用：nginx 和 app 共用網路，所以 nginx 的 80 port 要從這裡開出來。
+      # 沒有啟動 nginx 時，連 8080 會被拒絕，這是正常的
+      - "127.0.0.1:8080:80"
+
+    # 環境變數：讀 backend/.env（沒有這個檔案也能啟動，會用程式預設值）
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      # 這兩個固定指向映像檔內的 ffmpeg 7.0.2，避免被 .env 意外覆蓋成空白
+      FFMPEG_PATH: /usr/local/bin/ffmpeg
+      FFPROBE_PATH: /usr/local/bin/ffprobe
+
+    restart: unless-stopped
+
+    # 用一個很小的 init 程式（tini）當 PID 1，Node 變成它的子程序：
+    # 1. 把 docker stop 的 SIGTERM 轉送給 Node
+    # 2. 回收已經結束的 ffmpeg 子程序，避免殭屍程序（zombie）越積越多
+    init: true
+
+    # ---------- 資源限制（t3.small：2 vCPU、2GB 記憶體）----------
+    # 保留約 0.5GB 給作業系統和 Nginx，避免轉檔把整台機器的記憶體吃光
+    mem_limit: 1536m
+    cpus: 2
+
+    # ---------- 容器安全強化 ----------
+    # 根目錄唯讀：就算程式被入侵，也無法在容器裡寫入或竄改檔案
+    read_only: true
+    # 唯一能寫入的地方：上傳暫存、轉檔結果（volume），以及系統暫存 /tmp（記憶體，限制 64MB）
+    volumes:
+      - uploads:/app/uploads
+      - output:/app/output
+    tmpfs:
+      - /tmp:size=64m
+    # 拿掉所有 Linux 特殊權限、禁止提權：轉檔服務不需要任何特殊權限
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # log 輪替：每個檔案最多 10MB、保留 3 個，避免 log 把 EBS 硬碟塞滿
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 本機測試 Nginx 用（加 --profile nginx 才會啟動）。
+  # EC2 上的 Nginx 是直接裝在主機上（跟 aws-livefit-final 一樣，方便用 Certbot 申請 HTTPS），
+  # 但兩邊用的是同一份 deploy/nginx/studioerinn.conf
+  nginx:
+    image: nginx:1.28-alpine
+    profiles:
+      - nginx
+    # 共用 app 容器的網路：設定檔裡的 proxy_pass http://127.0.0.1:3001 不用改就能連到 app，
+    # 跟 EC2 上「主機 Nginx → 127.0.0.1:3001」的連法一模一樣（EC2 與本機共用同一份設定，不會越改越不一致）。
+    # 代價：app 重新建立時 nginx 也要一起重建，所以啟動指令要加 --force-recreate（見檔案開頭）
+    network_mode: "service:app"
+    volumes:
+      - ./deploy/nginx/studioerinn.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  uploads:
+  output:

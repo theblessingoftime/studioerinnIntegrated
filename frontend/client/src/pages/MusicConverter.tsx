@@ -7,7 +7,8 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { API_BASE, convertMedia, resolveMediaUrl, fetchResourceInfo, MediaApiError } from "@/lib/mediaApi";
+import { convertMedia, fetchResourceInfo, formatFileSize, MediaApiError, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
+import { useDownloadAll } from "@/hooks/useDownloadAll";
 
 type OutputFormat = "mp3" | "aac" | "alac" | "wav" | "flac";
 const LOSSLESS: OutputFormat[] = ["alac", "wav", "flac"];
@@ -63,7 +64,7 @@ export default function MusicConverter() {
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
 
   useEffect(() => {
-    fetchResourceInfo(API_BASE.music, "/audio").then((info) => {
+    fetchResourceInfo("/audio").then((info) => {
       if (info.maxFileSizeMB) setMaxFileSizeMB(info.maxFileSizeMB);
     });
   }, []);
@@ -97,7 +98,7 @@ export default function MusicConverter() {
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "processing" } : f)));
 
     try {
-      const result = await convertMedia(API_BASE.music, "/audio/process", "audio", fileData.file, {
+      const result = await convertMedia("/audio/process", "audio", fileData.file, {
         format: outputFormat,
         quality,
       });
@@ -108,8 +109,8 @@ export default function MusicConverter() {
             ? {
                 ...f,
                 status: "done",
-                previewUrl: resolveMediaUrl(API_BASE.music, result.previewUrl),
-                downloadUrl: resolveMediaUrl(API_BASE.music, result.downloadUrl),
+                previewUrl: result.previewUrl,
+                downloadUrl: result.downloadUrl,
                 outputSize: result.outputSize,
                 format: result.format,
               }
@@ -140,26 +141,28 @@ export default function MusicConverter() {
     setFiles([]);
   };
 
+  // 檔名統一用 getOutputFilename：畫面上顯示的、單檔下載的、全部下載 ZIP 裡的，三者一定相同
   const downloadFile = (id: string) => {
     const f = files.find((item) => item.id === id);
     if (!f || f.status !== "done" || !f.downloadUrl) return;
-    const a = document.createElement("a");
-    a.href = f.downloadUrl;
-    const ext = FORMAT_EXTENSION[(f.format as OutputFormat) || outputFormat] || f.format || outputFormat;
-    const baseName = f.file.name.substring(0, f.file.name.lastIndexOf(".")) || f.file.name;
-    a.download = `${baseName}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const name = getOutputFilename(f);
+    if (!name) return;
+    triggerDownload(f.downloadUrl, name);
   };
 
-  const formatSize = (bytes: number) => {
-    if (bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-  };
+  // 「全部下載」：已完成的檔案，用跟單檔下載同一套檔名（getOutputFilename）
+  const { downloadAll, isPackaging } = useDownloadAll();
+  const downloadItems: ZipDownloadItem[] = [];
+  files.forEach((f) => {
+    const name = getOutputFilename(f);
+    if (f.status === "done" && f.downloadUrl && name) {
+      downloadItems.push({ downloadUrl: f.downloadUrl, name });
+    }
+  });
+  let downloadAllLabel = t(`全部下載（${downloadItems.length}）`, `Download All (${downloadItems.length})`);
+  if (isPackaging) {
+    downloadAllLabel = t("打包中…", "Packaging…");
+  }
 
   const isLossless = LOSSLESS.includes(outputFormat);
 
@@ -274,19 +277,27 @@ export default function MusicConverter() {
                     <h3 className="font-medium text-slate-900">
                       {t(`已選擇 ${files.length} 個檔案`, `${files.length} files selected`)}
                     </h3>
-                    <Button variant="outline" size="sm" onClick={processAll}>
-                      <Settings2 className="w-4 h-4 mr-2" />
-                      {t("全部處理", "Process All")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={clearAll}
-                      className="ml-3 text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      {t("全部刪除", "Clear All")}
-                    </Button>
+                    {/* 三個按鈕包在同一個 div：外層是 justify-between，
+                        之前三個按鈕各自是一個子元素，「全部處理」會被推到標題列正中間 */}
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                      <Button variant="outline" size="sm" onClick={processAll}>
+                        <Settings2 className="w-4 h-4 mr-2" />
+                        {t("全部處理", "Process All")}
+                      </Button>
+                      <Button size="sm" onClick={() => downloadAll(downloadItems)} disabled={downloadItems.length === 0 || isPackaging}>
+                        <Download className="w-4 h-4 mr-2" />
+                        {downloadAllLabel}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={clearAll}
+                        className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="w-4 h-4 mr-2" />
+                        {t("全部刪除", "Clear All")}
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="divide-y divide-slate-100">
@@ -307,11 +318,11 @@ export default function MusicConverter() {
                             </p>
                           )}
                           <div className="flex items-center gap-2 text-xs">
-                            <span className="text-slate-500">{formatSize(file.originalSize)}</span>
+                            <span className="text-slate-500">{formatFileSize(file.originalSize)}</span>
                             {file.outputSize && (
                               <>
                                 <span className="text-slate-300">→</span>
-                                <span className="text-indigo-600 font-medium">{formatSize(file.outputSize)}</span>
+                                <span className="text-indigo-600 font-medium">{formatFileSize(file.outputSize)}</span>
                               </>
                             )}
                           </div>

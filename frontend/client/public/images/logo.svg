@@ -1,0 +1,25 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8A552" />
+      <stop offset="100%" stop-color="#C97B3D" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer badge -->
+  <circle cx="32" cy="32" r="30" fill="url(#badgeGrad)" />
+  <circle cx="32" cy="32" r="30" fill="none" stroke="#3B2A1E" stroke-opacity="0.15" stroke-width="1.5" />
+  <circle cx="32" cy="32" r="25" fill="none" stroke="#FBF6EE" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="2 3" />
+
+  <!-- Compass needle -->
+  <g transform="translate(32,32)">
+    <polygon points="0,-16 4.5,0 0,16 -4.5,0" fill="#FBF6EE" />
+    <polygon points="0,-16 4.5,0 0,0" fill="#FBF6EE" />
+    <polygon points="0,16 -4.5,0 0,0" fill="#3B2A1E" fill-opacity="0.35" />
+    <circle r="4" fill="#3B2A1E" />
+    <circle r="1.6" fill="#FBF6EE" />
+  </g>
+
+  <!-- Monogram -->
+  <text x="32" y="53" text-anchor="middle" font-family="Georgia, 'Noto Serif TC', serif" font-size="9" font-weight="700" fill="#3B2A1E" fill-opacity="0.55" letter-spacing="1">SE</text>
+</svg>

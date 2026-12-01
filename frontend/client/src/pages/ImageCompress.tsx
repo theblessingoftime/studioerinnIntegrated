@@ -17,7 +17,8 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { API_BASE, convertMedia, resolveMediaUrl, fetchResourceInfo, MediaApiError } from "@/lib/mediaApi";
+import { convertMedia, fetchResourceInfo, formatFileSize, MediaApiError, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
+import { useDownloadAll } from "@/hooks/useDownloadAll";
 
 type OutputFormat = "webp" | "jpeg" | "png";
 
@@ -62,7 +63,7 @@ export default function ImageCompress() {
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
 
   useEffect(() => {
-    fetchResourceInfo(API_BASE.image, "/images").then((info) => {
+    fetchResourceInfo("/images").then((info) => {
       setServerHealthy(info.healthy);
       if (info.maxFileSizeMB) setMaxFileSizeMB(info.maxFileSizeMB);
     });
@@ -97,7 +98,7 @@ export default function ImageCompress() {
       setImages((prev) => prev.map((i) => (i.id === id ? { ...i, status: "processing" } : i)));
 
       try {
-        const result = await convertMedia(API_BASE.image, "/images/process", "image", imgData.file, {
+        const result = await convertMedia("/images/process", "image", imgData.file, {
           format: outputFormat,
           quality,
           maxWidth: maxWidth || undefined,
@@ -108,8 +109,8 @@ export default function ImageCompress() {
             i.id === id
               ? {
                   ...i,
-                  compressedUrl: resolveMediaUrl(API_BASE.image, result.previewUrl),
-                  downloadUrl: resolveMediaUrl(API_BASE.image, result.downloadUrl),
+                  compressedUrl: result.previewUrl,
+                  downloadUrl: result.downloadUrl,
                   compressedSize: result.outputSize,
                   format: result.format,
                   status: "done",
@@ -151,30 +152,29 @@ export default function ImageCompress() {
     setImages([]);
   };
 
+  // 檔名用「轉檔當時」的格式（img.format），不是畫面上目前選的格式：
+  // 之前用 outputFormat，轉完 WebP 再把選單改成 PNG，下載下來的 WebP 檔會被取名成 .png
   const downloadImage = (id: string) => {
     const imgData = images.find((i) => i.id === id);
     if (!imgData || imgData.status !== "done" || !imgData.downloadUrl) return;
-    const a = document.createElement("a");
-    a.href = imgData.downloadUrl;
-    const ext = outputFormat === "jpeg" ? "jpg" : outputFormat;
-    const baseName = imgData.file.name.substring(0, imgData.file.name.lastIndexOf(".")) || imgData.file.name;
-    a.download = `${baseName}-compressed.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const name = getOutputFilename(imgData);
+    if (!name) return;
+    triggerDownload(imgData.downloadUrl, name);
   };
 
-  const downloadAll = () => {
-    images.filter((i) => i.status === "done").forEach((img) => downloadImage(img.id));
-  };
-
-  const formatSize = (bytes: number) => {
-    if (bytes === 0) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-  };
+  // 「全部下載」：已完成的檔案，用跟單檔下載同一套檔名（getOutputFilename）
+  const { downloadAll, isPackaging } = useDownloadAll();
+  const downloadItems: ZipDownloadItem[] = [];
+  images.forEach((img) => {
+    const name = getOutputFilename(img);
+    if (img.status === "done" && img.downloadUrl && name) {
+      downloadItems.push({ downloadUrl: img.downloadUrl, name });
+    }
+  });
+  let downloadAllLabel = t(`全部下載（${downloadItems.length}）`, `Download All (${downloadItems.length})`);
+  if (isPackaging) {
+    downloadAllLabel = t("打包中…", "Packaging…");
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50/50">
@@ -304,14 +304,14 @@ export default function ImageCompress() {
                     <h3 className="font-medium text-slate-900">
                       {t(`已選擇 ${images.length} 張圖片`, `${images.length} images selected`)}
                     </h3>
-                    <div className="space-x-3">
+                    <div className="flex flex-wrap items-center justify-end gap-3">
                       <Button variant="outline" size="sm" onClick={processAll}>
                         <Settings2 className="w-4 h-4 mr-2" />
                         {t("全部處理", "Process All")}
                       </Button>
-                      <Button size="sm" onClick={downloadAll}>
+                      <Button size="sm" onClick={() => downloadAll(downloadItems)} disabled={downloadItems.length === 0 || isPackaging}>
                         <Download className="w-4 h-4 mr-2" />
-                        {t("全部下載", "Download All")}
+                        {downloadAllLabel}
                       </Button>
                       <Button
                         variant="outline"
@@ -352,12 +352,12 @@ export default function ImageCompress() {
                             </p>
                           )}
                           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs">
-                            <span className="text-slate-500">{formatSize(img.originalSize)}</span>
+                            <span className="text-slate-500">{formatFileSize(img.originalSize)}</span>
                             {img.compressedSize && (
                               <>
                                 <span className="text-slate-300">→</span>
                                 <span className="text-indigo-600 font-medium">
-                                  {formatSize(img.compressedSize)}
+                                  {formatFileSize(img.compressedSize)}
                                   <span className="text-emerald-600 ml-1">
                                     (-{Math.round((1 - img.compressedSize / img.originalSize) * 100)}%)
                                   </span>

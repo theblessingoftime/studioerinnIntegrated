@@ -4,13 +4,14 @@
 
 ## 技術棧
 
-- Node.js + Express — API server
+- Node.js 24 + Express 5 — API server
 - formidable — 接收檔案上傳
 - sharp — 圖片壓縮、縮放、轉檔
-- heic-convert — HEIC/HEIF 圖片解碼
+- heic-decode — HEIC/HEIF 圖片解碼（先讀寬高再解碼，防圖片炸彈）
 - fluent-ffmpeg + ffmpeg-static + ffprobe-static — 音樂、影片轉檔
 - dotenv — 管理環境變數
-- cors — 跨網域請求支援
+- helmet — 安全性 HTTP 標頭
+- express-rate-limit — 限制每個 IP 的轉檔次數
 - Vite + React — 前端介面
 
 ## 安裝
@@ -19,9 +20,14 @@
 npm run install:all
 ```
 
-> ⚠️ 請用 `npm run install:all`，不要單純 `npm install`。單純 `npm install` 只會裝到
-> 根目錄的後端依賴，不會進到 `frontend/` 裝前端依賴（vite 等），`npm start` 會在
-> build 前端那一步失敗（`vite: command not found`）。
+> ⚠️ 請在**根目錄**用 `npm run install:all`。根目錄本身沒有套件，
+> 這個指令會分別進到 `backend/` 和 `frontend/` 安裝各自的依賴。
+
+第一次使用時，把 `backend/.env.example` 複製成 `backend/.env`：
+
+```bash
+cp backend/.env.example backend/.env
+```
 
 ## 啟動
 
@@ -29,7 +35,7 @@ npm run install:all
 # 一般模式（自動先 build 前端，再啟動伺服器）
 npm start
 
-# 開發模式（分頁 1：API，改 routes/ 自動重啟）
+# 開發模式（分頁 1：API，改 backend/ 的程式自動重啟）
 npm run dev
 
 # 開發模式（分頁 2：前端 dev server，熱更新）
@@ -40,27 +46,65 @@ npm run dev:frontend
 
 > ⚠️ 請直接在網址列輸入，不要用「開啟檔案」的方式打開 `index.html`，否則前端會找不到後端 API。
 
-開發模式下前端在 5173、API 在 3001，需要在 `frontend/.env` 打開
-`VITE_MEDIA_API_URL=http://localhost:3001`（`.env.example` 已寫好、註解掉了）。
+開發模式下前端在 5173、API 在 3001，兩個分頁都要開。打開 `http://localhost:5173` 即可，
+`frontend/vite.config.ts` 的 proxy 會把 API 請求轉給 3001。對瀏覽器來說是同一個網域，
+所以後端不需要開放 CORS，也不需要設定任何前端環境變數。
 
 ## 專案結構
 
+根目錄的 `package.json` 只負責「指揮」（`npm --prefix backend start` 這類指令），
+真正的程式與套件分別在 `backend/`、`frontend/` 裡，各自有自己的 `package.json`。
+
 ```
 studioerinn/
-├── server.js           # 啟動伺服器
-├── app.js              # 組裝 middleware 與路由
-├── routes/
-│   ├── images.js        # 圖片上傳、壓縮、轉檔的路由與邏輯
-│   ├── audio.js         # 音樂上傳、轉檔的路由與邏輯
-│   └── videos.js        # 影片上傳、壓縮、轉檔的路由與邏輯
-├── public/              # 前端 build 完的產物（gitignore，執行 build 才會出現）
-├── uploads/             # formidable 暫存區（處理完自動刪除）
-├── output/              # 處理完成的檔案
-├── frontend/             # 前端原始碼（Vite + React），build 後輸出到 public/
-└── .env
+├── package.json             # 只有 scripts：install:all、build、start、dev、test
+├── .nvmrc                   # Node 版本（24）
+├── docker-compose.yml       # 用 Docker 啟動（見「用 Docker 執行」）
+├── Dockerfile               # 多階段建置：前端打包 → ffmpeg → 執行環境
+├── .dockerignore            # 不送進 Docker 建置環境的檔案
+├── deploy/nginx/            # Nginx 反向代理設定（EC2 主機與本機測試共用）
+├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
+└── backend/
+    ├── package.json         # 後端套件與 scripts
+    ├── .env                 # 後端環境變數（不進版控）
+    ├── bin/www.js           # 啟動：建立資料夾、開始定期清理、listen
+    ├── app.js               # 組裝 middleware 與路由（只 export app，不 listen，方便測試）
+    ├── config/index.js      # 集中讀取環境變數，設定錯誤時啟動就報錯
+    ├── routes/              # 只做分派：路徑 + middleware + controller
+    │   ├── images.js
+    │   ├── audio.js
+    │   ├── videos.js
+    │   └── downloads.js     # 全部下載（ZIP）
+    ├── controllers/         # 單支 API 的流程：驗證 → 呼叫 service → 決定狀態碼 → 回應
+    │   ├── imagesController.js
+    │   ├── audioController.js
+    │   ├── videosController.js
+    │   └── downloadsController.js
+    ├── services/            # 轉檔商業邏輯（sharp / ffmpeg），不碰 req、res
+    │   ├── imageService.js
+    │   ├── audioService.js
+    │   ├── videoService.js
+    │   └── zipService.js    # 打包 ZIP（yazl，邊讀邊傳、不壓縮）、下載票
+    ├── middlewares/
+    │   ├── upload.js            # 解析 multipart 上傳（formidable），放到 req.file、req.body
+    │   ├── convertLimiter.js    # 每個 IP 每小時轉檔次數上限（429）
+    │   ├── concurrencyLimit.js  # 全站同時轉檔數上限（503）
+    │   ├── zipLimiter.js        # 每個 IP 每小時全部下載次數上限（429）
+    │   └── errorHandler.js      # 統一錯誤格式 { status: "failed", message }
+    ├── utils/
+    │   ├── appError.js      # 產生可預期的錯誤（狀態碼, 訊息）
+    │   ├── validUtils.js    # quality、maxWidth、檔案類型驗證
+    │   ├── outputFile.js    # 產生唯一檔名、組共用回應欄位
+    │   ├── fileCleanup.js   # 刪暫存檔、定期清理過期檔案
+    │   ├── ffmpeg.js        # ffmpeg 設定與 Promise 包裝（逾時、斷線時停止）
+    │   └── abortOnClose.js  # 使用者斷線時發出取消訊號
+    ├── tests/               # Jest + Supertest
+    ├── public/              # 前端 build 完的產物（gitignore，執行 build 才會出現）
+    ├── uploads/             # formidable 暫存區（處理完自動刪除）
+    └── output/              # 處理完成的檔案
 ```
 
-## 環境變數說明（.env）
+## 環境變數說明（backend/.env）
 
 ```
 PORT=3001                  # 伺服器埠號，前端跟 API 都是這個 port
@@ -68,10 +112,66 @@ UPLOAD_DIR=./uploads       # 上傳暫存目錄
 OUTPUT_DIR=./output        # 處理結果目錄
 MAX_IMAGE_SIZE_MB=5        # 圖片單檔上限（MB）
 MAX_AUDIO_SIZE_MB=300      # 音樂單檔上限（MB）
-MAX_VIDEO_SIZE_MB=2048     # 影片單檔上限（MB）
+MAX_VIDEO_SIZE_MB=200      # 影片單檔上限（MB）
+CONVERT_LIMIT_PER_HOUR=20  # 每個 IP 每小時最多轉檔次數
+MAX_CONCURRENT_JOBS=2      # 全站同時最多幾個轉檔
+ZIP_LIMIT_PER_HOUR=30      # 每個 IP 每小時最多按幾次「全部下載」（跟轉檔次數分開計算）
+WEBM_MAX_DURATION_SEC=60   # 轉成 WebM 的影片長度上限（秒），VP9 編碼很慢
+WEBM_MAX_WIDTH=1280        # 轉成 WebM 時的輸出寬度上限（px）
+TRUST_PROXY=0              # 前面有幾層反向代理；本機 0，EC2 前面有 Nginx 時改 1
+FILE_RETENTION_MINUTES=60  # 轉檔結果與暫存檔保留多久（分鐘）
+CLEANUP_INTERVAL_MINUTES=30 # 多久檢查一次過期檔案（分鐘）
 ```
 
+這個專案**沒有任何密碼或金鑰**，`.env` 裡全部都是設定值。
+`TRUST_PROXY` 設成 1 時，port 3001 絕對不能讓外部直接連到，否則可以偽造 `X-Forwarded-For` 繞過限流。
+
+寫在程式碼裡、刻意**不**放進 `.env` 的設定：
+
+| 設定 | 位置 | 為什麼不放 .env |
+|---|---|---|
+| 圖片像素上限 5,000 萬 | `services/imageService.js` | 防圖片炸彈的安全底線，不應該被隨手調高 |
+| 允許的圖片解析器（JPEG / PNG / WebP） | `services/imageService.js` | 同上，開放其他格式要改程式並補測試 |
+| 轉檔逾時（音樂 90 秒、影片 10 分鐘） | `services/*Service.js` | 跟 ffmpeg 參數綁在一起，調整時要一起檢查編碼設定 |
+| rate limit 時間窗 1 小時 | `middlewares/convertLimiter.js`、`zipLimiter.js` | 錯誤訊息寫的就是「一小時後再試」 |
+| 全部下載：一次最多 50 個檔案、下載票 5 分鐘有效、最多 500 張 | `services/zipService.js` | 防濫用的安全底線 |
+
 ## API
+
+### 成功回應格式
+
+所有成功回應都使用 `{ status: "success", data: {...} }`，`data` 內的欄位一律 snake_case。
+三種轉檔的預覽網址欄位名稱不同：`image_url`、`audio_url`、`video_url`，另外都有 `download_url`。
+網址是相對路徑（`/downloads/...`）：前後端同網域，瀏覽器會自動補上網域；
+不用 Host 標頭組完整網址，因為 Host 可以被偽造。
+
+### 錯誤回應格式
+
+所有錯誤（400、404、413、429、500、503）都使用相同格式：
+
+```json
+{
+  "status": "failed",
+  "message": "品質請輸入 1 到 100"
+}
+```
+
+下方各 API 的「常見錯誤」表格列的就是 `message` 的內容。
+
+| 情境 | 狀態碼 | 錯誤訊息 |
+|---|---|---|
+| 同一個 IP 超過每小時轉檔次數 | 429 | 轉檔次數太多，請一小時後再試 |
+| 同時轉檔數已滿 | 503 | 目前轉檔人數較多，請稍後再試 |
+| 下載的檔案不存在或已被清理 | 404 | 檔案不存在或已過期，請重新轉檔 |
+| 呼叫不存在的 API | 404 | 無此路由 |
+
+## 測試
+
+```bash
+npm test
+```
+
+使用 Jest + Supertest，測試素材會在執行時自動產生，不需要額外準備檔案。
 
 ### GET /health
 
@@ -85,13 +185,16 @@ curl http://localhost:3001/health
 
 ```json
 {
-  "status": "ok",
-  "service": "media-converter",
-  "resources": ["images", "audio", "videos"]
+  "status": "success",
+  "data": {
+    "service": "media-converter",
+    "resources": ["images", "audio", "videos"]
+  }
 }
 ```
 
-各資源也各自提供獨立的健康檢查：`GET /images/health`、`GET /audio/health`、`GET /videos/health`。
+各資源也各自提供獨立的健康檢查：`GET /images/health`、`GET /audio/health`、`GET /videos/health`，
+回應 `{ "status": "success", "data": { "service": "...", "max_file_size_mb": 5 } }`。
 
 ---
 
@@ -119,17 +222,20 @@ curl -X POST http://localhost:3001/images/process \
 
 ```json
 {
-  "filename": "1719999999999-a1b2c3d4.webp",
-  "originalSize": 204800,
-  "outputSize": 61440,
-  "savedPercent": 70.0,
-  "format": "webp",
-  "previewUrl": "/downloads/1719999999999-a1b2c3d4.webp",
-  "downloadUrl": "/downloads/1719999999999-a1b2c3d4.webp"
+  "status": "success",
+  "data": {
+    "filename": "1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.webp",
+    "original_size": 204800,
+    "output_size": 61440,
+    "saved_percent": 70.0,
+    "format": "webp",
+    "image_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.webp",
+    "download_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.webp"
+  }
 }
 ```
 
-`savedPercent` 公式：`(1 - 處理後大小 / 原始大小) * 100`
+`saved_percent` 公式：`(1 - 處理後大小 / 原始大小) * 100`
 
 **常見錯誤**
 
@@ -137,9 +243,11 @@ curl -X POST http://localhost:3001/images/process \
 |---|---|---|
 | 沒有上傳圖片 | 400 | 請上傳圖片 |
 | 上傳非圖片格式 | 400 | 只支援圖片檔案 |
+| 實際內容不是 JPEG / PNG / WebP / HEIC（例如偽裝成 PNG 的 SVG、AVIF） | 400 | 無法辨識的圖片內容，請確認檔案沒有損壞 |
 | 檔案超過上限 | 413 | 圖片太大，請上傳較小的檔案 |
 | quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
-| maxWidth 非正整數 | 400 | maxWidth 必須是正整數 |
+| maxWidth 非正整數（含小數） | 400 | maxWidth 必須是正整數 |
+| 圖片解析度超過 5,000 萬像素（圖片炸彈，含 HEIC） | 413 | 圖片解析度太大，請上傳較小的圖片 |
 | 圖片處理失敗 | 500 | 圖片處理失敗，請稍後再試 |
 
 ---
@@ -168,20 +276,23 @@ curl -X POST http://localhost:3001/audio/process \
 
 ```json
 {
-  "filename": "1719999999999-a1b2c3d4.mp3",
-  "originalSize": 30485760,
-  "outputSize": 6291456,
-  "savedPercent": 79.4,
-  "format": "mp3",
-  "appleMusicCompatible": true,
-  "qualityNote": "位元率約 272kbps",
-  "sampleRateApplied": null,
-  "previewUrl": "/downloads/1719999999999-a1b2c3d4.mp3",
-  "downloadUrl": "/downloads/1719999999999-a1b2c3d4.mp3"
+  "status": "success",
+  "data": {
+    "filename": "1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp3",
+    "original_size": 30485760,
+    "output_size": 6291456,
+    "saved_percent": 79.4,
+    "format": "mp3",
+    "audio_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp3",
+    "download_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp3",
+    "apple_music_compatible": true,
+    "quality_note": "位元率約 272kbps",
+    "sample_rate_applied": null
+  }
 }
 ```
 
-`savedPercent` 公式：`(1 - 處理後大小 / 原始大小) * 100`；`alac`/`wav`/`flac` 為無損格式，轉檔後檔案也可能變大（`savedPercent` 為負數）。
+`saved_percent` 公式：`(1 - 處理後大小 / 原始大小) * 100`；`alac`/`wav`/`flac` 為無損格式，轉檔後檔案也可能變大（`saved_percent` 為負數）。
 
 **常見錯誤**
 
@@ -192,6 +303,7 @@ curl -X POST http://localhost:3001/audio/process \
 | 檔案超過上限 | 413 | 音樂檔案太大，請上傳較小的檔案 |
 | quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
 | sampleRate 非正整數 | 400 | sampleRate 必須是正整數（例如 44100 或 48000） |
+| 實際內容不是支援的音樂（ffprobe 白名單，例如偽裝的 HLS 播放清單） | 400 | 無法辨識的音樂內容，請確認檔案沒有損壞 |
 | 音樂處理失敗 | 500 | 音樂轉檔失敗，請稍後再試 |
 
 ---
@@ -202,7 +314,7 @@ curl -X POST http://localhost:3001/audio/process \
 
 | 欄位 | 類型 | 必填 | 說明 |
 |---|---|---|---|
-| `video` | file | ✅ | 上傳的影片（支援 MP4 / MOV / WebM / AVI / MKV / WMV，限 2GB） |
+| `video` | file | ✅ | 上傳的影片（支援 MP4 / MOV / WebM / AVI / MKV / WMV，限 200MB） |
 | `format` | string | ❌ | 輸出格式，預設 `mp4`，可選 `webm` / `mov` / `avi` / `wmv` |
 | `quality` | number | ❌ | 壓縮品質 1-100，預設 `80` |
 | `maxWidth` | number | ❌ | 最大寬度（px），原影片較窄時不會放大 |
@@ -220,18 +332,25 @@ curl -X POST http://localhost:3001/videos/process \
 
 ```json
 {
-  "filename": "1719999999999-a1b2c3d4.mp4",
-  "originalSize": 104857600,
-  "outputSize": 41943040,
-  "savedPercent": 60.0,
-  "format": "mp4",
-  "qualityNote": "CRF 21（固定品質模式，位元率由 ffmpeg 依畫面內容自動決定）",
-  "previewUrl": "/downloads/1719999999999-a1b2c3d4.mp4",
-  "downloadUrl": "/downloads/1719999999999-a1b2c3d4.mp4"
+  "status": "success",
+  "data": {
+    "filename": "1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp4",
+    "original_size": 104857600,
+    "output_size": 41943040,
+    "saved_percent": 60.0,
+    "format": "mp4",
+    "video_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp4",
+    "download_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp4",
+    "quality_note": "CRF 21（固定品質模式，位元率由 ffmpeg 依畫面內容自動決定）"
+  }
 }
 ```
 
-`savedPercent` 公式：`(1 - 處理後大小 / 原始大小) * 100`。`mp4`/`webm`/`mov` 使用 CRF 固定品質模式；`avi`/`wmv` 為相容性優先的舊編碼，改用位元率控制畫質，同畫質下檔案會較大。單次轉檔逾時保護為 10 分鐘。
+`saved_percent` 公式：`(1 - 處理後大小 / 原始大小) * 100`。`mp4`/`webm`/`mov` 使用 CRF 固定品質模式；`avi`/`wmv` 為相容性優先的舊編碼，改用位元率控制畫質，同畫質下檔案會較大。單次轉檔逾時保護為 10 分鐘。
+
+**WebM 的額外限制**：VP9 編碼很慢（2 vCPU 實測，同一段 10 秒 1080p 影片：MP4 約 4 秒、WebM 原本約 67 秒）。
+因此轉 WebM 時：影片長度上限 60 秒（`WEBM_MAX_DURATION_SEC`），輸出寬度自動縮到 1280px 以內（`WEBM_MAX_WIDTH`），
+並開啟 VP9 的快速模式與多執行緒（`-deadline good -cpu-used 5 -row-mt 1`），同一段影片降到約 20 秒。
 
 **常見錯誤**
 
@@ -241,13 +360,147 @@ curl -X POST http://localhost:3001/videos/process \
 | 上傳非影片格式 | 400 | 只支援影片檔案 |
 | 檔案超過上限 | 413 | 影片太大，請上傳較小的檔案 |
 | quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
-| maxWidth 非正整數 | 400 | maxWidth 必須是正整數 |
+| maxWidth 非正整數（含小數） | 400 | maxWidth 必須是正整數 |
+| 實際內容不是支援的影片（ffprobe 白名單，例如偽裝的 HLS 播放清單、只有音軌的檔案） | 400 | 無法辨識的影片內容，請確認檔案沒有損壞 |
+| 轉成 WebM 但影片超過長度上限 | 400 | 轉成 WebM 的影片長度請在 60 秒以內，較長的影片建議轉成 MP4 |
 | 影片處理失敗 | 500 | 影片處理失敗，請稍後再試 |
+
+### POST /downloads/zip、GET /downloads/zip/:token（全部下載）
+
+把多個轉檔結果打包成一個 ZIP。分成兩步：
+
+```
+① POST /downloads/zip   前端送出清單 → 後端檢查檔案都還在 → 回傳 5 分鐘有效的下載網址
+② GET  /downloads/zip/… 瀏覽器用一般的下載方式取得 ZIP（邊打包邊傳送）
+```
+
+為什麼不用一支 GET 把清單放在網址上：中文檔名編碼後一個字變 9 個字元，Nginx 預設網址上限 8KB，十幾個長檔名就會被擋；
+而且瀏覽器「下載」失敗時前端拿不到錯誤訊息。先 POST 檢查，錯誤可以用 toast 顯示中文訊息。
+
+**Request body（① POST）**
+
+```json
+{
+  "files": [
+    { "filename": "1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.webp", "name": "旅行照片-compressed.webp" },
+    { "filename": "1719999999999-8b2d4f6a8c0e2b4d6f8a1c3e3f7a9c2e.webp", "name": "貓咪-compressed.webp" }
+  ]
+}
+```
+
+`filename` 是轉檔 API 回傳的 `filename`；`name` 是 ZIP 裡要顯示的檔名。
+
+**成功回應（201）**
+
+```json
+{
+  "status": "success",
+  "data": {
+    "download_url": "/downloads/zip/9f1c3e5a7b2d4f6a8c0e2b4d6f8a1c3e",
+    "file_count": 2,
+    "total_size": 123456
+  }
+}
+```
+
+② GET 回傳 `application/zip`，檔名例如 `studioerinn-20261127-153045.zip`（台灣時間），附 `Content-Length`，瀏覽器會顯示下載進度。
+
+| 設計 | 為什麼 |
+|---|---|
+| 只裝箱不壓縮（store） | webp、mp3、mp4 本身已壓縮，再壓幾乎不會變小，只會吃掉轉檔要用的 CPU |
+| 邊讀邊傳（串流） | 不在硬碟或記憶體先組出完整 ZIP，幾 GB 的 ZIP 也只用很少記憶體 |
+| `filename` 只接受轉檔產生的格式 | 不可能含 `/`、`..`，無法讀到 output/ 以外的檔案（路徑穿越） |
+| `name` 過濾 `/ \ : * ? " < > \|` 與開頭的 `.` | ZIP 裡的 `/` 代表資料夾，不過濾的話解壓縮時可能寫到別的資料夾（Zip Slip） |
+| 副檔名一定跟實際內容一致 | 取名 `virus.exe` 會變成 `virus.exe.webp` |
+| 重複檔名自動編號 | `photo.webp`、`photo (2).webp`，不分大小寫比對，解壓縮時不會互相覆蓋 |
+| 同一個檔案不能出現兩次 | 防止用一個檔案重複 50 次放大流量 |
+| 中途讀檔失敗就切斷連線 | 不能讓瀏覽器存下一個看起來完整、其實壞掉的 ZIP |
+
+**常見錯誤**
+
+| 情境 | 狀態碼 | 錯誤訊息 |
+|---|---|---|
+| 沒有清單或是空清單 | 400 | 請選擇要下載的檔案 |
+| 超過 50 個檔案 | 400 | 一次最多打包 50 個檔案 |
+| 檔名格式不對（例如 `../package.json`）、同一個檔案出現兩次 | 400 | 下載清單格式不正確 |
+| 檔案已過期被清掉 | 404 | 檔案不存在或已過期，請重新轉檔 |
+| 下載網址不存在或超過 5 分鐘 | 404 | 下載連結已失效，請重新點選全部下載 |
+| 同一個 IP 一小時超過 `ZIP_LIMIT_PER_HOUR` 次 | 429 | 打包下載次數太多，請一小時後再試 |
+| 同時未過期的下載票超過 500 張 | 503 | 目前下載人數較多，請稍後再試 |
+
+## 用 Docker 執行
+
+在**專案根目錄**執行（Dockerfile 在根目錄，建置時會同時讀到 `frontend/` 和 `backend/`）：
+
+```bash
+docker compose up --build -d   # 建置映像檔並在背景啟動
+docker compose ps              # STATUS 出現 (healthy) 代表健康檢查通過
+docker compose logs -f app     # 看 log
+docker compose down            # 停止
+```
+
+啟動後開 `http://localhost:3001`。環境變數會讀 `backend/.env`（沒有也能啟動，使用預設值）。
+
+映像檔的設計：
+
+| 項目 | 做法 | 為什麼 |
+|---|---|---|
+| 基礎映像檔 | `node:24-bookworm-slim` | 與開發、CI 同為 Node 24；sharp 在 glibc 環境最穩定 |
+| 多階段建置 | 前端打包、下載 ffmpeg、執行環境分開 | vite 等開發工具不進最後的映像檔 |
+| ffmpeg / ffprobe | GitHub Release 的 7.0.2，`backend/scripts/downloadFfmpeg.js` 下載並驗證 SHA256 | 取代 2018 年的 ffprobe-static（336MB）；檔案被竄改會建置失敗；失敗自動重試 |
+| 執行身分 | 非 root 的 `node`（uid 1000） | 程式碼由 root 擁有，node 只能讀，被入侵也改不了程式 |
+| 唯讀檔案系統 | `read_only: true`，只有 uploads、output、/tmp 可寫 | 被入侵時無法在容器裡寫入惡意檔案 |
+| 權限 | `cap_drop: ALL`、`no-new-privileges` | 轉檔不需要任何 Linux 特殊權限 |
+| port | `127.0.0.1:3001` | 只有本機能連，外部一律經過 Nginx |
+| 資源限制 | 記憶體 1.5GB、2 CPU | t3.small 留空間給系統與 Nginx |
+| 優雅關閉 | `init: true` + `bin/www.js` 處理 SIGTERM | Node 是 PID 1 時會忽略 SIGTERM，docker stop 要等 10 秒被強制砍掉 |
+| log | 每檔 10MB、保留 3 個 | 避免 log 塞滿硬碟 |
+
+## Nginx 反向代理
+
+設定檔：`deploy/nginx/studioerinn.conf`（以 aws-livefit-final 的 `livefit.conf` 為基礎）。
+EC2 上的 Nginx 直接裝在主機上（方便用 Certbot 申請 HTTPS），本機用 compose 的 `nginx` 服務測試，**兩邊用同一份設定**。
+
+```
+使用者 ──▶ Nginx（80 / 443）──▶ 容器（127.0.0.1:3001）
+```
+
+本機測試：
+
+```bash
+docker compose --profile nginx up --build -d --force-recreate   # 開 http://localhost:8080
+docker compose --profile nginx down
+```
+
+> ⚠️ 一定要加 `--force-recreate`：本機的 nginx 容器借用 app 容器的網路（設定檔才能跟 EC2 共用），
+> app 單獨被重新建立時，nginx 會連不上。
+
+| 設定 | 值 | 為什麼 |
+|---|---|---|
+| `client_max_body_size` | 300m | 參考專案只傳照片設 3m；這裡要容納最大的音樂檔。超過時 Nginx 直接回 413 |
+| `proxy_read_timeout` | 660s | Nginx 預設 60 秒，實測 55 秒影片轉 WebM 要 115 秒，預設值會在第 60 秒回 504 |
+| `X-Forwarded-For` | 覆寫成 `$remote_addr` | 丟掉使用者自己填的值，搭配後端 `TRUST_PROXY=1`，偽造 IP 繞不過限流 |
+| `limit_req` / `limit_conn` | 每 IP 每秒 20 個、同時 10 條連線 | 大量請求在 Nginx 就擋掉，不會進到 Node |
+| `/downloads/` 的 `proxy_max_temp_file_size 0` | 不寫硬碟暫存 | Nginx 預設會把回應先寫進暫存檔（每個請求最多 1GB），實測一條慢速連線 4 秒寫了 26MB；設 0 後實測 0MB |
+| `/downloads/` 的 `limit_rate_after` / `limit_rate` | 前 20MB 全速，之後每條連線 3MB/s | 一個人狂下載不會佔滿 EC2 頻寬。實測 50MB 的 ZIP 約 9 秒。⚠️ 不能用 `proxy_buffering off`，實測會讓限速失效 |
+| `/downloads/` 的 `limit_conn` | 每 IP 同時 4 個下載 | 第 5 個回 429 |
+| `error_page` | 413 / 429 / 502～504 回傳 JSON | 跟後端相同的 `{ status, message }`，前端才能顯示中文錯誤訊息 |
+| `server_tokens off` | — | 回應標頭不顯示 Nginx 版本 |
+| `gzip` | JS、CSS、JSON、SVG | 實測首頁 JS 從 354KB 降到 126KB |
+
+## 安全性設計
+
+- **CSP**：腳本只允許自己網站（`script-src 'self'`），樣式額外允許 Google Fonts 與前端套件動態插入的行內樣式
+- **檔案內容檢查**：圖片看檔頭特徵碼、音樂與影片用 ffprobe，不相信副檔名和 mimetype；
+  sharp 在程式層級停用 JPEG / PNG / WebP 以外的解析器（`sharp.block`）
+- **下載網址**：檔名含 16 bytes 亂數，知道網址才能下載，無法猜到別人的檔案；全部下載的下載票同樣是 16 bytes 亂數
+- **全部下載**：檔名白名單防路徑穿越、ZIP 內檔名過濾防 Zip Slip（見上方 API 說明）
+- **防濫用**：單檔上限、每 IP 每小時次數、全站同時轉檔數、斷線即停止 ffmpeg、圖片炸彈防護
 
 ## 部署到正式環境時
 
-1. 伺服器需要能跑長駐 Node process 的平台（Render / Railway / Fly.io 等），
+1. 伺服器需要能跑長駐 Node process 的平台（AWS EC2、Render、Railway、Fly.io 等），
    因為要跑 ffmpeg/sharp，不適合純 Serverless 函式
-2. 部署前記得跑過一次 `npm start`（或至少 `npm run build`），確保 `public/` 裡有最新的前端
-3. 上傳/輸出目錄（`uploads/`、`output/`）目前是本地檔案系統，正式環境建議改用物件儲存
+2. 部署前記得跑過一次 `npm start`（或至少 `npm run build`），確保 `backend/public/` 裡有最新的前端
+3. 上傳/輸出目錄（`backend/uploads/`、`backend/output/`）目前是本地檔案系統，正式環境建議改用物件儲存
    （S3/R2 等），因為大部分 PaaS 平台重新部署時會清空本地檔案

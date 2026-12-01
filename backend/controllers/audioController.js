@@ -1,0 +1,99 @@
+// 音樂 API 的流程：驗證 → 呼叫 service 轉檔 → 決定狀態碼 → 回應。
+// 上傳解析由 middlewares/upload.js 負責，ffmpeg 邏輯由 services/audioService.js 負責
+const config = require('../config');
+const appError = require('../utils/appError');
+const { parseQuality, parseOptionalPositiveInteger, isAllowedFile } = require('../utils/validUtils');
+const { createOutputFile, buildConvertResult } = require('../utils/outputFile');
+const { cleanupTemp } = require('../utils/fileCleanup');
+const abortOnClose = require('../utils/abortOnClose');
+const audioService = require('../services/audioService');
+
+// GET /audio/health
+function getHealth(req, res) {
+  res.json({
+    status: 'success',
+    data: {
+      service: 'music-converter',
+      max_file_size_mb: config.get('limits.audioMaxMB'),
+    },
+  });
+}
+
+// POST /audio/process
+async function postProcess(req, res, next) {
+  const file = req.file;
+  if (!file) {
+    return next(appError(400, '請上傳音樂檔案'));
+  }
+  const signal = abortOnClose(res);
+
+  // 不管驗證失敗、轉檔失敗或成功，最後都要刪掉 uploads/ 的暫存檔（finally）
+  try {
+    const { ALLOWED_MIME_TYPES, ALLOWED_EXTENSIONS, ALLOWED_FORMATS } = audioService;
+    if (!isAllowedFile(file, ALLOWED_MIME_TYPES, ALLOWED_EXTENSIONS)) {
+      return next(appError(400, '只支援音樂檔案（FLAC / MP3 / AAC / ALAC / WAV）'));
+    }
+
+    // 預設 aac：使用者最常見的需求是「轉成 Apple Music 可播放的格式」
+    const format = (req.body.format || 'aac').toLowerCase();
+    if (!ALLOWED_FORMATS.includes(format)) {
+      return next(appError(400, `不支援的格式 "${format}"，可用格式：${ALLOWED_FORMATS.join(', ')}`));
+    }
+
+    const quality = parseQuality(req.body.quality);
+    if (quality === null) {
+      return next(appError(400, '品質請輸入 1 到 100'));
+    }
+
+    const requestedSampleRate = parseOptionalPositiveInteger(req.body.sampleRate);
+    if (requestedSampleRate === null) {
+      return next(appError(400, 'sampleRate 必須是正整數（例如 44100 或 48000）'));
+    }
+
+    // 用 ffprobe 檢查「實際內容」，不相信副檔名和 mimetype（擋下偽裝成音樂的 HLS 播放清單等）
+    const metadata = await audioService.probeAudio(file.filepath);
+    if (!audioService.isSupportedAudio(metadata)) {
+      return next(appError(400, '無法辨識的音樂內容，請確認檔案沒有損壞'));
+    }
+
+    const { outputFilename, outputPath } = createOutputFile(audioService.EXT_MAP[format]);
+    let result;
+    try {
+      const sampleRate = audioService.getEffectiveSampleRate(metadata, requestedSampleRate);
+      const { qualityNote } = await audioService.convertAudio({
+        inputPath: file.filepath,
+        outputPath,
+        format,
+        quality,
+        sampleRate,
+        signal,
+      });
+      result = {
+        ...buildConvertResult({
+          outputFilename,
+          outputPath,
+          originalSize: file.size,
+          format,
+          mediaType: 'audio',
+        }),
+        apple_music_compatible: audioService.isAppleMusicCompatible(format),
+        quality_note: qualityNote, // 這次轉檔實際套用的品質參數說明
+        sample_rate_applied: sampleRate, // null 代表沿用原始取樣率
+      };
+    } catch (err) {
+      if (signal.aborted) {
+        // 使用者已經離開，ffmpeg 是我們主動停掉的，不需要回應也不算錯誤
+        console.warn('[audio] 使用者中斷連線，已停止轉檔');
+        return;
+      }
+      console.error('[ffmpeg error]', err.message);
+      return next(appError(500, '音樂轉檔失敗，請稍後再試'));
+    }
+
+    res.status(201).json({ status: 'success', data: result });
+  } finally {
+    cleanupTemp(file.filepath);
+  }
+}
+
+module.exports = { getHealth, postProcess };
