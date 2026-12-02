@@ -1,8 +1,14 @@
 node_modules
 dist
-.env
+coverage/
 *.log
 .DS_Store
+
+# 環境變數：一律忽略，只放行範本（.env.example、.env.aws.example 這類）
+# 以後多了 .env.local、.env.test、deploy/.env.aws，都不用再一個個補
+.env*
+!.env.example
+!.env.*.example
 
 # 後端執行時產生的檔案。
 # ⚠️ 路徑要寫完整（開頭加 /），只寫 public 會連 frontend/client/public（favicon、圖片）一起忽略
@@ -11,3 +17,12 @@ dist
 !/backend/uploads/.gitkeep
 /backend/output/*
 !/backend/output/.gitkeep
+
+# 機密檔案放錯資料夾時的最後一道防線：SSH 私鑰、憑證私鑰、AWS 帳密
+*.pem
+*.key
+.aws/
+
+# 編輯器設定（每個人不一樣，不進 Git）
+.vscode/
+.idea/

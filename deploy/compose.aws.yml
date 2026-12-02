@@ -1,0 +1,64 @@
+# EC2 上使用：從 ECR 啟動單一 StudioErinn 容器，主機上的 Nginx 代理到本機 127.0.0.1:3001
+# （以 aws-livefit-final 的 deploy/compose.aws.yml 為基礎；本機開發仍用根目錄的 docker-compose.yml）
+#
+# 在 EC2 的專案資料夾（/home/deployer/studioerinn）執行：
+#   docker compose --env-file deploy/.env.aws -f deploy/compose.aws.yml pull     下載 .env.aws 指定的映像版本
+#   docker compose --env-file deploy/.env.aws -f deploy/compose.aws.yml up -d    啟動（換版本後也是這行）
+#   docker compose --env-file deploy/.env.aws -f deploy/compose.aws.yml ps       看狀態（healthy 代表健康檢查通過）
+#   docker compose --env-file deploy/.env.aws -f deploy/compose.aws.yml logs --tail 50 app
+#
+# 為什麼要加 --env-file：compose 檔裡的 ${STUDIOERINN_IMAGE} 要從 .env.aws 讀；
+# 下面的 env_file 則是把同一個檔案的設定傳進容器，兩者用途不同
+name: studioerinn
+services:
+  app:
+    # 不在 EC2 上 build：映像檔在本機（M 系列 Mac）build 成 linux/arm64，推到 ECR，這裡只負責下載與啟動。
+    # 版本用固定 tag（aws-v1、aws-v2…），不用 latest：出問題時能清楚知道跑的是哪一版，也能改回上一版
+    image: ${STUDIOERINN_IMAGE:?請在 deploy/.env.aws 指定 ECR 完整映像名稱與固定 tag}
+    platform: linux/arm64
+
+    env_file:
+      - .env.aws
+    environment:
+      # 固定指向映像檔內的 ffmpeg 7.0.2，避免被 .env.aws 意外覆蓋成空白（同根目錄 docker-compose.yml）
+      FFMPEG_PATH: /usr/local/bin/ffmpeg
+      FFPROBE_PATH: /usr/local/bin/ffprobe
+
+    # 只綁 127.0.0.1：外部連不到 3001，所有流量一定先經過 Nginx。
+    # .env.aws 的 TRUST_PROXY=1 必須搭配這一行，否則攻擊者可以直接連 3001、偽造 X-Forwarded-For 繞過 rate limit
+    ports:
+      - "127.0.0.1:3001:3001"
+
+    restart: unless-stopped
+    # tini 當 PID 1：轉送 docker stop 的 SIGTERM 給 Node、回收結束的 ffmpeg 子程序
+    init: true
+
+    # ---------- 資源限制（t4g.small：2 vCPU，實測 free -h 總記憶體 1.8Gi）----------
+    # 留約 500MB 給 Ubuntu、Docker、主機 Nginx，避免轉檔把整台機器的記憶體吃光、連 SSH 都登不進去
+    mem_limit: 1280m
+    cpus: 2
+
+    # ---------- 容器安全強化（同根目錄 docker-compose.yml）----------
+    read_only: true
+    volumes:
+      - uploads:/app/uploads
+      - output:/app/output
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # 健康檢查寫在 Dockerfile 的 HEALTHCHECK（打 /health），這裡不用重寫
+
+    # log 輪替：每個檔案最多 10MB、保留 3 個，避免 log 把 20GB 的 EBS 塞滿
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  uploads:
+  output:
