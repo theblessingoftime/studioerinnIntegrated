@@ -4,7 +4,11 @@ const os = require('node:os');
 const path = require('path');
 const { execFileSync } = require('node:child_process');
 const sharp = require('sharp');
-const ffmpegPath = require('ffmpeg-static');
+// 規則跟 utils/ffmpeg.js 一樣：有設定 FFMPEG_PATH 就用（CI 裡是跟正式環境同版的 7.0.2），沒設定才用 npm 套件內附的版本。
+// CI 用 npm ci --ignore-scripts 安裝，ffmpeg-static 不會下載執行檔，寫死 require 會找不到檔案（ENOENT）。
+// 直接讀 process.env、不透過 config：config 在 require 時就讀取環境變數，
+// 這裡先載入會留下一份快取，影響之後自己設定環境變數再載入 app 的測試
+const ffmpegPath = process.env.FFMPEG_PATH || require('ffmpeg-static');
 
 // 預先做好、放進 git 的測試素材（目前只有 HEIC）
 const STATIC_FIXTURE_DIR = path.join(__dirname, '..', 'fixtures');
