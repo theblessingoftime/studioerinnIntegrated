@@ -39,6 +39,8 @@ EC2 上有兩個帳號，分工不同：
 | `.env.aws.example` | 在 EC2 上另存成 `.env.aws`，填入 ECR 映像位址；權限設為 `600`，不進 Git |
 | `iam/ec2-trust.json` | EC2 Role 的信任政策（誰可以扮演這個 Role：EC2） |
 | `iam/ecr-pull-policy.json` | EC2 下載映像的權限；把 `YOUR_ACCOUNT_ID` 換成自己的帳號 ID |
+| `iam/github-oidc-trust.json` | GitHub Actions Role 的信任政策：只有這個 repo 的 `aws-v*` tag 能扮演（見第 5 節） |
+| `iam/ecr-push-policy.json` | GitHub Actions 推送映像的權限：只能推到 `studioerinn`，沒有刪除權限 |
 | `nginx/studioerinn.conf` | 主機 Nginx 設定的**初始範本**；把 `YOUR_DOMAIN` 換成網域，再用 Certbot 加上 HTTPS |
 
 程式不呼叫任何 AWS 服務，所以沒有課程的 `livefit-app-policy.json`（S3／SES），容器也不需要 AWS 金鑰。
@@ -213,9 +215,91 @@ sudo cp -p /etc/nginx/sites-available/studioerinn.bak-YYYYMMDD /etc/nginx/sites-
 要放在 http 層級的設定（例如 `server_tokens off;`、`limit_req_zone`）寫在檔案最上方、任何 `server {` 之外，
 才會同時套用到 Certbot 新增的轉址區塊。
 
+## 5. 用 GitHub Actions 自動建置與推送
+
+課程是在本機 build、push（第 1 步）。這裡把第 1 步交給 GitHub Actions：推送 `aws-v*` 的 git tag，就會自動測試、建置、推送到 ECR。
+**部署到 EC2 仍然手動**（下方「更新版本」第 2 步），上線前由人確認。
+
+```
+git push origin aws-v3
+   │
+   ▼
+GitHub Actions（.github/workflows/build-push.yml，Arm runner）
+   ├─ test：npm test（跟正式環境同版本的 ffmpeg）
+   └─ build-push：build linux/arm64 → 檢查平台 → 啟動容器打 /health → push 到 ECR
+        │  OIDC：GitHub 簽發身分證明 → AWS 核對信任條件 → 臨時憑證（約 1 小時）
+        ▼
+ECR studioerinn:aws-v3
+```
+
+GitHub 上**不放任何 AWS Access Key**，改用 OIDC 取得臨時憑證。
+
+### 5-1. AWS 端（只做一次）
+
+1. IAM → Identity providers → 新增 OpenID Connect：
+   - Provider URL：`https://token.actions.githubusercontent.com`
+   - Audience：`sts.amazonaws.com`
+2. IAM → Policies → 建立 `StudioErinnEcrPush`，內容用 `iam/ecr-push-policy.json`（換掉 `YOUR_ACCOUNT_ID`）。
+3. IAM → Roles → 建立 `studioerinn-github-actions-role`：
+   - 信任政策用 `iam/github-oidc-trust.json`
+   - 只附加 `StudioErinnEcrPush`
+4. 填信任政策時要換掉以下值：
+
+| 範本中的值 | 換成 |
+|---|---|
+| `YOUR_ACCOUNT_ID` | 自己的 AWS 帳號 ID |
+| `OWNER` / `REPO` | GitHub 帳號與 repo 名稱 |
+| `OWNER_ID` / `REPO_ID` | 帳號與 repo 的數字 ID |
+
+`OWNER_ID` 和 `REPO_ID` 在 Mac 上用以下指令查詢：
+
+```sh
+curl -s https://api.github.com/repos/OWNER/REPO | grep -E '"id"' | head -n 2
+```
+
+- 第一個 `id` 是 repo，第二個是 owner。
+- 2026-07-15 之後建立的 repo，`sub` 會帶數字 ID。帳號或 repo 改名後，ID 不會變，別人也無法用同樣的名稱冒充。
+
+### 5-2. GitHub 端（只做一次）
+
+到 repo 的 Settings → Secrets and variables → Actions → **Variables** 新增一個變數：
+
+- 名稱：`AWS_ROLE_ARN`
+- 值：Role 的 ARN
+
+Role ARN 不是密碼，所以放在 Variables，不放 Secrets。
+Actions 的紀錄任何人都看得到，workflow 已設定 `mask-aws-account-id`，帳號 ID 會顯示成 `***`。
+
+### 5-3. 發版（每次）
+
+```sh
+git switch dev && git pull          # 確認要發版的 commit 已經推上 GitHub
+git tag aws-v3                      # 新的版號，用過的不能再用（ECR 是 Immutable）
+git push origin aws-v3
+```
+
+1. 到 repo 的 **Actions** 分頁看執行結果。
+2. 成功後，該次執行的 **Summary** 會列出：
+   - tag
+   - commit
+   - digest
+   - 平台
+3. 照下方「更新版本」第 2 步部署到 EC2。
+
+注意事項：
+
+- 只有 `aws-v*` 開頭的 tag 會觸發。推送一般 commit 不會建置，也不會花到 Actions 的時間。
+- 測試或健康檢查失敗時，不會推送到 ECR，這個版號也還沒被用掉。修好之後：
+  1. `git tag -d aws-v3`
+  2. `git push origin :refs/tags/aws-v3`
+  3. 重新在新的 commit 打 tag 並推送
+- 已經成功推送到 ECR 的版號不能再用，下一版請用 `aws-v4`。
+
 ## 更新版本
 
-1. Mac：用新的 tag build 並 push（第 1 步）
+1. 建置並推送新版本的映像，兩種方式擇一：
+   - 推送 git tag，由 GitHub Actions 自動建置（第 5 節）
+   - 在 Mac 上手動 build 並 push（第 1 步）
 2. EC2（deployer，在 `~/studioerinn`）：
 
 ```sh

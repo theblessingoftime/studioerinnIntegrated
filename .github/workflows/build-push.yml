@@ -1,0 +1,171 @@
+# StudioErinn：推送 aws-v* 的 git tag 時，自動測試、建置 linux/arm64 映像，並推送到 ECR
+#
+# 發版方式（在 Mac，專案根目錄）：
+#   git tag aws-v3            # tag 名稱 = ECR 的 image tag，跟手動流程一樣，用沒用過的新版號
+#   git push origin aws-v3
+#
+# 流程：test（後端測試）→ build-push（建置 → 啟動容器做健康檢查 → 推送到 ECR）
+# 部署到 EC2 仍然手動進行，見 deploy/README.md 的「更新版本」
+#
+# 登入 AWS 用 OIDC，GitHub 上不存放任何 Access Key：
+#   GitHub 簽發「這是 theblessingoftime/studioerinnIntegrated 的 aws-v* tag」的身分證明，
+#   AWS 核對 Role 的信任條件後，發給這次執行專用、約 1 小時有效的臨時憑證
+#   Role 與政策的範本：deploy/iam/github-oidc-trust.json、deploy/iam/ecr-push-policy.json
+#   Role 的 ARN 放在 repo 的 Actions 變數 AWS_ROLE_ARN（Settings → Secrets and variables → Actions → Variables）
+
+name: Build and push image to ECR
+
+on:
+  push:
+    tags:
+      - 'aws-v*'
+
+# 預設只給讀取程式碼的權限；需要 OIDC 的 job 再自己加上 id-token: write
+permissions:
+  contents: read
+
+# 同一個 tag 不會同時跑兩次
+concurrency:
+  group: build-push-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-1
+  ECR_REPOSITORY: studioerinn
+
+jobs:
+  # ---------- 1. 後端測試：沒通過就不會建置，有問題的版本進不了 ECR ----------
+  test:
+    # EC2 是 Arm（Graviton），測試也在 Arm 上跑，跟正式環境同一種 CPU 架構
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          # 版本跟 .nvmrc（24）一致，也跟 Dockerfile 的 node:24 一致
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # 跟 Dockerfile 一樣：--ignore-scripts 讓 ffmpeg-static 不另外下載一份 ffmpeg
+      - name: Install backend dependencies
+        run: npm ci --ignore-scripts
+
+      # 用 Dockerfile 同一支腳本下載同版本的 ffmpeg、ffprobe（並驗證 SHA256），測試結果才能代表正式環境
+      - name: Download ffmpeg and ffprobe
+        run: |
+          node scripts/downloadFfmpeg.js "$RUNNER_TEMP/media-tools"
+          "$RUNNER_TEMP/media-tools/ffmpeg" -hide_banner -version | head -n 1
+
+      - name: Run tests
+        env:
+          FFMPEG_PATH: ${{ runner.temp }}/media-tools/ffmpeg
+          FFPROBE_PATH: ${{ runner.temp }}/media-tools/ffprobe
+        run: npm test
+
+  # ---------- 2. 建置、檢查、推送 ----------
+  build-push:
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # 讓這個 job 能向 GitHub 申請 OIDC 身分證明（本身不給任何 GitHub 寫入權限）
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: studioerinn-${{ github.ref_name }}
+          aws-region: ${{ env.AWS_REGION }}
+          # 公開 repo 的 Actions 紀錄任何人都看得到，帳號 ID 一律顯示成 ***
+          mask-aws-account-id: true
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set image name
+        id: image
+        run: echo "name=${{ steps.ecr.outputs.registry }}/${ECR_REPOSITORY}:${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      # 先 build 到 runner 本機（load），檢查通過後才推送，對應手動流程的「推送前本機驗證」
+      # tag 是 Immutable，推上去就不能覆蓋，所以要先確認再推
+      - name: Build image (linux/arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          push: false
+          provenance: false
+          tags: ${{ steps.image.outputs.name }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check platform
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          platform="$(docker image inspect "$IMAGE" --format '{{.Os}}/{{.Architecture}}')"
+          echo "platform: $platform"
+          test "$platform" = "linux/arm64"
+
+      # 啟動容器打 /health。不用固定 sleep：每秒問一次，回應了就往下走，30 秒沒回應就失敗
+      - name: Smoke test
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          docker run -d --name smoke-test -p 127.0.0.1:3001:3001 "$IMAGE"
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/health; then
+              echo
+              docker rm -f smoke-test > /dev/null
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "容器 30 秒內沒有通過 /health，以下是容器的 log："
+          docker logs smoke-test
+          docker rm -f smoke-test > /dev/null
+          exit 1
+
+      # 這個 tag 已經存在時，ECR（Immutable）會拒絕推送，job 會失敗：請改用新的版號
+      # 推送的輸出最後一行會有 digest（sha256:…），存起來給下一步寫紀錄
+      - name: Push to ECR
+        id: push
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          set -o pipefail
+          docker push "$IMAGE" | tee "$RUNNER_TEMP/push.log"
+          digest="$(grep -o 'sha256:[0-9a-f]\{64\}' "$RUNNER_TEMP/push.log" | tail -n 1)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      # 部署前要保存的紀錄（課程 Day 45）：commit、tag、digest、平台，寫在這次執行的 Summary 頁面
+      - name: Write summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          {
+            echo "## 已推送到 ECR"
+            echo
+            echo "| 項目 | 值 |"
+            echo "|---|---|"
+            echo "| Tag | \`${GITHUB_REF_NAME}\` |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Digest | \`${DIGEST}\` |"
+            echo "| Platform | \`linux/arm64\` |"
+            echo
+            echo "下一步：在 EC2 把 \`deploy/.env.aws\` 的 tag 改成 \`${GITHUB_REF_NAME}\`，照 deploy/README.md 的「更新版本」部署。"
+          } >> "$GITHUB_STEP_SUMMARY"
