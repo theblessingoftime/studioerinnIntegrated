@@ -42,6 +42,13 @@ describe('安全性標頭（helmet）', () => {
     expect(csp).toContain("object-src 'none'");
   });
 
+  it('media-src 應允許 blob:，影片頁才能在上傳前讀取影片長度', async () => {
+    const res = await request(app).get('/health');
+    const csp = res.headers['content-security-policy'];
+    const mediaSrc = csp.split(';').find((directive) => directive.startsWith('media-src '));
+    expect(mediaSrc).toBe("media-src 'self' blob:");
+  });
+
   it('不應洩漏 X-Powered-By: Express', async () => {
     const res = await request(app).get('/health');
     expect(res.headers['x-powered-by']).toBeUndefined();
@@ -85,7 +92,8 @@ describe('GET /images/health、/audio/health、/videos/health', () => {
     });
     expect(videos.body).toEqual({
       status: 'success',
-      data: { service: 'video-converter', max_file_size_mb: 1 },
+      // 沒有設定 WEBM_MAX_DURATION_SEC 時，使用 config 的預設值 60 秒
+      data: { service: 'video-converter', max_file_size_mb: 1, webm_max_duration_sec: 60 },
     });
   });
 });

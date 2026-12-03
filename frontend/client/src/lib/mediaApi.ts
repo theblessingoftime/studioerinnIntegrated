@@ -24,6 +24,34 @@ export interface ConvertResult {
 export class MediaApiError extends Error {}
 
 /**
+ * 把 convertMedia / requestZipDownload 丟出的錯誤，轉成要顯示給使用者的訊息。
+ * 三個轉檔頁面和「全部下載」共用，判斷規則只寫在這裡一份：
+ * - 連不到伺服器：固定提示
+ * - 後端回傳的 message（例如「轉成 WebM 的影片長度請在 60 秒以內，較長的影片建議轉成 MP4」）：
+ *   直接顯示，使用者才知道下一步該怎麼做
+ * - 其他（回應格式不對、回應沒有 message、非預期的錯誤）：顯示呼叫端給的 fallback
+ *
+ * 後端訊息依專案規範只有中文，所以英文介面遇到後端錯誤時也會顯示中文原因
+ */
+export function getMediaErrorMessage(
+  err: unknown,
+  t: (zh: string, en: string) => string,
+  fallback: string
+): string {
+  if (!(err instanceof MediaApiError)) {
+    return fallback;
+  }
+  if (err.message === "SERVER_UNREACHABLE") {
+    return t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.");
+  }
+  // INVALID_RESPONSE 與「HTTP 500」這類是前端自己產生的代碼，不是給使用者看的句子
+  if (err.message === "INVALID_RESPONSE" || err.message.startsWith("HTTP ")) {
+    return fallback;
+  }
+  return err.message;
+}
+
+/**
  * 後端成功回應格式：{ status: "success", data: {...} }，data 內欄位是 snake_case。
  * 預覽網址的欄位名稱依資源不同：image_url / audio_url / video_url。
  */
@@ -119,6 +147,8 @@ export async function convertMedia(
 export interface ResourceInfo {
   healthy: boolean;
   maxFileSizeMB?: number;
+  /** 只有 /videos 會回傳：轉成 WebM 時允許的最長秒數 */
+  webmMaxDurationSec?: number;
 }
 
 /**
@@ -130,16 +160,62 @@ export async function fetchResourceInfo(resourcePath: string): Promise<ResourceI
   try {
     const res = await fetch(`${resourcePath}/health`, { method: "GET" });
     if (!res.ok) return { healthy: false };
-    // 後端格式：{ status: "success", data: { service, max_file_size_mb } }
+    // 後端格式：{ status: "success", data: { service, max_file_size_mb, webm_max_duration_sec? } }
     const body = await res.json();
     const maxMB = body && body.data ? body.data.max_file_size_mb : undefined;
-    return {
+    const info: ResourceInfo = {
       healthy: true,
       maxFileSizeMB: typeof maxMB === "number" ? maxMB : undefined,
     };
+    if (body && body.data && typeof body.data.webm_max_duration_sec === "number") {
+      info.webmMaxDurationSec = body.data.webm_max_duration_sec;
+    }
+    return info;
   } catch {
     return { healthy: false };
   }
+}
+
+/**
+ * 在瀏覽器讀取影片長度（秒），不用上傳。
+ * preload="metadata" 只讀檔頭的資訊，不會把整支影片載入記憶體，幾百 MB 的檔案也很快。
+ *
+ * 讀不到時回傳 null，呼叫端應該「放行」交給後端判斷：
+ * - 瀏覽器不支援的格式（AVI、WMV、部分 MKV）會觸發 error
+ * - 部分錄影產生的 WebM 檔頭沒有長度，duration 會是 Infinity
+ * - 超過 timeoutMs 沒有結果（避免畫面一直卡在處理中）
+ */
+export function readVideoDuration(file: File, timeoutMs = 5000): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+
+    // 不管成功、失敗或逾時，都只 resolve 一次，並釋放 blob 網址（不釋放會一直佔著記憶體）
+    const finish = (durationSec: number | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      video.removeAttribute("src");
+      video.load();
+      URL.revokeObjectURL(url);
+      resolve(durationSec);
+    };
+
+    timer = setTimeout(() => finish(null), timeoutMs);
+    video.preload = "metadata";
+    video.muted = true;
+    video.onloadedmetadata = () => {
+      if (Number.isFinite(video.duration)) {
+        finish(video.duration);
+      } else {
+        finish(null);
+      }
+    };
+    video.onerror = () => finish(null);
+    video.src = url;
+  });
 }
 
 /**

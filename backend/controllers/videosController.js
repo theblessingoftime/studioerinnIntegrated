@@ -9,12 +9,15 @@ const abortOnClose = require('../utils/abortOnClose');
 const videoService = require('../services/videoService');
 
 // GET /videos/health
+// 順便回傳前端需要預先檢查的上限，讓前端顯示的數字永遠跟 .env 同步。
+// 前端的檢查只是為了「不要白白上傳」，真正的限制仍在 postProcess 裡由後端判斷
 function getHealth(req, res) {
   res.json({
     status: 'success',
     data: {
       service: 'video-converter',
       max_file_size_mb: config.get('limits.videoMaxMB'),
+      webm_max_duration_sec: config.get('limits.webmMaxDurationSec'),
     },
   });
 }

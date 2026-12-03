@@ -7,7 +7,15 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { convertMedia, fetchResourceInfo, formatFileSize, MediaApiError, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
+import {
+  convertMedia,
+  fetchResourceInfo,
+  formatFileSize,
+  getMediaErrorMessage,
+  readVideoDuration,
+  triggerDownload,
+  type ZipDownloadItem,
+} from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 
 type OutputFormat = "mp4" | "webm" | "mov" | "avi" | "wmv";
@@ -94,6 +102,21 @@ interface VideoFile {
   errorMessage?: string;
 }
 
+// 瀏覽器讀到的長度跟後端 ffprobe 算的可能差零點幾秒，前端只擋「明顯超過」的影片，
+// 剛好在邊界附近的交給後端判斷，避免前端誤擋後端其實會接受的影片
+const WEBM_DURATION_TOLERANCE_SEC = 1;
+
+// 把秒數轉成「約 12 分 30 秒」這種好讀的長度，用在 WebM 長度超過上限的提示
+function formatDuration(totalSec: number, t: (zh: string, en: string) => string): string {
+  const rounded = Math.round(totalSec);
+  const minutes = Math.floor(rounded / 60);
+  const seconds = rounded % 60;
+  if (minutes === 0) {
+    return t(`${seconds} 秒`, `${seconds}s`);
+  }
+  return t(`${minutes} 分 ${seconds} 秒`, `${minutes}m ${seconds}s`);
+}
+
 // 轉檔完成後，組出「使用者實際會下載到的檔名」，顯示在畫面上，
 // 讓使用者不用點下載就能先知道自己會拿到哪個格式的檔案。
 function getOutputFilename(file: VideoFile): string | null {
@@ -111,12 +134,32 @@ export default function VideoConverter() {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
+  // 由後端 /videos/health 提供（.env 的 WEBM_MAX_DURATION_SEC），拿不到時是 null，就不做前端預檢
+  const [webmMaxDurationSec, setWebmMaxDurationSec] = useState<number | null>(null);
 
   useEffect(() => {
     fetchResourceInfo("/videos").then((info) => {
       if (info.maxFileSizeMB) setMaxFileSizeMB(info.maxFileSizeMB);
+      if (info.webmMaxDurationSec) setWebmMaxDurationSec(info.webmMaxDurationSec);
     });
   }, []);
+
+  // 選 WebM 時，上傳前先在瀏覽器讀影片長度，明顯超過上限就直接提示，不用等上傳幾百 MB 才被後端拒絕。
+  // 回傳要顯示的錯誤訊息；沒問題或無法判斷時回傳 null（放行，由後端做最後的檢查）
+  const checkWebmDuration = async (file: File): Promise<string | null> => {
+    if (outputFormat !== "webm" || webmMaxDurationSec === null) {
+      return null;
+    }
+    const durationSec = await readVideoDuration(file);
+    if (durationSec === null || durationSec <= webmMaxDurationSec + WEBM_DURATION_TOLERANCE_SEC) {
+      return null;
+    }
+    const duration = formatDuration(durationSec, t);
+    return t(
+      `這支影片約 ${duration}，轉成 WebM 的影片長度請在 ${webmMaxDurationSec} 秒以內，較長的影片建議轉成 MP4`,
+      `This video is about ${duration}. WebM output is limited to ${webmMaxDurationSec} seconds — please choose MP4 for longer videos.`
+    );
+  };
 
   const handleFiles = useCallback(
     (newFiles: FileList | null) => {
@@ -144,6 +187,13 @@ export default function VideoConverter() {
 
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "processing" } : f)));
 
+    const durationError = await checkWebmDuration(fileData.file);
+    if (durationError) {
+      setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: durationError } : f)));
+      toast.error(durationError);
+      return;
+    }
+
     try {
       const result = await convertMedia("/videos/process", "video", fileData.file, {
         format: outputFormat,
@@ -167,10 +217,8 @@ export default function VideoConverter() {
         )
       );
     } catch (err) {
-      const message =
-        err instanceof MediaApiError && err.message === "SERVER_UNREACHABLE"
-          ? t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.")
-          : t("轉換失敗", "Conversion failed");
+      // 後端回傳的原因（例如超過 WebM 長度上限、請求太頻繁）直接顯示，使用者才知道下一步怎麼做
+      const message = getMediaErrorMessage(err, t, t("轉換失敗", "Conversion failed"));
       setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: message } : f)));
       toast.error(message);
     }
@@ -270,6 +318,14 @@ export default function VideoConverter() {
                             "Modern format with efficient compression — the best balance of quality and file size."
                           )}
                     </p>
+                    {outputFormat === "webm" && webmMaxDurationSec !== null && (
+                      <p className="text-xs text-amber-700 mt-1.5">
+                        {t(
+                          `WebM 編碼較慢，只接受 ${webmMaxDurationSec} 秒以內的影片；較長的影片請選 MP4。`,
+                          `WebM encoding is slow, so only videos up to ${webmMaxDurationSec} seconds are accepted. Choose MP4 for longer videos.`
+                        )}
+                      </p>
+                    )}
                   </div>
 
                   {isBitrateMode(outputFormat) ? (

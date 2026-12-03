@@ -24,6 +24,15 @@ afterAll(() => {
   removeTempDirs(dirs.root);
 });
 
+describe('GET /videos/health', () => {
+  it('應回傳目前的 WebM 長度上限，讓前端在上傳前先檢查', async () => {
+    const res = await request(app).get('/videos/health');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.webm_max_duration_sec).toBe(2);
+  });
+});
+
 describe('POST /videos/process 轉成 webm', () => {
   it('長度在上限內應成功，且寬度超過上限時會自動縮小並在 quality_note 說明', async () => {
     // clip 是 1 秒、320x240，超過 160px 上限

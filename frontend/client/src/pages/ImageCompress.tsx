@@ -17,7 +17,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { convertMedia, fetchResourceInfo, formatFileSize, MediaApiError, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
+import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 
 type OutputFormat = "webp" | "jpeg" | "png";
@@ -119,12 +119,7 @@ export default function ImageCompress() {
           )
         );
       } catch (err) {
-        const message =
-          err instanceof MediaApiError && err.message === "SERVER_UNREACHABLE"
-            ? t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.")
-            : err instanceof MediaApiError
-            ? err.message
-            : t("伺服器處理失敗", "Server processing failed");
+        const message = getMediaErrorMessage(err, t, t("伺服器處理失敗", "Server processing failed"));
         setImages((prev) => prev.map((i) => (i.id === id ? { ...i, status: "error", errorMessage: message } : i)));
         toast.error(message);
       }

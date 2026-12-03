@@ -7,7 +7,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { convertMedia, fetchResourceInfo, formatFileSize, MediaApiError, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
+import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 
 type OutputFormat = "mp3" | "aac" | "alac" | "wav" | "flac";
@@ -118,10 +118,8 @@ export default function MusicConverter() {
         )
       );
     } catch (err) {
-      const message =
-        err instanceof MediaApiError && err.message === "SERVER_UNREACHABLE"
-          ? t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.")
-          : t("轉換失敗", "Conversion failed");
+      // 後端回傳的原因（例如檔案太大、請求太頻繁）直接顯示，使用者才知道下一步怎麼做
+      const message = getMediaErrorMessage(err, t, t("轉換失敗", "Conversion failed"));
       setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: message } : f)));
       toast.error(message);
     }

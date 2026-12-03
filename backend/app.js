@@ -44,7 +44,9 @@ app.use(
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
         // blob:：圖片頁在上傳前，用 URL.createObjectURL 顯示使用者選的圖片預覽
         imgSrc: ["'self'", 'data:', 'blob:'],
-        mediaSrc: ["'self'"],
+        // blob:：影片頁選 WebM 時，上傳前用 URL.createObjectURL 讀取影片長度（lib/mediaApi.ts 的 readVideoDuration）。
+        // blob 網址只能由這個頁面自己的 JS、從使用者選的本機檔案產生，跟 imgSrc 的 blob: 是同樣的用途
+        mediaSrc: ["'self'", 'blob:'],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],

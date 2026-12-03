@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { MediaApiError, requestZipDownload, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
+import { getMediaErrorMessage, requestZipDownload, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 
 export function useDownloadAll() {
   const { t } = useLanguage();
@@ -27,15 +27,12 @@ export function useDownloadAll() {
       const zipUrl = await requestZipDownload(items);
       triggerDownload(zipUrl, "");
     } catch (err) {
-      let message = t("打包下載失敗，請稍後再試", "Failed to prepare the download. Please try again.");
-      if (err instanceof MediaApiError) {
-        if (err.message === "SERVER_UNREACHABLE") {
-          message = t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.");
-        } else if (err.message !== "INVALID_RESPONSE") {
-          // 後端回傳的中文訊息，例如「檔案不存在或已過期，請重新轉檔」
-          message = err.message;
-        }
-      }
+      // 後端回傳的中文訊息（例如「檔案不存在或已過期，請重新轉檔」）會直接顯示，規則跟三個轉檔頁面共用
+      const message = getMediaErrorMessage(
+        err,
+        t,
+        t("打包下載失敗，請稍後再試", "Failed to prepare the download. Please try again.")
+      );
       toast.error(message);
     } finally {
       setIsPackaging(false);
