@@ -20,7 +20,9 @@ EC2 ── IAM Role（只能讀 studioerinn repository）──▶ 從 ECR 下�
 | EC2 | `studioerinn-ec2`：t4g.small、Ubuntu 24.04 Arm、20GiB gp3、IMDSv2（hop limit 1） |
 | Elastic IP | `studioerinn-eip` |
 | ECR | `studioerinn`（Private、tag Immutable） |
-| IAM Role | `studioerinn-ec2-role` + 政策 `StudioErinnEcrPull` |
+| IAM Role | `studioerinn-ec2-role` + 政策 `StudioErinnEcrPull`、`CloudWatchAgentServerPolicy` |
+| CloudWatch | Agent 收 `disk_used_percent`、`mem_used_percent`；警報 `studioerinn-disk-high`、`studioerinn-mem-high`、`studioerinn-cpu-high`（見第 6 節） |
+| SNS | Topic `studioerinn-alerts`：警報觸發時寄 Email |
 
 所有資源都加上標籤 `Project = studioerinn`，帳單可以只看這個專案的費用。
 
@@ -295,6 +297,134 @@ git push origin aws-v3
   3. 重新在新的 commit 打 tag 並推送
 - 已經成功推送到 ECR 的版號不能再用，下一版請用 `aws-v4`。
 
+## 6. CloudWatch 監控：硬碟、RAM、CPU 警報
+
+課程 W12 只介紹 CloudWatch、沒有實作；這裡依講義的做法，**只收 2 個指標、建 3 個警報**，
+落在 CloudWatch 永久免費額度內（10 個自訂指標、10 個警報；SNS Email 每月 1,000 封）。**不收 Logs**（Logs 是主要的費用來源）。
+
+```
+主機上的 CloudWatch Agent（每 60 秒）── EC2 Role 的臨時憑證 ──▶ CloudWatch 指標
+   └─ Alarm 判斷 ──▶ SNS Topic studioerinn-alerts ──▶ Email
+```
+
+| 指標 | 看什麼 | 為什麼要看 |
+|---|---|---|
+| `disk_used_percent`（path `/`） | 根磁碟用了幾 % | 舊映像、上傳檔、log 會慢慢累積，滿了網站就掛 |
+| `mem_used_percent` | RAM 用了幾 % | ffmpeg 轉檔最吃 RAM，不夠時會被 OOM 中止 |
+| `CPUUtilization`（EC2 原生） | CPU 使用率 | 不用 Agent，EC2 本來就有 |
+
+> EC2 原生的「磁碟 I/O」是讀寫速度，不是剩餘空間；空間使用率一定要靠 Agent。
+
+### 6-1. EC2 Role 加上權限（Console，只做一次）
+
+EC2 → Instances → `studioerinn-ec2` → Security → 點 IAM Role → Permissions → **Add permissions → Attach policies** →
+勾選 `CloudWatchAgentServerPolicy`（**不是** `CloudWatchAgentAdminPolicy`）→ Add permissions。
+
+確認 Role 上是 2 份政策：`StudioErinnEcrPull`、`CloudWatchAgentServerPolicy`。不需要重開 EC2。
+
+IMDS 的 hop limit 維持 1 即可：Agent 裝在**主機**上，不在容器裡。
+
+### 6-2. 安裝 Agent（ubuntu）
+
+```sh
+uname -m          # aarch64 → 下載 arm64 版本
+df -h /           # 先記下目前的 Use%，之後跟 CloudWatch 對照
+curl -fSLo /tmp/amazon-cloudwatch-agent.deb \
+  https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/arm64/latest/amazon-cloudwatch-agent.deb
+sudo dpkg -i /tmp/amazon-cloudwatch-agent.deb
+rm /tmp/amazon-cloudwatch-agent.deb
+sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a status   # stopped、not configured
+```
+
+### 6-3. 寫設定檔並啟動（ubuntu）
+
+跟講義的差異：拿掉 `aggregation_dimensions`（會讓每個指標多送一份，2 個變 4 個），`append_dimensions` 只留 `InstanceId`（建警報時用來選這台主機）。
+
+```sh
+sudo tee /opt/aws/amazon-cloudwatch-agent/etc/cloudwatch-agent.json <<'JSON'
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "cwagent"
+  },
+  "metrics": {
+    "append_dimensions": {
+      "InstanceId": "${aws:InstanceId}"
+    },
+    "metrics_collected": {
+      "disk": {
+        "measurement": ["used_percent"],
+        "resources": ["/"]
+      },
+      "mem": {
+        "measurement": ["mem_used_percent"]
+      }
+    }
+  }
+}
+JSON
+```
+
+- `<<'JSON'` 的**單引號**不能省：`${aws:InstanceId}` 要原封不動寫進檔案，由 Agent 自己換成主機 ID
+- 結尾的 `JSON` 必須單獨一行；貼到一半被中斷（Ctrl+C）不會寫進半個檔案，重貼即可
+
+```sh
+sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config -m ec2 -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/cloudwatch-agent.json
+sudo systemctl enable amazon-cloudwatch-agent
+sudo systemctl status amazon-cloudwatch-agent --no-pager    # active (running)；Memory 約 23MB
+```
+
+改設定檔後，再執行一次上面的 `fetch-config` 指令才會生效。
+
+### 6-4. 確認資料送達（啟動後約 15 分鐘）
+
+Agent 顯示 running ≠ 資料已送到 CloudWatch，要另外確認：
+
+```sh
+sudo grep -E "E!|W!" /opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log   # 沒有輸出最好
+```
+
+Console：CloudWatch → Metrics → **Classic metrics** → Browse → Custom namespaces → **CWAgent**
+
+- 總共應該只有 **2 列**：`disk_used_percent`、`mem_used_percent`
+- `disk_used_percent` 的數值要跟 `df -h /` 的 Use% 一致
+- 隔天到 Billing and Cost Management → **Free Tier** 確認 CloudWatch 用量遠低於 10（以小時比例累計，不會剛好是 2）
+
+### 6-5. SNS 與警報（Console）
+
+CloudWatch → Alarms → **Create alarm**，三個警報都用 Statistic **Average**、Period **5 minutes**、
+Missing data **Treat missing data as missing**，通知都寄到 `studioerinn-alerts`（In alarm）：
+
+| 警報 | 指標 | 條件 | Datapoints | 原因 |
+|---|---|---|---|---|
+| `studioerinn-disk-high` | CWAgent `disk_used_percent`（有 path 的那組） | >= 80 | 1 out of 1 | 不會自己降下來，一超過就要處理 |
+| `studioerinn-mem-high` | CWAgent `mem_used_percent`（只有 InstanceId 的那組） | >= 90 | 3 out of 5 | 轉檔時短暫升高是正常的，持續偏高才通知 |
+| `studioerinn-cpu-high` | EC2 → Per-Instance Metrics → `CPUUtilization` | >= 70 | 3 out of 5 | 同課程範例 |
+
+- 第一個警報選 **Create new topic** 建立 `studioerinn-alerts` 並填 Email，**要按 Create topic**；之後兩個選 **Select an existing SNS topic**
+- 選 CPU 指標時用 **Instance ID 搜尋**，避免選到同帳號的課程主機
+- **EC2 action、Auto Scaling action 都不要加**（EC2 action 可能在警報時停機或重開）
+- 建好後到信箱點 **Confirm subscription**；SNS → Topics → `studioerinn-alerts` → Subscriptions 要顯示 **Confirmed**
+
+### 6-6. 測試通知（CloudShell）
+
+```sh
+aws cloudwatch set-alarm-state \
+  --region ap-northeast-1 \
+  --alarm-name studioerinn-disk-high \
+  --state-value ALARM \
+  --state-reason "手動測試：確認 SNS 通知能送達"
+```
+
+- 約 1 分鐘內收到 `ALARM: "studioerinn-disk-high" in Asia Pacific (Tokyo)`，代表通知路徑是通的
+- 信中 Reason 是「手動測試」，**不代表**硬碟真的超過門檻；真實數值要看指標
+- 約 5 分鐘後依真實數據自動回到 OK（回到 OK 不寄信）
+- 信件進到垃圾信件匣時，把寄件者標記為「不是垃圾信」
+
+停止收集（例如不再需要時）：`sudo systemctl disable --now amazon-cloudwatch-agent`；不用的警報到 Alarms 刪除。
+
 ## 更新版本
 
 1. 建置並推送新版本的映像，兩種方式擇一：
@@ -329,3 +459,7 @@ docker logout "$STUDIOERINN_REGISTRY"
 | access log 出現 `/graphql`、`/api/gql` 等奇怪請求 | 網路上的自動掃描器。申請憑證後網域會公開在 Certificate Transparency 日誌，很快就會被掃描；回 404 即可，不用處理 |
 | 登入時提示 `New release ... available` | 不要在正式機直接執行 `do-release-upgrade`；大版本升級要另外規劃 |
 | `cp: warning: behavior of -n is non-portable` | 新版 `cp` 的提醒，不影響結果 |
+| 收到 `studioerinn-disk-high` 警報 | ubuntu：`df -h /`、`docker system df` 看是誰佔空間。最常見的是舊映像：deployer 執行 `docker image ls`，刪掉不再需要的舊 tag（**保留目前版本和上一版**以便退版）：`docker image rm <完整映像名稱:舊tag>`。不要用 `docker volume prune`，會刪到上傳與轉檔資料 |
+| 收到 `studioerinn-mem-high` 警報 | 先看是否正在大量轉檔；再用上方 OOM 檢查指令確認容器有沒有被中止 |
+| 警報一直是 Insufficient data | Agent 沒在送資料：ubuntu 執行 `sudo systemctl status amazon-cloudwatch-agent --no-pager` 和 log 檢查指令（第 6-4 節）；剛建好的 3 out of 5 警報要等 10～15 分鐘 |
+| CloudWatch 的 CWAgent 指標超過 2 個 | 設定檔多收了指標或加了 `aggregation_dimensions`；對照第 6-3 節修正後重新 `fetch-config`，多出來的指標停止送資料後就不再計費 |
