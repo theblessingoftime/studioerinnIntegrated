@@ -19,6 +19,7 @@ EC2 ── IAM Role（只能讀 studioerinn repository）──▶ 從 ECR 下�
 | Security Group | `studioerinn-web-sg`：80、443 對外；22 只開自己的 IP；**3001 不開** |
 | EC2 | `studioerinn-ec2`：t4g.small、Ubuntu 24.04 Arm、20GiB gp3、IMDSv2（hop limit 1） |
 | Elastic IP | `studioerinn-eip` |
+| 網域 | `studioerinn.com`（Cloudflare Registrar，DNS only）；www 與舊的 nip.io 網址都 301 轉到 `https://studioerinn.com`（見第 7 節） |
 | ECR | `studioerinn`（Private、tag Immutable） |
 | IAM Role | `studioerinn-ec2-role` + 政策 `StudioErinnEcrPull`、`CloudWatchAgentServerPolicy` |
 | CloudWatch | Agent 收 `disk_used_percent`、`mem_used_percent`；警報 `studioerinn-disk-high`、`studioerinn-mem-high`、`studioerinn-cpu-high`（見第 6 節） |
@@ -122,6 +123,9 @@ docker logout "$STUDIOERINN_REGISTRY"     # 映像已在本機，重啟不需要
 ## 3. Nginx 與 HTTPS（以 `ubuntu` 身分，對照課程 W11 任務一～三）
 
 網域使用課程的 nip.io：`studioerinn.<Elastic IP>.nip.io`（例如 `studioerinn.203.0.113.10.nip.io`），不用另外設定 DNS。
+這是上線初期的做法；之後改用自有網域 `studioerinn.com`，加入方式見**第 7 節**。
+全新部署時也可以直接用自有網域：先做完 7-1 的 DNS，再把下面的 `STUDIOERINN_DOMAIN` 換成網域，
+並在 3-4 多加一個 `-d "www.$STUDIOERINN_DOMAIN"`。
 
 **順序很重要：先在主機內測試通過，最後才在 Security Group 開放 80、443。**
 
@@ -425,6 +429,139 @@ aws cloudwatch set-alarm-state \
 
 停止收集（例如不再需要時）：`sudo systemctl disable --now amazon-cloudwatch-agent`；不用的警報到 Alarms 刪除。
 
+## 7. 自有網域：studioerinn.com（Cloudflare）
+
+```
+使用者 ──① 查 studioerinn.com 的 IP──▶ Cloudflare DNS（只回答 Elastic IP，灰雲）
+       ──② 80／443 直接連線──────────▶ EC2 主機 Nginx（憑證、301 轉址都在這裡處理）
+```
+
+| 項目 | 設定 |
+|---|---|
+| 註冊商 | Cloudflare Registrar（原價、續約同價，開啟自動續約）。註冊後 15 天內要點 ICANN 寄來的驗證信 |
+| 主要網址 | `https://studioerinn.com`；`www` 與 nip.io 一律 301 轉過來（同一個網站只留一個網址，SEO 才不會被分散） |
+| DNS 記錄 | A `studioerinn.com` → Elastic IP；CNAME `www` → `studioerinn.com`；兩筆都 **DNS only（灰雲）** |
+
+**為什麼不開 Cloudflare 代理（橘雲）？** 開了之後所有流量會先經過 Cloudflare，免費方案的限制跟這個網站不合：
+
+| 限制 | 對 StudioErinn 的影響 |
+|---|---|
+| 單次上傳約 100MB | 音樂 300MB、影片 200MB 會被擋下（413） |
+| 等待回應預設約 125 秒 | 長影片轉檔超過就會顯示 524 錯誤（Nginx 願意等 660 秒） |
+| 連線 IP 變成 Cloudflare 的 | 所有使用者共用限流額度，要另外設定才能取得真實 IP |
+
+所以轉址、憑證都在 Nginx 設定，Cloudflare 介面上的 Redirect Rules、SSL 設定只對橘雲有效，這裡用不到。
+
+### 7-1. DNS 記錄（Cloudflare）
+
+Cloudflare → studioerinn.com → **DNS → Records → Add record**：
+
+| Type | Name | 內容 | Proxy status |
+|---|---|---|---|
+| A | `studioerinn.com` | Elastic IP | DNS only（灰雲） |
+| CNAME | `www` | `studioerinn.com` | DNS only（灰雲） |
+
+- ⚠️ 根網域的 Name 要填**完整網域** `studioerinn.com`。填 `@` 曾被存成 `@.studioerinn.com` 這個子網域，結果兩個網址都查不到
+- 新增記錄時 Proxy status 預設是橘雲，要手動切成灰雲
+- 確認：列表上的名稱前面沒有 `@.`；重新整理後 Recommendations 不再出現「Visitors cannot reach studioerinn.com」
+
+```sh
+# Mac：Address 要是 Elastic IP；www 會先顯示 canonical name = studioerinn.com
+nslookup studioerinn.com
+nslookup www.studioerinn.com
+# EC2（AWS 的 DNS，不受家用網路暫存影響）：兩行都要印出 Elastic IP
+getent hosts studioerinn.com
+getent hosts www.studioerinn.com
+```
+
+查詢過「還沒有記錄」的 DNS 伺服器會暫存這個結果，最多約 30 分鐘；顯示 `No answer` 時先等，不要急著改設定。
+**兩邊都查得到才申請憑證**：Let's Encrypt 對驗證失敗有次數限制。
+
+### 7-2. Nginx 加上新網域（ubuntu）
+
+```sh
+sudo cp -p /etc/nginx/sites-available/studioerinn /etc/nginx/sites-available/studioerinn.bak-YYYYMMDD
+sudo grep -n 'server_name' /etc/nginx/sites-available/studioerinn     # 找出 443 區塊 server_name 的行號
+sudo nano /etc/nginx/sites-available/studioerinn
+#   該行改成：server_name studioerinn.com www.studioerinn.com studioerinn.<Elastic IP>.nip.io;
+#   Certbot 管理的 listen 80 區塊先不要動
+sudo nginx -t && sudo systemctl reload nginx
+
+# 不查 DNS、直接送到本機 Nginx 測試（憑證還沒換，所以這裡暫時加 -k）
+curl -sk -o /dev/null -w '%{http_code}\n' --resolve studioerinn.com:443:127.0.0.1 https://studioerinn.com/health   # 200
+```
+
+### 7-3. 擴充現有憑證（ubuntu）
+
+```sh
+sudo certbot --nginx --expand \
+  --cert-name studioerinn.<Elastic IP>.nip.io \
+  -d studioerinn.<Elastic IP>.nip.io \
+  -d studioerinn.com \
+  -d www.studioerinn.com \
+  --redirect
+sudo certbot certificates      # Domains 要有 3 個名字
+```
+
+- 原本的網址也要列 `-d`，沒列到的名字會從憑證被拿掉
+- 畫面問 `(U)pdate certificate/(C)ancel` 時，確認 `removing previously included domain(s): (None)` 再輸入 `U`
+- 擴充後 HTTPS 就能用，但**新網域的 HTTP 不會自動轉址**（Certbot 這次沒有改 listen 80 的區塊，`http://studioerinn.com` 會回 404），由 7-4 補上
+
+### 7-4. 統一轉址到主要網址（ubuntu）
+
+兩段都用 `<<'NGINX'`（有單引號），`$host`、`$request_uri` 才會原封不動寫進檔案。
+
+```sh
+# ① 443 區塊：server_name 那一行（下例為第 31 行）後面插入，www 與 nip.io 的 HTTPS 轉到主要網址
+sudo tee /tmp/studioerinn-canonical.conf > /dev/null <<'NGINX'
+
+    # 主要網址統一為 studioerinn.com：www 與 nip.io 一律 301 轉過去（避免 Google 視為重複網站）
+    if ($host != "studioerinn.com") {
+        return 301 https://studioerinn.com$request_uri;
+    }
+NGINX
+sudo sed -i '31r /tmp/studioerinn-canonical.conf' /etc/nginx/sites-available/studioerinn
+rm /tmp/studioerinn-canonical.conf
+
+# ② 檔案最後新增：新網域的 HTTP 直接轉到主要網址（手動新增，不是 Certbot 管理的區塊）
+sudo tee -a /etc/nginx/sites-available/studioerinn > /dev/null <<'NGINX'
+
+# 新網域的 HTTP → HTTPS，直接轉到主要網址
+server {
+    listen 80;
+    server_name studioerinn.com www.studioerinn.com;
+    return 301 https://studioerinn.com$request_uri;
+}
+NGINX
+
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+這段轉址只寫在主機上，沒有放進 `nginx/studioerinn.conf` 範本：範本也用於本機測試（`http://localhost:8080`），
+「不是 studioerinn.com 就轉走」會把本機測試轉到正式站；而且申請憑證前就轉到 HTTPS，驗證會失敗。
+
+驗證（ubuntu）：
+
+```sh
+for u in http://studioerinn.com http://www.studioerinn.com https://www.studioerinn.com https://studioerinn.<Elastic IP>.nip.io; do
+  printf '%-45s → ' "$u"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$u/health"
+done
+curl -s -o /dev/null -w 'https://studioerinn.com → %{http_code}\n' https://studioerinn.com/health
+sudo certbot renew --dry-run     # 加了轉址後，確認自動續期仍然成功
+```
+
+前 4 行都要是 `301 https://studioerinn.com/health`，最後一行 `200`；續期演練要出現 `all simulated renewals succeeded`。
+
+### 7-5. nip.io 過渡期
+
+nip.io 先保留，讓舊連結能自動轉到新網域。但它是第三方服務：**同一張憑證只要有一個名字驗證失敗，整張都無法續期**，
+nip.io 故障時 `studioerinn.com` 也會受影響。各處連結（README、GitHub、履歷）都換成新網域後就移除：
+
+1. 重新簽發只含兩個名字的憑證：`sudo certbot --nginx --cert-name studioerinn.<Elastic IP>.nip.io -d studioerinn.com -d www.studioerinn.com`
+   （畫面會列出要移除的 nip.io，確認只移除它再輸入 `U`）
+2. 443 區塊的 `server_name` 拿掉 nip.io；刪除 Certbot 為 nip.io 建的 listen 80 區塊（`return 404; # managed by Certbot` 那一段）
+3. `sudo nginx -t && sudo systemctl reload nginx`，再跑一次 7-4 的驗證與 `certbot renew --dry-run`
+
 ## 更新版本
 
 1. 建置並推送新版本的映像，兩種方式擇一：
@@ -462,4 +599,7 @@ docker logout "$STUDIOERINN_REGISTRY"
 | 收到 `studioerinn-disk-high` 警報 | ubuntu：`df -h /`、`docker system df` 看是誰佔空間。最常見的是舊映像：deployer 執行 `docker image ls`，刪掉不再需要的舊 tag（**保留目前版本和上一版**以便退版）：`docker image rm <完整映像名稱:舊tag>`。不要用 `docker volume prune`，會刪到上傳與轉檔資料 |
 | 收到 `studioerinn-mem-high` 警報 | 先看是否正在大量轉檔；再用上方 OOM 檢查指令確認容器有沒有被中止 |
 | 警報一直是 Insufficient data | Agent 沒在送資料：ubuntu 執行 `sudo systemctl status amazon-cloudwatch-agent --no-pager` 和 log 檢查指令（第 6-4 節）；剛建好的 3 out of 5 警報要等 10～15 分鐘 |
+| 新增 DNS 記錄後 `nslookup` 顯示 `No answer` | 查詢過的 DNS 伺服器還在用「沒有記錄」的暫存（最多約 30 分鐘）。先在 EC2 用 `getent hosts` 確認；EC2 也查不到時，檢查 Cloudflare 記錄的名稱是不是被存成 `@.studioerinn.com`（第 7-1 節） |
+| `nslookup 網域 1.1.1.1` 顯示 `connection timed out` | 目前的網路不允許直接連外部 DNS 伺服器，跟網域設定無關；改在 EC2 查 |
+| `http://studioerinn.com` 回 404 | 擴充憑證時 Certbot 沒有幫新網域加 HTTP 轉址，照第 7-4 節補上 |
 | CloudWatch 的 CWAgent 指標超過 2 個 | 設定檔多收了指標或加了 `aggregation_dimensions`；對照第 6-3 節修正後重新 `fetch-config`，多出來的指標停止送資料後就不再計費 |
