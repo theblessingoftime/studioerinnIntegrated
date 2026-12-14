@@ -1,11 +1,12 @@
 export const navLinks = [
-  { href: "/", title: { zh: "所有產品", en: "All Products" } },
+  { href: "/", title: { zh: "所有工具", en: "All Tools" } },
   { href: "/#media-tools", title: { zh: "媒體處理", en: "Media" } },
   { href: "/about", title: { zh: "關於", en: "About" } },
 ];
 export const footerLinks = [
-  { href: "/privacy", title: { zh: "隱私權", en: "Privacy" } },
   { href: "/about", title: { zh: "關於", en: "About" } },
+  { href: "/contact", title: { zh: "聯絡", en: "Contact" } },
+  { href: "/privacy", title: { zh: "隱私權", en: "Privacy" } },
   { href: "/disclaimer", title: { zh: "免責聲明", en: "Disclaimer" } },
 ];
 export const siteInfo = {

@@ -13,17 +13,18 @@ export default function Disclaimer() {
 
       <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-3xl">
         <div className="flex items-center space-x-2 text-sm text-slate-400 mb-8">
-          <Link href="/" className="hover:text-slate-600 transition-colors">Home</Link>
+          <Link href="/" className="hover:text-slate-600 transition-colors">{t("首頁", "Home")}</Link>
           <ChevronRight className="w-4 h-4" />
           <span className="text-slate-600 font-medium">{t("免責聲明", "Disclaimer")}</span>
         </div>
 
         <article className="prose prose-slate max-w-none">
-          <h1 className="text-3xl font-bold text-slate-900 mb-6">{t("免責聲明", "Disclaimer")}</h1>
+          <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("免責聲明", "Disclaimer")}</h1>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 14 日", "Last updated: December 14, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
-              {t("歡迎使用 StudioErinn 提供的工具。在使用我們的服務之前，請仔細閱讀以下免責聲明。", "Welcome to the tools provided by StudioErinn. Please read the following disclaimer carefully before using our services.")}
+              {t("歡迎使用 StudioErinn。使用本網站的工具前，請先閱讀以下說明。", "Welcome to StudioErinn. Please read the following before using the tools on this website.")}
             </p>
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("服務「按原樣」提供", "Services Provided 'As Is'")}</h2>
@@ -31,9 +32,32 @@ export default function Disclaimer() {
               {t("本網站提供的所有工具與服務均以「按原樣」提供，不附帶任何明示或暗示的保證。我們不保證服務的無中斷、及時性、安全性或準確性。", "All tools and services on this website are provided 'as is' without any express or implied warranties. We do not guarantee uninterrupted, timely, secure, or accurate service.")}
             </p>
 
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("使用限制", "Usage Limits")}</h2>
+            <p>
+              {t("為了讓每個人都能順利使用，目前有以下限制：", "To keep the service available for everyone, the following limits currently apply:")}
+            </p>
+            <ul className="list-disc pl-6 space-y-2">
+              <li>{t("單檔大小：圖片 5MB、音樂 300MB、影片 200MB", "Maximum file size: images 5MB, music 300MB, video 200MB")}</li>
+              <li>{t("轉成 WebM 的影片長度限 60 秒以內", "Videos converted to WebM must be 60 seconds or shorter")}</li>
+              <li>{t("每個 IP 每小時最多 20 次；全站同時最多處理 2 個檔案，忙碌時請稍後再試", "Up to 20 requests per IP per hour; the site processes up to 2 files at a time, so please try again later if it is busy")}</li>
+            </ul>
+            <p>
+              {t("這些限制可能依伺服器狀況調整，服務也可能因維護而暫停。", "These limits may change depending on server conditions, and the service may be paused for maintenance.")}
+            </p>
+
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("著作權與合法使用", "Copyright & Lawful Use")}</h2>
+            <p>
+              {t("請只上傳你擁有權利或已取得授權的檔案。不得利用本網站侵害他人著作權，或從事任何違法用途。", "Only upload files that you own or are authorized to use. Do not use this website to infringe on others' copyrights or for any unlawful purpose.")}
+            </p>
+
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("轉檔結果", "Conversion Results")}</h2>
+            <p>
+              {t("轉檔後的畫質、音質與檔案大小會因原始檔案與格式而不同。使用前請自行確認結果是否符合需求。", "The image quality, audio quality, and file size of converted files vary depending on the original file and format. Please check that the result meets your needs before using it.")}
+            </p>
+
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("資料遺失與損害", "Data Loss & Damages")}</h2>
             <p>
-              {t("使用者需自行承擔使用本網站工具的風險。對於因使用或無法使用本網站服務而導致的任何直接、間接、附帶、特殊或後果性損害（包括但不限於資料遺失、業務中斷），StudioErinn 概不負責。在處理重要檔案之前，請務必自行備份。", "Users assume all risks associated with the use of tools on this website. StudioErinn shall not be liable for any direct, indirect, incidental, special, or consequential damages (including but not limited to data loss or business interruption) resulting from the use or inability to use the services. Always back up your important files before processing them.")}
+              {t("使用者需自行承擔使用本網站工具的風險。對於因使用或無法使用本網站服務而導致的任何直接、間接、附帶、特殊或後果性損害（包括但不限於資料遺失、業務中斷），本網站概不負責。在處理重要檔案之前，請務必自行備份。", "Users assume all risks associated with the use of tools on this website. This website shall not be liable for any direct, indirect, incidental, special, or consequential damages (including but not limited to data loss or business interruption) resulting from the use or inability to use the services. Always back up your important files before processing them.")}
             </p>
           </div>
         </article>

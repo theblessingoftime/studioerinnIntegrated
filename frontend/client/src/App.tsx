@@ -7,6 +7,7 @@ import Home from "./pages/Home";
 import About from "./pages/About";
 import Privacy from "./pages/Privacy";
 import Disclaimer from "./pages/Disclaimer";
+import Contact from "./pages/Contact";
 import ImageCompress from "./pages/ImageCompress";
 import MusicConverter from "./pages/MusicConverter";
 import VideoConverter from "./pages/VideoConverter";
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/about" component={About} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/disclaimer" component={Disclaimer} />
+      <Route path="/contact" component={Contact} />
       <Route path="/compress" component={ImageCompress} />
       <Route path="/music" component={MusicConverter} />
       <Route path="/video" component={VideoConverter} />

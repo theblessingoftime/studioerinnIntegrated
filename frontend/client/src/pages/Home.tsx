@@ -36,7 +36,7 @@ export default function Home() {
           <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div className="max-w-3xl">
               <span className="bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-semibold rounded-full px-3 py-1 inline-flex items-center mb-6">
-                Free · Open to all
+                {t("供網頁使用者免費使用", "Free · Open to all")}
               </span>
               <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-slate-900 leading-tight mb-4">
                 {t(siteInfo.tagline.zh, siteInfo.tagline.en)}
