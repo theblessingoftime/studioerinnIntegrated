@@ -23,7 +23,7 @@ export default function About() {
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
-              {t("愛爾琳探險者道具坊（StudioErinn）是一個致力於打造實用、快速、無負擔工具的獨立專案集合。", "StudioErinn is an independent project collection dedicated to building practical, fast, and lightweight tools.")}
+              {t("愛爾琳冒險者工坊（StudioErinn）是一個致力於打造實用、快速、無負擔工具的獨立專案集合。", "StudioErinn is an independent project collection dedicated to building practical, fast, and lightweight tools.")}
             </p>
             <p>
               {t("我們的核心理念是「打開即用」。不論是需要臨時壓縮圖片、轉換音樂與影片格式，還是尋找一個靈感 Prompt，我們希望提供最直接的解決方案。媒體轉檔工具皆由伺服器端處理，處理完成後檔案會盡快清除。", "Our core philosophy is 'ready to use'. Whether you need to quickly compress an image, convert an audio or video format, or find an inspiring prompt, we aim to provide the most straightforward solution. Media conversion tools are all processed server-side, with files cleaned up promptly after completion.")}
