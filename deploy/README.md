@@ -280,8 +280,10 @@ Actions 的紀錄任何人都看得到，workflow 已設定 `mask-aws-account-id
 
 ```sh
 git switch dev && git pull          # 確認要發版的 commit 已經推上 GitHub
-git tag aws-v3                      # 新的版號，用過的不能再用（ECR 是 Immutable）
-git push origin aws-v3
+git status                          # 要是 nothing to commit, working tree clean（tag 只會貼在已 commit 的內容上）
+git log --oneline --decorate -1     # 最新的 commit 旁邊要有 origin/dev
+git tag aws-v6.1.0                  # 新的版號（規則見下方「版號規則」），用過的不能再用（ECR 是 Immutable）
+git push origin aws-v6.1.0
 ```
 
 1. 到 repo 的 **Actions** 分頁看執行結果。
@@ -299,7 +301,21 @@ git push origin aws-v3
   1. `git tag -d aws-v3`
   2. `git push origin :refs/tags/aws-v3`
   3. 重新在新的 commit 打 tag 並推送
-- 已經成功推送到 ECR 的版號不能再用，下一版請用 `aws-v4`。
+- 已經成功推送到 ECR 的版號不能再用，要換下一個版號。
+
+### 5-4. 版號規則（aws-v6 之後採用語意化版本 SemVer）
+
+`aws-v1`～`aws-v6` 是舊格式，視為 v1.0.0～v6.0.0（ECR 上的舊 tag 不能改名，所以保留原樣）。之後的版本寫成 `aws-v主版本.次版本.修補`：
+
+| 這次改了什麼 | 哪一位加 1 | 範例（從 aws-v6.1.0 出發） |
+|---|---|---|
+| 修 bug、改文字、調整樣式 | 修補（PATCH） | `aws-v6.1.1` |
+| 新增功能或頁面 | 次版本（MINOR），修補歸零 | `aws-v6.2.0` |
+| 大改版、使用方式改變 | 主版本（MAJOR），後兩位歸零 | `aws-v7.0.0` |
+
+- **push 到 dev 不需要版號。** 在 dev 累積幾個 commit，確認沒問題後再一次發版。
+- workflow 的觸發條件 `aws-v*` 和 OIDC 信任政策的 `refs/tags/aws-v*` 都接受含點的版號，不用修改。
+- 發版前在 `frontend/client/src/lib/changelog.ts` 的陣列最前面加一筆，`version` 填同一個 tag，再 commit。
 
 ## 6. CloudWatch 監控：硬碟、RAM、CPU 警報
 
@@ -570,7 +586,9 @@ nip.io 故障時 `studioerinn.com` 也會受影響。各處連結（README、Git
 2. EC2（deployer，在 `~/studioerinn`）：
 
 ```sh
-nano deploy/.env.aws          # STUDIOERINN_IMAGE 改成新 tag
+grep aws-v deploy/.env.aws                              # 先看目前的版本
+sed -i 's/:aws-v[0-9.]*$/:aws-v6.1.0/' deploy/.env.aws   # 不論舊版號是什麼，都換成新版號（也可以用 nano 手動改）
+grep aws-v deploy/.env.aws                              # ⚠️ 一定要看到新版號；沒變就停下來，不要往下做
 STUDIOERINN_REGISTRY='YOUR_ACCOUNT_ID.dkr.ecr.ap-northeast-1.amazonaws.com'
 aws ecr get-login-password --region ap-northeast-1 \
   | docker login --username AWS --password-stdin "$STUDIOERINN_REGISTRY"
@@ -582,6 +600,7 @@ docker logout "$STUDIOERINN_REGISTRY"
 ```
 
 只執行 `restart` 不會套用新的映像或新的環境變數，一定要用 `up -d`。
+`up -d` 換版時會顯示 `Recreated`／`Started`；如果只顯示 `Running`，代表容器沒有重建，多半是 `.env.aws` 的版號沒改到。
 要退回上一版，就把 tag 改回去，再執行 `up -d`（舊映像還在主機上時不需要重新 pull）。
 
 3. 確認網站正常後，把 `main` 更新到這一版（Mac，專案根目錄）：
