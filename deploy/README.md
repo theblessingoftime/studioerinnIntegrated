@@ -290,7 +290,7 @@ git push origin aws-v3
    - commit
    - digest
    - 平台
-3. 照下方「更新版本」第 2 步部署到 EC2。
+3. 照下方「更新版本」第 2 步部署到 EC2，網站正常後再做第 3 步更新 `main`。
 
 注意事項：
 
@@ -584,6 +584,25 @@ docker logout "$STUDIOERINN_REGISTRY"
 只執行 `restart` 不會套用新的映像或新的環境變數，一定要用 `up -d`。
 要退回上一版，就把 tag 改回去，再執行 `up -d`（舊映像還在主機上時不需要重新 pull）。
 
+3. 確認網站正常後，把 `main` 更新到這一版（Mac，專案根目錄）：
+
+```sh
+git log --oneline origin/main..dev      # 列出要帶進 main 的 commit，每一個都要是「已部署」或「只改文件」
+git push --dry-run origin dev:main      # 先試跑：要看到 xxxxxxx..yyyyyyy  dev -> main（兩個點 = 快轉）
+git push origin dev:main                # 不加 --force：不是快轉時 Git 會拒絕，不會蓋掉 GitHub 上的內容
+```
+
+### 分支規則
+
+| 分支 | 代表 | 什麼時候更新 |
+|---|---|---|
+| `dev` | 開發中的版本 | 每次 commit 後 `git push` |
+| `main` | **線上正在跑的版本**（GitHub 預設分支，訪客看到的是這個） | 部署成功後執行上面的第 3 步；只改文件時可以 push dev 後直接更新 |
+
+- 本機只有 `dev`，不需要建立 `main`。`main` 只透過 `git push origin dev:main` 更新，不在上面直接寫程式。
+- 部署失敗並退回舊版時，`main` 不要動。
+- 不用 GitHub 的 PR 合併按鈕：三種合併方式都會產生 `dev` 沒有的新 commit，兩邊的歷史會分岔。
+
 ## 常見問題
 
 | 狀況 | 原因與處理 |
@@ -595,6 +614,7 @@ docker logout "$STUDIOERINN_REGISTRY"
 | 懷疑容器記憶體不足 | `docker inspect --format 'OOMKilled={{.State.OOMKilled}} RestartCount={{.RestartCount}}' studioerinn-app-1` |
 | access log 出現 `/graphql`、`/api/gql` 等奇怪請求 | 網路上的自動掃描器。申請憑證後網域會公開在 Certificate Transparency 日誌，很快就會被掃描；回 404 即可，不用處理 |
 | 登入時提示 `New release ... available` | 不要在正式機直接執行 `do-release-upgrade`；大版本升級要另外規劃 |
+| 登入時提示 `*** System restart required ***` | 自動安裝的安全性更新要重開機才會生效。ubuntu：`cat /var/run/reboot-required.pkgs` 看是哪些套件；`systemctl is-enabled docker nginx amazon-cloudwatch-agent certbot.timer` 要全部 `enabled`，再執行 `sudo reboot`（網站中斷 1～2 分鐘，Elastic IP 不變）。重開後確認：`systemctl is-active docker nginx amazon-cloudwatch-agent`、`sudo docker ps` 是 `(healthy)`、`curl -sI https://studioerinn.com` 回 200。CloudWatch 警報可能短暫顯示「資料不足」，幾分鐘後會回到 OK |
 | `cp: warning: behavior of -n is non-portable` | 新版 `cp` 的提醒，不影響結果 |
 | 收到 `studioerinn-disk-high` 警報 | ubuntu：`df -h /`、`docker system df` 看是誰佔空間。最常見的是舊映像：deployer 執行 `docker image ls`，刪掉不再需要的舊 tag（**保留目前版本和上一版**以便退版）：`docker image rm <完整映像名稱:舊tag>`。不要用 `docker volume prune`，會刪到上傳與轉檔資料 |
 | 收到 `studioerinn-mem-high` 警報 | 先看是否正在大量轉檔；再用上方 OOM 檢查指令確認容器有沒有被中止 |
