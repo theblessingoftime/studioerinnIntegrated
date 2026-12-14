@@ -1,0 +1,91 @@
+// 更新日誌的資料。每次發版，在陣列「最前面」加一筆（由新到舊排列）。
+// version：對應 GitHub 的 aws-v* tag；沒有發新版本的更新（例如主機設定）填 null。
+
+export type ChangelogCategory = "feature" | "improvement" | "infra";
+
+export interface ChangelogEntry {
+  date: string;
+  category: ChangelogCategory;
+  version: string | null;
+  title: { zh: string; en: string };
+  description: { zh: string; en: string };
+}
+
+export const changelogCategories: Record<ChangelogCategory, { zh: string; en: string; className: string }> = {
+  feature: { zh: "新功能", en: "New", className: "bg-indigo-50 text-indigo-700 border-indigo-100" },
+  improvement: { zh: "改善", en: "Improved", className: "bg-emerald-50 text-emerald-700 border-emerald-100" },
+  infra: { zh: "幕後改善", en: "Behind the scenes", className: "bg-slate-100 text-slate-600 border-slate-200" },
+};
+
+export const changelogEntries: ChangelogEntry[] = [
+  {
+    date: "2026/12/14",
+    category: "feature",
+    version: "aws-v6",
+    title: { zh: "新增更新日誌頁", en: "Added this changelog" },
+    description: {
+      zh: "新增這個頁面，記錄網站每一次的更新。",
+      en: "Added this page to record every update to the site.",
+    },
+  },
+  {
+    date: "2026/12/14",
+    category: "feature",
+    version: "aws-v5",
+    title: { zh: "新增聯絡頁，更新隱私權政策與免責聲明", en: "New contact page; updated privacy policy and disclaimer" },
+    description: {
+      zh: "新增專屬信箱 hello@studioerinn.com。隱私權政策寫清楚檔案保存時間（最長約 90 分鐘）、伺服器紀錄（14 天）和使用的第三方服務；免責聲明補上使用限制與著作權說明。",
+      en: "Added a dedicated email address, hello@studioerinn.com. The privacy policy now states how long files are kept (about 90 minutes at most), how long server logs are kept (14 days), and which third-party services are used. The disclaimer now covers usage limits and copyright.",
+    },
+  },
+  {
+    date: "2026/12/14",
+    category: "improvement",
+    version: "aws-v4",
+    title: { zh: "啟用網域 studioerinn.com，網站改名「愛爾琳冒險者工坊」", en: "Moved to studioerinn.com" },
+    description: {
+      zh: "網站改用自有網域，舊網址都會自動轉到 https://studioerinn.com。",
+      en: "The site now uses its own domain. Old addresses automatically redirect to https://studioerinn.com.",
+    },
+  },
+  {
+    date: "2026/12/07",
+    category: "infra",
+    version: null,
+    title: { zh: "加入主機監控與警報", en: "Server monitoring and alerts" },
+    description: {
+      zh: "硬碟、記憶體或 CPU 異常時會自動發通知，能更早發現問題。",
+      en: "Notifications are sent automatically when disk, memory, or CPU usage is abnormal, so problems are caught earlier.",
+    },
+  },
+  {
+    date: "2026/12/03",
+    category: "infra",
+    version: "aws-v3",
+    title: { zh: "自動測試與建置", en: "Automated testing and builds" },
+    description: {
+      zh: "每次發布前自動執行測試，通過才會建置新版本，降低改壞的風險。",
+      en: "Tests now run automatically before every release, and a new version is built only if they pass, reducing the risk of breaking changes.",
+    },
+  },
+  {
+    date: "2026/12/03",
+    category: "improvement",
+    version: "aws-v2",
+    title: { zh: "錯誤訊息更清楚", en: "Clearer error messages" },
+    description: {
+      zh: "轉檔失敗時顯示具體原因；選擇 WebM 時，上傳前就先檢查影片長度，超過 60 秒會直接提示。",
+      en: "Failed conversions now show the specific reason. When WebM is selected, the video length is checked before uploading, and you are notified right away if it exceeds 60 seconds.",
+    },
+  },
+  {
+    date: "2026/12/02",
+    category: "feature",
+    version: "aws-v1",
+    title: { zh: "StudioErinn 正式上線", en: "StudioErinn launched" },
+    description: {
+      zh: "圖片壓縮、音樂轉檔、影片轉檔 3 個工具上線，全站使用 HTTPS 加密連線。",
+      en: "Launched with three tools — image compression, music conversion, and video conversion — served entirely over HTTPS.",
+    },
+  },
+];
