@@ -18,6 +18,7 @@ const downloadsRouter = require('./routes/downloads');
 const convertLimiter = require('./middlewares/convertLimiter');
 const concurrencyLimit = require('./middlewares/concurrencyLimit');
 const errorHandler = require('./middlewares/errorHandler');
+const { CACHE_REVALIDATE, createPublicCacheHeaders, setNoStore } = require('./utils/cacheControl');
 
 const app = express();
 const PUBLIC_DIR = config.get('storage.publicDir');
@@ -75,7 +76,8 @@ app.post(
 );
 
 // 靜態資源：前端 build 完的頁面（index.html、JS、CSS、圖片等）
-app.use(express.static(PUBLIC_DIR));
+// 快取規則：/assets/ 存一年，其他（index.html、favicon）每次都要確認（見 utils/cacheControl.js）
+app.use(express.static(PUBLIC_DIR, { setHeaders: createPublicCacheHeaders(PUBLIC_DIR) }));
 
 // 處理完的檔案可透過 /downloads 路徑取得（圖片/音樂/影片共用同一個輸出目錄）。
 // 找不到檔案（例如超過 1 小時被自動清掉）時回 404，
@@ -85,7 +87,8 @@ app.use(express.static(PUBLIC_DIR));
 app.use(
   '/downloads',
   downloadsRouter,
-  express.static(config.get('storage.outputDir')),
+  // 轉檔結果是使用者自己的檔案：不讓瀏覽器或中間的伺服器存起來
+  express.static(config.get('storage.outputDir'), { setHeaders: setNoStore }),
   (req, res, next) => {
     next(appError(404, '檔案不存在或已過期，請重新轉檔'));
   }
@@ -127,6 +130,8 @@ app.use((req, res, next) => {
       .status(503)
       .send('前端尚未 build。請先執行 npm run build（或直接 npm start，會自動 build）。');
   }
+  // 跟 express.static 送出的 index.html 一樣，每次都要確認有沒有新版
+  res.setHeader('Cache-Control', CACHE_REVALIDATE);
   res.sendFile(indexPath);
 });
 

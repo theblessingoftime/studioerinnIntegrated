@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { ZipFile } = require('yazl');
 const config = require('../config');
+const { setNoStore } = require('../utils/cacheControl');
 
 // 一次最多打包幾個檔案。每個 IP 每小時只能轉檔 CONVERT_LIMIT_PER_HOUR（預設 20）次，
 // 正常使用不會超過；上限是為了不讓單一請求開太多檔案、跑太久
@@ -207,6 +208,8 @@ function pipeZip(entries, res) {
   });
 
   res.setHeader('Content-Type', 'application/zip');
+  // ZIP 裡是使用者自己的檔案，下載票 5 分鐘後也會失效，不讓瀏覽器或中間的伺服器存起來
+  setNoStore(res);
   zip.end((totalSize) => {
     // 算不出來時 yazl 給 -1，就不送 Content-Length（瀏覽器照樣能下載，只是沒有進度條）
     if (totalSize !== -1) {
