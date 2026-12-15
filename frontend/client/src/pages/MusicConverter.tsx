@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { Music, Upload, Download, X, Settings2, AlertCircle, ChevronLeft, Trash2 } from "lucide-react";
+import { Music, Upload, Download, X, Settings2, AlertCircle, ChevronRight, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -171,8 +171,8 @@ export default function MusicConverter() {
       <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="max-w-5xl mx-auto">
           <div className="flex items-center space-x-2 text-sm text-slate-400 mb-6">
-            <Link href="/" className="hover:text-slate-600 transition-colors">Home</Link>
-            <ChevronLeft className="w-4 h-4" />
+            <Link href="/" className="hover:text-slate-600 transition-colors">{t("首頁", "Home")}</Link>
+            <ChevronRight className="w-4 h-4" />
             <span className="text-slate-600 font-medium">{t("音樂格式轉換", "Music Converter")}</span>
           </div>
 

@@ -7,7 +7,7 @@ import {
   ImageDown,
   Download,
   X,
-  ChevronLeft,
+  ChevronRight,
   Settings2,
   AlertCircle,
   FileImage,
@@ -178,8 +178,8 @@ export default function ImageCompress() {
       <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="max-w-5xl mx-auto">
           <div className="flex items-center space-x-2 text-sm text-slate-400 mb-6">
-            <Link href="/" className="hover:text-slate-600 transition-colors">Home</Link>
-            <ChevronLeft className="w-4 h-4" />
+            <Link href="/" className="hover:text-slate-600 transition-colors">{t("首頁", "Home")}</Link>
+            <ChevronRight className="w-4 h-4" />
             <span className="text-slate-600 font-medium">{t("圖片壓縮與轉換", "Image Compress")}</span>
           </div>
 

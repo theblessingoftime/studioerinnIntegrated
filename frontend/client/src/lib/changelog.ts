@@ -19,6 +19,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/15",
+    category: "improvement",
+    version: "aws-v6.0.1",
+    title: { zh: "網頁載入更快，修正部分頁面的中英文", en: "Faster page loads and translation fixes" },
+    description: {
+      zh: "網頁的程式和樣式檔會存在瀏覽器裡，再次造訪時不用重新下載；轉檔結果和打包下載不會被快取，確保只有你拿得到。另外修正工具頁的「首頁」連結與 404 頁面在中文模式下顯示英文的問題。",
+      en: "Scripts and styles are now cached in your browser, so return visits don't download them again; converted files and ZIP downloads are never cached. Also fixed the Home link on tool pages and the 404 page showing English in Chinese mode.",
+    },
+  },
+  {
     date: "2026/12/14",
     category: "feature",
     version: "aws-v6",
