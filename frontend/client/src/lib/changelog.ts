@@ -21,6 +21,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/15",
     category: "improvement",
+    version: "aws-v6.1.0",
+    title: { zh: "搜尋引擎與分享預覽優化", en: "Better search results and link previews" },
+    description: {
+      zh: "每一頁都有自己的標題與描述，分享到 LINE、Facebook 時會顯示預覽卡片；新增 sitemap 與 robots.txt，不存在的網址會正確回應「找不到頁面」。",
+      en: "Every page now has its own title and description, and links shared on LINE or Facebook show a preview card. Added a sitemap and robots.txt, and pages that don't exist now correctly return \"not found\".",
+    },
+  },
+  {
+    date: "2026/12/15",
+    category: "improvement",
     version: "aws-v6.0.1",
     title: { zh: "網頁載入更快，修正部分頁面的中英文", en: "Faster page loads and translation fixes" },
     description: {

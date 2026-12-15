@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/sonner";
 import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { PageMeta } from "./components/PageMeta";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import Home from "./pages/Home";
 import About from "./pages/About";
@@ -37,6 +38,8 @@ function App() {
     <ErrorBoundary>
       <LanguageProvider>
         <Toaster />
+        {/* 依目前網址更新 <title>、description（lib/seo.ts） */}
+        <PageMeta />
         <Router />
       </LanguageProvider>
     </ErrorBoundary>

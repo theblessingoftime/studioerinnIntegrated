@@ -1,12 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant-TW">
 
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>StudioErinn - 愛爾琳冒險者工坊</title>
+    <!--
+      SEO：以下是首頁的值。使用者打開其他頁面時，後端會換成那一頁的標題與描述（backend/utils/seoHtml.js），
+      在網站裡換頁時則由前端的 components/PageMeta.tsx 更新。文字來源都是 client/src/lib/seo.ts，
+      改文案請改 seo.ts，這裡的首頁內容要跟 seo.ts 的 "/" 保持一致。
+    -->
+    <title>StudioErinn 愛爾琳冒險者工坊｜免費線上圖片壓縮、音樂與影片轉檔</title>
+    <meta name="description" content="免費的線上工具網站：圖片壓縮、HEIC 轉 JPG、音樂與影片格式轉換，打開就能用。不用註冊、沒有廣告，檔案約 90 分鐘內自動刪除。" />
+    <link rel="canonical" href="https://studioerinn.com/" />
+
+    <!-- 分享卡片：LINE、Facebook 讀 og:*，X（Twitter）讀 twitter:* -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="StudioErinn 愛爾琳冒險者工坊" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:title" content="StudioErinn 愛爾琳冒險者工坊｜免費線上圖片壓縮、音樂與影片轉檔" />
+    <meta property="og:description" content="免費的線上工具網站：圖片壓縮、HEIC 轉 JPG、音樂與影片格式轉換，打開就能用。不用註冊、沒有廣告，檔案約 90 分鐘內自動刪除。" />
+    <meta property="og:url" content="https://studioerinn.com/" />
+    <meta property="og:image" content="https://studioerinn.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />

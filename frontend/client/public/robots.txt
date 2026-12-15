@@ -1,0 +1,6 @@
+# 允許搜尋引擎收錄整個網站；/downloads/ 是使用者的轉檔結果，不讓搜尋引擎抓取
+User-agent: *
+Allow: /
+Disallow: /downloads/
+
+Sitemap: https://studioerinn.com/sitemap.xml

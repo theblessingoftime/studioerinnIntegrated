@@ -1,0 +1,140 @@
+// 每一頁的標題與描述（SEO）。這裡是唯一的資料來源：
+// - 前端：切換頁面時更新 <title>、description、canonical（components/PageMeta.tsx）
+// - build：vite.config.ts 用它產生 sitemap.xml 與 seo-pages.json
+// - 後端：送出 index.html 前，依 seo-pages.json 填入這一頁的標題與分享卡片（utils/seoHtml.js）
+// ⚠️ 新增頁面時，除了 App.tsx 的路由，也要在這裡加一筆，否則後端會把它當成不存在的頁面回 404。
+// 這個檔案只放純資料，不要 import React 或瀏覽器的東西：vite.config.ts 在 Node 裡也會讀它
+
+export const SITE_URL = "https://studioerinn.com";
+export const SITE_NAME = "StudioErinn 愛爾琳冒險者工坊";
+// 分享到 LINE、Facebook 時的預覽大圖（1200×630）
+export const OG_IMAGE_PATH = "/og-image.png";
+
+export interface LocalizedText {
+  zh: string;
+  en: string;
+}
+
+export interface PageMeta {
+  path: string;
+  title: LocalizedText;
+  description: LocalizedText;
+}
+
+export const seoPages: PageMeta[] = [
+  {
+    path: "/",
+    title: {
+      zh: "StudioErinn 愛爾琳冒險者工坊｜免費線上圖片壓縮、音樂與影片轉檔",
+      en: "StudioErinn | Free Online Image Compressor, Audio & Video Converter",
+    },
+    description: {
+      zh: "免費的線上工具網站：圖片壓縮、HEIC 轉 JPG、音樂與影片格式轉換，打開就能用。不用註冊、沒有廣告，檔案約 90 分鐘內自動刪除。",
+      en: "Free online tools: image compression, HEIC to JPG, and audio & video conversion. No sign-up, no ads — files are deleted automatically within about 90 minutes.",
+    },
+  },
+  {
+    path: "/compress",
+    title: {
+      zh: "線上圖片壓縮・HEIC 轉 JPG／WebP｜StudioErinn",
+      en: "Online Image Compressor & HEIC to JPG/WebP | StudioErinn",
+    },
+    description: {
+      zh: "免費線上壓縮圖片，支援 JPG、PNG、WebP、HEIC，可調整畫質與寬度，iPhone 照片也能直接轉成 JPG。不用註冊，單檔最大 5MB。",
+      en: "Compress images online for free. Supports JPG, PNG, WebP, and HEIC with adjustable quality and width — convert iPhone photos to JPG. No sign-up, up to 5MB per file.",
+    },
+  },
+  {
+    path: "/music",
+    title: {
+      zh: "線上音樂格式轉換・MP3／AAC／FLAC／WAV｜StudioErinn",
+      en: "Online Audio Converter: MP3, AAC, FLAC, WAV | StudioErinn",
+    },
+    description: {
+      zh: "免費線上音樂轉檔，支援 MP3、AAC、ALAC、WAV、FLAC 互轉，可調整位元率（64～320kbps）。不用註冊，單檔最大 300MB。",
+      en: "Convert audio online for free between MP3, AAC, ALAC, WAV, and FLAC, with adjustable bitrate (64–320kbps). No sign-up, up to 300MB per file.",
+    },
+  },
+  {
+    path: "/video",
+    title: {
+      zh: "線上影片轉檔與壓縮・MP4／WebM／MOV｜StudioErinn",
+      en: "Online Video Converter & Compressor: MP4, WebM, MOV | StudioErinn",
+    },
+    description: {
+      zh: "免費線上壓縮影片、轉換格式，可轉成 MP4、WebM、MOV、AVI、WMV，並選擇 1080p、720p 等解析度。不用註冊，單檔最大 200MB。",
+      en: "Compress and convert videos online for free to MP4, WebM, MOV, AVI, or WMV, with resolutions such as 1080p and 720p. No sign-up, up to 200MB per file.",
+    },
+  },
+  {
+    path: "/about",
+    title: { zh: "關於｜StudioErinn 愛爾琳冒險者工坊", en: "About | StudioErinn" },
+    description: {
+      zh: "愛爾琳冒險者工坊是由 Robert Lin 獨立開發與維護的免費線上工具網站，提供圖片壓縮、音樂與影片轉檔，不用註冊、沒有廣告。",
+      en: "StudioErinn is a free online toolkit independently built and maintained by Robert Lin, offering image compression and audio & video conversion. No sign-up, no ads.",
+    },
+  },
+  {
+    path: "/changelog",
+    title: { zh: "更新日誌｜StudioErinn", en: "Changelog | StudioErinn" },
+    description: {
+      zh: "StudioErinn 每一次更新的紀錄：新功能、改善，以及讓網站更穩定的幕後調整。",
+      en: "Every update to StudioErinn: new features, improvements, and behind-the-scenes work that keeps the site reliable.",
+    },
+  },
+  {
+    path: "/contact",
+    title: { zh: "聯絡我們｜StudioErinn", en: "Contact | StudioErinn" },
+    description: {
+      zh: "回報轉檔錯誤、建議新工具，歡迎寄信到 hello@studioerinn.com。",
+      en: "Report a conversion problem or suggest a new tool — email hello@studioerinn.com.",
+    },
+  },
+  {
+    path: "/privacy",
+    title: { zh: "隱私權政策｜StudioErinn", en: "Privacy Policy | StudioErinn" },
+    description: {
+      zh: "StudioErinn 如何處理你上傳的檔案與伺服器紀錄：檔案最長約 90 分鐘自動刪除，不使用 Cookie，也沒有分析工具。",
+      en: "How StudioErinn handles your uploaded files and server logs: files are deleted within about 90 minutes, with no cookies and no analytics.",
+    },
+  },
+  {
+    path: "/disclaimer",
+    title: { zh: "免責聲明｜StudioErinn", en: "Disclaimer | StudioErinn" },
+    description: {
+      zh: "使用 StudioErinn 前請先閱讀：服務按原樣提供、使用限制、著作權與轉檔結果說明。",
+      en: "Please read before using StudioErinn: services provided as is, usage limits, copyright, and conversion results.",
+    },
+  },
+];
+
+// 不存在的網址：顯示 404 頁，並告訴搜尋引擎不要收錄（noindex）
+export const notFoundMeta: PageMeta = {
+  path: "/404",
+  title: { zh: "找不到頁面｜StudioErinn", en: "Page Not Found | StudioErinn" },
+  description: {
+    zh: "找不到這個頁面，請回到首頁使用 StudioErinn 的線上工具。",
+    en: "This page could not be found. Return to the home page to use StudioErinn's online tools.",
+  },
+};
+
+// 依網址找這一頁的資料；結尾多一個 / 也算同一頁（/about/ = /about）。找不到回傳 null
+export function findPageMeta(pathname: string): PageMeta | null {
+  let normalized = pathname;
+  if (normalized.length > 1 && normalized.endsWith("/")) {
+    normalized = normalized.slice(0, -1);
+  }
+  const found = seoPages.find((page) => page.path === normalized);
+  if (found) {
+    return found;
+  }
+  return null;
+}
+
+// 網址的正式寫法（canonical）：一律是 https://studioerinn.com 開頭、不帶 www
+export function canonicalUrl(path: string): string {
+  if (path === "/") {
+    return `${SITE_URL}/`;
+  }
+  return `${SITE_URL}${path}`;
+}

@@ -19,6 +19,7 @@ const convertLimiter = require('./middlewares/convertLimiter');
 const concurrencyLimit = require('./middlewares/concurrencyLimit');
 const errorHandler = require('./middlewares/errorHandler');
 const { CACHE_REVALIDATE, createPublicCacheHeaders, setNoStore } = require('./utils/cacheControl');
+const { findPage, renderIndexHtml, seoDataPath } = require('./utils/seoHtml');
 
 const app = express();
 const PUBLIC_DIR = config.get('storage.publicDir');
@@ -132,7 +133,22 @@ app.use((req, res, next) => {
   }
   // 跟 express.static 送出的 index.html 一樣，每次都要確認有沒有新版
   res.setHeader('Cache-Control', CACHE_REVALIDATE);
-  res.sendFile(indexPath);
+
+  // SEO：依網址把這一頁的標題、描述、分享卡片填進 index.html（utils/seoHtml.js）。
+  // 沒有 seo-pages.json（例如舊版的 build）時，照舊直接送出 index.html
+  const seoPath = seoDataPath(PUBLIC_DIR);
+  if (!fs.existsSync(seoPath)) {
+    return res.sendFile(indexPath);
+  }
+  const seoData = JSON.parse(fs.readFileSync(seoPath, 'utf8'));
+  const page = findPage(seoData, req.path);
+  const html = renderIndexHtml(fs.readFileSync(indexPath, 'utf8'), seoData, page);
+  // 不在清單裡的網址回 404：畫面一樣交給前端顯示「找不到頁面」，
+  // 但狀態碼要是 404，搜尋引擎才不會把不存在的網址當成正常頁面收錄（soft 404）
+  if (!page) {
+    res.status(404);
+  }
+  res.type('html').send(html);
 });
 
 // 其他方法（POST / PUT / DELETE…）打到不存在的路徑
