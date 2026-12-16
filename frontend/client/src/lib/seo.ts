@@ -94,8 +94,8 @@ export const seoPages: PageMeta[] = [
     path: "/privacy",
     title: { zh: "隱私權政策｜StudioErinn", en: "Privacy Policy | StudioErinn" },
     description: {
-      zh: "StudioErinn 如何處理你上傳的檔案與伺服器紀錄：檔案最長約 90 分鐘自動刪除，不使用 Cookie，也沒有分析工具。",
-      en: "How StudioErinn handles your uploaded files and server logs: files are deleted within about 90 minutes, with no cookies and no analytics.",
+      zh: "StudioErinn 如何處理你上傳的檔案、伺服器紀錄與 Google Analytics 流量統計：檔案最長約 90 分鐘自動刪除，也說明如何拒絕統計。",
+      en: "How StudioErinn handles your uploaded files, server logs and Google Analytics statistics: files are deleted within about 90 minutes, and how to opt out of analytics.",
     },
   },
   {

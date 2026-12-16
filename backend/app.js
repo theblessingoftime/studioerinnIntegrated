@@ -37,7 +37,10 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        // Google Analytics 4（前端 lib/analytics.ts）：放行的網域照 Google 官方的 CSP 說明。
+        // scriptSrc 只多放行 gtag.js 的來源，仍然不開 'unsafe-inline'（初始化程式寫在自己的 JS 檔裡）。
+        // 用 *. 萬用字元：GA4 會依使用者所在地區改用不同的子網域送資料（例如歐盟用 region1.google-analytics.com）
+        scriptSrc: ["'self'", 'https://*.googletagmanager.com'],
         // Google Fonts：CSS 從 fonts.googleapis.com 載入，字型檔從 fonts.gstatic.com 載入。
         // 'unsafe-inline' 只開給「樣式」：前端套件（通知元件等）執行時會動態插入 <style>，
         // 不開的話每頁都會被擋。樣式不能執行程式，風險遠低於腳本；
@@ -45,11 +48,18 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
         // blob:：圖片頁在上傳前，用 URL.createObjectURL 顯示使用者選的圖片預覽
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        // Google Analytics 的網域：GA4 有時用「圖片請求」送統計資料
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://*.google-analytics.com', 'https://*.googletagmanager.com'],
         // blob:：影片頁選 WebM 時，上傳前用 URL.createObjectURL 讀取影片長度（lib/mediaApi.ts 的 readVideoDuration）。
         // blob 網址只能由這個頁面自己的 JS、從使用者選的本機檔案產生，跟 imgSrc 的 blob: 是同樣的用途
         mediaSrc: ["'self'", 'blob:'],
-        connectSrc: ["'self'"],
+        // Google Analytics 的網域：GA4 主要用 fetch／sendBeacon 送統計資料
+        connectSrc: [
+          "'self'",
+          'https://*.google-analytics.com',
+          'https://*.analytics.google.com',
+          'https://*.googletagmanager.com',
+        ],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],

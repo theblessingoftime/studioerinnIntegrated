@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import { ChevronRight } from "lucide-react";
 
 const CONTACT_EMAIL = "hello@studioerinn.com";
+const GA_OPT_OUT_URL = "https://tools.google.com/dlpage/gaoptout";
 
 // 第三方服務：名稱、用途、會取得的資料
 const thirdParties = [
@@ -17,6 +18,11 @@ const thirdParties = [
     name: "Google Fonts",
     purpose: { zh: "網頁字型", en: "Web fonts" },
     data: { zh: "載入字型時，Google 會取得你的 IP 位址", en: "Google receives your IP address when fonts are loaded" },
+  },
+  {
+    name: "Google Analytics",
+    purpose: { zh: "網站流量統計（見第四節）", en: "Website traffic statistics (see section 4)" },
+    data: { zh: "瀏覽的頁面、裝置與瀏覽器類型、大概地區", en: "Pages viewed, device and browser type, approximate location" },
   },
   {
     name: "Cloudflare",
@@ -41,11 +47,11 @@ export default function Privacy() {
 
         <article className="prose prose-slate max-w-none">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("隱私權政策", "Privacy Policy")}</h1>
-          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 14 日", "Last updated: December 14, 2026")}</p>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 16 日", "Last updated: December 16, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
-              {t("StudioErinn 盡量只收集提供服務所必需的資料。網站沒有會員帳號、沒有廣告，也沒有使用分析工具。", "StudioErinn collects only the data needed to provide its services. There are no user accounts, no ads, and no analytics tools on this site.")}
+              {t("StudioErinn 盡量只收集提供服務所必需的資料。網站沒有會員帳號、沒有廣告；為了了解網站的使用情況，使用 Google Analytics 統計瀏覽數據（見第四節）。", "StudioErinn collects only the data needed to provide its services. There are no user accounts and no ads. To understand how the site is used, we use Google Analytics to collect browsing statistics (see section 4).")}
             </p>
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("一、你上傳的檔案", "1. Files you upload")}</h2>
@@ -60,10 +66,23 @@ export default function Privacy() {
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("三、瀏覽器儲存", "3. Browser storage")}</h2>
             <p>
-              {t("網站只會在你的瀏覽器記住語言設定（中文或英文），這個資料存在你的裝置上，不會上傳。網站不使用 Cookie。你可以隨時在瀏覽器清除 studioerinn.com 的網站資料。", "The site only remembers your language setting (Chinese or English) in your browser. This data stays on your device and is never uploaded. The site does not use cookies. You can clear the site data for studioerinn.com in your browser at any time.")}
+              {t("網站會在你的瀏覽器記住語言設定（中文或英文），這個資料存在你的裝置上，不會上傳。另外，Google Analytics 會設定名稱以 _ga 開頭的 Cookie，用來分辨是不是同一位訪客（見第四節）。你可以隨時在瀏覽器清除 studioerinn.com 的網站資料與 Cookie。", "The site remembers your language setting (Chinese or English) in your browser. This data stays on your device and is never uploaded. In addition, Google Analytics sets cookies whose names start with _ga to tell whether visits come from the same visitor (see section 4). You can clear the site data and cookies for studioerinn.com in your browser at any time.")}
             </p>
 
-            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("四、第三方服務", "4. Third-party services")}</h2>
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("四、網站流量統計（Google Analytics）", "4. Traffic statistics (Google Analytics)")}</h2>
+            <p>
+              {t("我們使用 Google Analytics 4 了解有多少人使用網站、哪些工具最常被使用，作為改善網站的依據。它會收集你瀏覽的頁面、停留時間、從哪個網站連過來、裝置與瀏覽器類型，以及由 IP 位址推算出的大概地區（國家、城市）。依 Google 的說明，Google Analytics 4 不會記錄或儲存個別的 IP 位址。", "We use Google Analytics 4 to understand how many people use the site and which tools are used most, so we can improve it. It collects the pages you view, time spent, the site that referred you, your device and browser type, and an approximate location (country, city) derived from your IP address. According to Google, Google Analytics 4 does not log or store individual IP addresses.")}
+            </p>
+            <p>
+              {t("我們看到的是匿名的統計數字，無法得知你是誰。你上傳的檔案和轉檔結果不會傳給 Google。統計資料在 Google Analytics 保存 14 個月，我們沒有開啟廣告個人化相關功能（Google 信號）。", "We only see anonymous statistics and cannot tell who you are. Your uploaded files and conversion results are never sent to Google. Statistics are kept in Google Analytics for 14 months, and we have not enabled advertising-related features (Google signals).")}
+            </p>
+            <p>
+              {t("如果不想被統計，你可以：在瀏覽器封鎖或清除 Cookie、使用阻擋追蹤的瀏覽器擴充功能，或安裝 Google 提供的", "If you prefer not to be counted, you can block or clear cookies in your browser, use a tracker-blocking browser extension, or install Google's ")}
+              <a href={GA_OPT_OUT_URL} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:text-indigo-700 hover:underline">{t("Google Analytics 停用瀏覽器外掛程式", "Google Analytics Opt-out Browser Add-on")}</a>
+              {t("。這些做法都不影響轉檔功能。", ". None of these affect the conversion tools.")}
+            </p>
+
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("五、第三方服務", "5. Third-party services")}</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-sm border border-slate-200">
                 <thead className="bg-slate-50 text-slate-900">
@@ -85,14 +104,14 @@ export default function Privacy() {
               </table>
             </div>
 
-            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("五、寄信給我們時", "5. When you email us")}</h2>
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("六、寄信給我們時", "6. When you email us")}</h2>
             <p>
               {t(`你寄到 ${CONTACT_EMAIL} 的信會轉寄到我們的信箱保存，只用來回覆你，不會用於其他目的。`, `Emails you send to ${CONTACT_EMAIL} are forwarded to and stored in our mailbox. They are used only to reply to you and for no other purpose.`)}
             </p>
 
-            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("六、政策更新與聯絡", "6. Updates and contact")}</h2>
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("七、政策更新與聯絡", "7. Updates and contact")}</h2>
             <p>
-              {t("如果日後加入分析工具、廣告或其他服務，會先更新本頁。有任何疑問，歡迎寄信到 ", "If analytics, ads, or other services are added in the future, this page will be updated first. If you have any questions, please email ")}
+              {t("如果日後加入廣告或其他服務，會先更新本頁。有任何疑問，歡迎寄信到 ", "If ads or other services are added in the future, this page will be updated first. If you have any questions, please email ")}
               <a href={`mailto:${CONTACT_EMAIL}`} className="text-indigo-600 hover:text-indigo-700 hover:underline">{CONTACT_EMAIL}</a>
               {t("。", ".")}
             </p>

@@ -33,13 +33,26 @@ afterAll(() => {
 });
 
 describe('安全性標頭（helmet）', () => {
-  it('應送出 CSP，且腳本只允許自己網站（不能有 unsafe-inline）', async () => {
+  // 每個來源都要一字不差：以後如果不小心多放行了別的網站，或加回 unsafe-inline，這裡會失敗
+  it('應送出 CSP，腳本只允許自己網站與 Google Analytics（不能有 unsafe-inline）', async () => {
     const res = await request(app).get('/health');
     const csp = res.headers['content-security-policy'];
     expect(csp).toBeDefined();
     const scriptSrc = csp.split(';').find((directive) => directive.startsWith('script-src '));
-    expect(scriptSrc).toBe("script-src 'self'");
+    expect(scriptSrc).toBe("script-src 'self' https://*.googletagmanager.com");
     expect(csp).toContain("object-src 'none'");
+  });
+
+  it('img-src 與 connect-src 只多放行 Google Analytics 送統計資料的網域', async () => {
+    const res = await request(app).get('/health');
+    const csp = res.headers['content-security-policy'];
+    const directives = csp.split(';');
+    const imgSrc = directives.find((directive) => directive.startsWith('img-src '));
+    const connectSrc = directives.find((directive) => directive.startsWith('connect-src '));
+    expect(imgSrc).toBe("img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com");
+    expect(connectSrc).toBe(
+      "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com"
+    );
   });
 
   it('media-src 應允許 blob:，影片頁才能在上傳前讀取影片長度', async () => {

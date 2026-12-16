@@ -1,0 +1,47 @@
+// Google Analytics 4（GA4）：統計有多少人使用網站、看了哪些頁面。
+//
+// 為什麼不直接貼 Google 給的 <script> 程式碼到 index.html：
+// Google 的範例是 inline script，但後端的 CSP（backend/app.js）只允許「自己網站的 JS 檔」，
+// script-src 沒有開 'unsafe-inline'（這是防 XSS 的關鍵），inline script 會被瀏覽器擋掉。
+// 所以把同樣的步驟寫在這支檔案裡，跟網站的 JS 一起打包，就符合 CSP。
+//
+// SPA 換頁不用自己送 page_view：GA4 後台的「加強型評估 → 根據瀏覽器記錄事件判斷網頁變更」已開啟，
+// wouter 換頁時會改瀏覽器記錄（history.pushState），GA4 會自動記一次網頁瀏覽。
+
+// 評估 ID 不是機密：它本來就會出現在每個使用者看得到的網頁程式裡
+const MEASUREMENT_ID = "G-GV51KTY1Z2";
+
+// 只有正式網址才送資料，本機開發（localhost）的瀏覽不會混進正式數據
+const PRODUCTION_HOSTNAME = "studioerinn.com";
+
+declare global {
+  interface Window {
+    dataLayer: unknown[];
+    gtag: (...args: unknown[]) => void;
+  }
+}
+
+export function initAnalytics() {
+  if (window.location.hostname !== PRODUCTION_HOSTNAME) {
+    return;
+  }
+  // 已經初始化過就不要再載一次
+  if (typeof window.gtag === "function") {
+    return;
+  }
+
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function gtag() {
+    // gtag.js 規定要放入「arguments 物件」本身，改成陣列的話 GA4 讀不到指令
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer.push(arguments);
+  };
+  window.gtag("js", new Date());
+  window.gtag("config", MEASUREMENT_ID);
+
+  // async：不擋住畫面顯示，gtag.js 下載完才開始送資料（在那之前的指令先排在 dataLayer 裡）
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`;
+  document.head.appendChild(script);
+}

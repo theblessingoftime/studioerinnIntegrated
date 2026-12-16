@@ -19,6 +19,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/16",
+    category: "infra",
+    version: "aws-v6.2.0",
+    title: { zh: "加入網站流量統計，更新隱私權政策", en: "Added traffic statistics; updated privacy policy" },
+    description: {
+      zh: "使用 Google Analytics 統計哪些工具最常被使用，作為改善網站的依據。上傳的檔案不會傳給 Google；收集哪些資料、怎麼拒絕統計，都寫在隱私權政策。",
+      en: "We now use Google Analytics to see which tools are used most, to guide improvements. Uploaded files are never sent to Google. What is collected and how to opt out are explained in the privacy policy.",
+    },
+  },
+  {
     date: "2026/12/15",
     category: "improvement",
     version: "aws-v6.1.0",
