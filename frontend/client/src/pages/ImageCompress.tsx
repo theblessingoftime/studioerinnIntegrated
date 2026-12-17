@@ -19,6 +19,10 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
+import { ScenarioPresets, describeImagePreset } from "@/components/ScenarioPresets";
+import { ToolFaq } from "@/components/ToolFaq";
+import { imageScenarios } from "@/lib/scenarios";
+import { trackEvent } from "@/lib/analytics";
 
 type OutputFormat = "webp" | "jpeg" | "png";
 
@@ -118,6 +122,8 @@ export default function ImageCompress() {
               : i
           )
         );
+        // 只送工具與輸出格式，不送檔名（見 lib/analytics.ts 的說明）
+        trackEvent("convert_success", { tool: "image", output_format: result.format });
       } catch (err) {
         const message = getMediaErrorMessage(err, t, t("伺服器處理失敗", "Server processing failed"));
         setImages((prev) => prev.map((i) => (i.id === id ? { ...i, status: "error", errorMessage: message } : i)));
@@ -207,6 +213,18 @@ export default function ImageCompress() {
               )}
             </div>
           </div>
+
+          <ScenarioPresets
+            tool="image"
+            scenarios={imageScenarios}
+            currentPreset={{ outputFormat, quality, maxWidth }}
+            describePreset={(preset, lang) => describeImagePreset(preset, lang)}
+            onApply={(preset) => {
+              setOutputFormat(preset.outputFormat);
+              setQuality(preset.quality);
+              setMaxWidth(preset.maxWidth);
+            }}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-1 space-y-6">
@@ -425,6 +443,8 @@ export default function ImageCompress() {
               )}
             </div>
           </div>
+
+          <ToolFaq tool="image" />
         </div>
       </main>
 

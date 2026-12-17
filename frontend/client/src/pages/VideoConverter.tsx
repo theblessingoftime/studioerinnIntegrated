@@ -17,6 +17,10 @@ import {
   type ZipDownloadItem,
 } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
+import { ScenarioPresets, describeVideoPreset } from "@/components/ScenarioPresets";
+import { ToolFaq } from "@/components/ToolFaq";
+import { videoScenarios } from "@/lib/scenarios";
+import { trackEvent } from "@/lib/analytics";
 
 type OutputFormat = "mp4" | "webm" | "mov" | "avi" | "wmv";
 
@@ -216,6 +220,8 @@ export default function VideoConverter() {
             : f
         )
       );
+      // 只送工具與輸出格式，不送檔名（見 lib/analytics.ts 的說明）
+      trackEvent("convert_success", { tool: "video", output_format: result.format });
     } catch (err) {
       // 後端回傳的原因（例如超過 WebM 長度上限、請求太頻繁）直接顯示，使用者才知道下一步怎麼做
       const message = getMediaErrorMessage(err, t, t("轉換失敗", "Conversion failed"));
@@ -284,6 +290,18 @@ export default function VideoConverter() {
               </p>
             </div>
           </div>
+
+          <ScenarioPresets
+            tool="video"
+            scenarios={videoScenarios}
+            currentPreset={{ outputFormat, quality, maxWidth }}
+            describePreset={(preset, lang) => describeVideoPreset(preset, lang)}
+            onApply={(preset) => {
+              setOutputFormat(preset.outputFormat);
+              setQuality(preset.quality);
+              setMaxWidth(preset.maxWidth);
+            }}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-1 space-y-6">
@@ -575,6 +593,8 @@ export default function VideoConverter() {
               )}
             </div>
           </div>
+
+          <ToolFaq tool="video" />
         </div>
       </main>
 

@@ -9,6 +9,10 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
+import { ScenarioPresets, describeMusicPreset } from "@/components/ScenarioPresets";
+import { ToolFaq } from "@/components/ToolFaq";
+import { musicScenarios } from "@/lib/scenarios";
+import { trackEvent } from "@/lib/analytics";
 
 type OutputFormat = "mp3" | "aac" | "alac" | "wav" | "flac";
 const LOSSLESS: OutputFormat[] = ["alac", "wav", "flac"];
@@ -117,6 +121,8 @@ export default function MusicConverter() {
             : f
         )
       );
+      // 只送工具與輸出格式，不送檔名（見 lib/analytics.ts 的說明）
+      trackEvent("convert_success", { tool: "music", output_format: result.format });
     } catch (err) {
       // 後端回傳的原因（例如檔案太大、請求太頻繁）直接顯示，使用者才知道下一步怎麼做
       const message = getMediaErrorMessage(err, t, t("轉換失敗", "Conversion failed"));
@@ -187,6 +193,17 @@ export default function MusicConverter() {
               </p>
             </div>
           </div>
+
+          <ScenarioPresets
+            tool="music"
+            scenarios={musicScenarios}
+            currentPreset={{ outputFormat, quality }}
+            describePreset={(preset, lang) => describeMusicPreset(preset, lang)}
+            onApply={(preset) => {
+              setOutputFormat(preset.outputFormat);
+              setQuality(preset.quality);
+            }}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-1 space-y-6">
@@ -394,6 +411,8 @@ export default function MusicConverter() {
               )}
             </div>
           </div>
+
+          <ToolFaq tool="music" />
         </div>
       </main>
 

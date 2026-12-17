@@ -1,0 +1,516 @@
+// 情境說明 + 一鍵套用的唯一資料來源（競品分析第一階段）
+//
+// 為什麼獨立成資料檔：
+// - 跟 seo.ts 一樣只放純資料、不 import React，三個工具頁共用，改文案不用動元件
+// - 每個情境都有固定的 id，之後 GA4 可以用 id 統計「哪個情境最常被套用」
+//
+// 撰寫原則（Notion「情境說明與 FAQ 草稿」）：
+// - 數字只寫查得到官方來源的，並附上來源連結；第三方資料只寫原則
+// - 工具做不到的事要照實寫在 notes（例如不會裁切、不會剪輯長度）
+//
+// ⚠️ preset 的值必須是頁面上真的選得到的選項：
+// - 音訊 quality 1-100 對應 64k～320k（後端 qualityToBitrate）：100 → 320k、50 → 192k、25 → 128k
+// - maxWidth 空字串 = 不縮放；影片的 "1920" / "1280" / "854" 對應 1080p / 720p / 480p
+
+import type { LocalizedText, RegionCode } from "@/lib/i18n";
+
+export type ToolKey = "image" | "music" | "video";
+
+export type ScenarioSource = { label: LocalizedText; url: string };
+
+export type ImagePreset = {
+  outputFormat: "webp" | "jpeg" | "png";
+  quality: number;
+  maxWidth: string;
+};
+
+export type MusicPreset = {
+  outputFormat: "mp3" | "aac" | "alac" | "wav" | "flac";
+  quality: number;
+};
+
+export type VideoPreset = {
+  outputFormat: "mp4" | "webm" | "mov" | "avi" | "wmv";
+  quality: number;
+  maxWidth: string;
+};
+
+export type Scenario<P> = {
+  id: string;
+  // global = 各地都適用；TW = 只適用台灣（卡片會顯示「台灣適用」標籤並分到台灣組）
+  region: RegionCode;
+  title: LocalizedText;
+  description: LocalizedText;
+  preset: P;
+  notes: LocalizedText[];
+  sources: ScenarioSource[];
+};
+
+export type FaqItem = {
+  id: string;
+  tools: ToolKey[];
+  question: LocalizedText;
+  answer: LocalizedText[];
+};
+
+// ── 官方來源 ─────────────────────────────────────────────
+
+const SOURCE_BOCA_PASSPORT: ScenarioSource = {
+  label: { zh: "外交部領事事務局：晶片護照照片規格", en: "Bureau of Consular Affairs: passport photo requirements" },
+  url: "https://www.boca.gov.tw/cp-16-4123-c2932-1.html",
+};
+
+const SOURCE_NHI_CARD: ScenarioSource = {
+  label: { zh: "衛生福利部：網路申辦健保卡", en: "Ministry of Health and Welfare: apply for an NHI card online" },
+  url: "https://mohw.gov.tw/cp-2638-22562-1.html",
+};
+
+const SOURCE_SHOPEE_IMAGE: ScenarioSource = {
+  label: { zh: "蝦皮賣家幫助中心：3:4 比例商品圖片", en: "Shopee Seller Center: 3:4 product images" },
+  url: "https://seller.shopee.tw/edu/article/17316",
+};
+
+const SOURCE_SHOPEE_VIDEO: ScenarioSource = {
+  label: { zh: "蝦皮賣家幫助中心：上傳商品影片", en: "Shopee Seller Center: product videos" },
+  url: "https://seller.shopee.tw/edu/article/6275",
+};
+
+const SOURCE_APPLE_MUSIC: ScenarioSource = {
+  label: { zh: "Apple：Mac 上「音樂」App 的匯入設定", en: "Apple: import settings in Music on Mac" },
+  url: "https://support.apple.com/guide/music/mus2965/mac",
+};
+
+const SOURCE_MS_WMP: ScenarioSource = {
+  label: { zh: "Microsoft：Windows Media Player 支援的檔案類型", en: "Microsoft: file types supported by Windows Media Player" },
+  url: "https://support.microsoft.com/en-us/kb/316992",
+};
+
+const SOURCE_TAIPEI_REPORT: ScenarioSource = {
+  label: { zh: "臺北市政府警察局交通警察大隊：交通檢舉系統", en: "Taipei City Police: traffic violation reporting" },
+  url: "https://prsweb.tcpd.gov.tw?catid=11&checkid=1517466826",
+};
+
+const SOURCE_NTPC_REPORT: ScenarioSource = {
+  label: { zh: "新北市政府警察局交通警察大隊：交通違規檢舉系統", en: "New Taipei City Police: traffic violation reporting" },
+  url: "https://tvrs.ntpd.gov.tw/Home/Report_Add",
+};
+
+const SOURCE_FREEWAY_REPORT: ScenarioSource = {
+  label: { zh: "國道公路警察局：國道交通違規檢舉", en: "National Highway Police: freeway violation reporting" },
+  url: "https://wos.hpb.gov.tw/RV",
+};
+
+// 證件類情境共用的提醒（檔案會上傳到伺服器）
+const NOTE_ID_PRIVACY: LocalizedText = {
+  zh: "檔案會上傳到我們的伺服器處理，超過 60 分鐘就會刪除。身分證、護照這類敏感證件，請自行斟酌是否使用。",
+  en: "Files are uploaded to our server for processing and deleted after 60 minutes. For sensitive documents such as ID cards or passports, decide for yourself whether to use this tool.",
+};
+
+// ── 圖片 ─────────────────────────────────────────────────
+
+export const imageScenarios: Scenario<ImagePreset>[] = [
+  {
+    id: "passport-photo",
+    region: "TW",
+    title: { zh: "護照線上申辦的照片", en: "Taiwan passport photo (online application)" },
+    description: {
+      zh: "外交部領事事務局規定：JPG 或 JPEG、檔案不大於 5MB、高度至少 531 像素、寬度至少 413 像素。",
+      en: "Taiwan's Bureau of Consular Affairs requires JPG/JPEG, no larger than 5MB, at least 531 px tall and 413 px wide.",
+    },
+    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "" },
+    notes: [
+      {
+        zh: "不要設定最大寬度：縮到 413 × 531 像素以下會被退件。",
+        en: "Don't set a max width: anything below 413 × 531 px will be rejected.",
+      },
+      {
+        zh: "工具只處理格式和檔案大小，不會裁切照片，也不會檢查臉部比例。領事局建議到相館拍攝護照專用照片，手機自拍容易有鏡像或變形。",
+        en: "This tool only handles format and file size. It won't crop the photo or check head size. The bureau recommends a photo studio, since phone selfies are often mirrored or distorted.",
+      },
+      NOTE_ID_PRIVACY,
+    ],
+    sources: [SOURCE_BOCA_PASSPORT],
+  },
+  {
+    id: "nhi-card-photo",
+    region: "TW",
+    title: { zh: "健保卡線上申請的照片", en: "Taiwan NHI card photo (online application)" },
+    description: {
+      zh: "健保署規定：上傳 2 年內的正面半身照片，檔案大小不超過 5M。",
+      en: "Taiwan's National Health Insurance Administration requires a front-facing, upper-body photo taken within the last 2 years, no larger than 5MB.",
+    },
+    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "" },
+    notes: [NOTE_ID_PRIVACY],
+    sources: [SOURCE_NHI_CARD],
+  },
+  {
+    id: "id-document-upload",
+    region: "global",
+    title: { zh: "證件照片上傳（身分驗證）", en: "ID photos for online identity checks" },
+    description: {
+      zh: "銀行開戶、App 註冊等身分驗證，常要上傳身分證或駕照的照片，而且會限制檔案大小，各網站規定不同。轉成 JPEG 並把寬度縮到 2000 像素，通常就能符合，文字也還看得清楚。",
+      en: "Banks and apps often ask for a photo of your ID, such as an ID card or driver's license, and cap the file size — every site has its own limit. A JPEG at 2000 px wide usually fits while keeping the text sharp.",
+    },
+    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "2000" },
+    notes: [NOTE_ID_PRIVACY],
+    sources: [],
+  },
+  {
+    id: "heic-to-jpeg",
+    region: "global",
+    title: { zh: "iPhone 照片（HEIC）上傳表單", en: "iPhone photos (HEIC) for web forms" },
+    description: {
+      zh: "很多網站和表單不接受 iPhone 的 HEIC 格式，轉成 JPEG 幾乎都能上傳。",
+      en: "Many websites and forms don't accept iPhone's HEIC format. JPEG works almost everywhere.",
+    },
+    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "shopee-product-photo",
+    region: "TW",
+    title: { zh: "蝦皮商品照", en: "Shopee product photos" },
+    description: {
+      zh: "蝦皮會自動把商品圖裁成 1:1 或 3:4，官方也提醒重複裁剪會讓圖片變模糊，建議用像素較高的圖片。所以轉成 JPEG 就好，先不要縮小。",
+      en: "Shopee crops product images to 1:1 or 3:4 automatically and warns that repeated cropping can blur them, so it recommends higher-resolution images. Convert to JPEG without shrinking.",
+    },
+    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "" },
+    notes: [],
+    sources: [SOURCE_SHOPEE_IMAGE],
+  },
+  {
+    id: "website-image",
+    region: "global",
+    title: { zh: "網站、部落格用圖", en: "Images for websites and blogs" },
+    description: {
+      zh: "WebP 在相同畫質下通常比 JPEG 小，網頁載入更快。寬度 1600 像素對大多數版面已經足夠。",
+      en: "WebP is usually smaller than JPEG at similar quality, so pages load faster. 1600 px wide is enough for most layouts.",
+    },
+    preset: { outputFormat: "webp", quality: 75, maxWidth: "1600" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "email-photo",
+    region: "global",
+    title: { zh: "用 Email 寄照片", en: "Sending photos by email" },
+    description: {
+      zh: "Gmail 附件總共上限 25MB。手機原圖動輒好幾 MB，縮到寬 1600 像素就能一次寄更多張。",
+      en: "Gmail attachments are limited to 25MB in total. Phone photos are often several MB each; shrinking to 1600 px wide lets you send more at once.",
+    },
+    preset: { outputFormat: "jpeg", quality: 75, maxWidth: "1600" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "discord-image",
+    region: "global",
+    title: { zh: "Discord 分享圖片", en: "Sharing images on Discord" },
+    description: {
+      zh: "Discord 免費帳號的上傳上限是 20MB。轉成 JPEG 通常就能順利上傳。",
+      en: "Discord's free upload limit is 20MB. Converting to JPEG usually gets you under it.",
+    },
+    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "transparent-logo",
+    region: "global",
+    title: { zh: "Logo、需要透明背景的圖", en: "Logos and images with transparency" },
+    description: {
+      zh: "JPEG 不支援透明背景，要保留透明請用 PNG（或 WebP）。",
+      en: "JPEG doesn't support transparency. Use PNG (or WebP) to keep it.",
+    },
+    preset: { outputFormat: "png", quality: 80, maxWidth: "" },
+    notes: [],
+    sources: [],
+  },
+];
+
+// ── 音樂 ─────────────────────────────────────────────────
+
+export const musicScenarios: Scenario<MusicPreset>[] = [
+  {
+    id: "flac-to-apple-music",
+    region: "global",
+    title: { zh: "FLAC 放不進 Mac、iPhone 的「音樂」App", en: "FLAC won't import into Apple Music" },
+    description: {
+      zh: "Apple「音樂」App 支援的格式是 AAC、AIFF、Apple Lossless（ALAC）、MP3、WAV，沒有 FLAC。轉成 ALAC 一樣是無損，音質不會變差。",
+      en: "Apple Music supports AAC, AIFF, Apple Lossless (ALAC), MP3 and WAV — not FLAC. ALAC is also lossless, so there's no quality loss.",
+    },
+    preset: { outputFormat: "alac", quality: 80 },
+    notes: [],
+    sources: [SOURCE_APPLE_MUSIC],
+  },
+  {
+    id: "old-pc-audio",
+    region: "global",
+    title: { zh: "非常舊的電腦放不出聲音", en: "Audio won't play on a very old computer" },
+    description: {
+      zh: "舊版 Windows Media Player 只支援 WAV、WMA 等少數格式。轉成 WAV 最保險，缺點是檔案比較大。",
+      en: "Older versions of Windows Media Player only support a few formats such as WAV and WMA. WAV is the safest choice, though files are larger.",
+    },
+    preset: { outputFormat: "wav", quality: 80 },
+    notes: [],
+    sources: [SOURCE_MS_WMP],
+  },
+  {
+    id: "car-usb",
+    region: "global",
+    title: { zh: "車用音響、舊型播放器", en: "Car stereos and older players" },
+    description: {
+      zh: "MP3 是最多裝置能播的音樂格式。選 320kbps 音質最好。",
+      en: "MP3 is the most widely supported audio format. 320kbps gives the best quality.",
+    },
+    preset: { outputFormat: "mp3", quality: 100 },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "audio-editing",
+    region: "global",
+    title: { zh: "剪輯、錄音後製", en: "Editing and post-production" },
+    description: {
+      zh: "WAV 沒有壓縮，剪輯軟體處理起來最穩定，也不會因為反覆存檔而損失音質。",
+      en: "WAV is uncompressed, so editing software handles it reliably and repeated saves don't degrade quality.",
+    },
+    preset: { outputFormat: "wav", quality: 80 },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "audio-archive",
+    region: "global",
+    title: { zh: "收藏、備份", en: "Archiving and backups" },
+    description: {
+      zh: "FLAC 是無損壓縮：音質跟原始檔一樣，檔案大約只有 WAV 的一半到七成。",
+      en: "FLAC is lossless: same quality as the source, at roughly half to 70% of the WAV size.",
+    },
+    preset: { outputFormat: "flac", quality: 80 },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "podcast",
+    region: "global",
+    title: { zh: "Podcast、有聲書", en: "Podcasts and audiobooks" },
+    description: {
+      zh: "以人聲為主的內容，AAC 128kbps 就很清楚，檔案也小。",
+      en: "For mostly spoken content, AAC at 128kbps sounds clear and keeps files small.",
+    },
+    preset: { outputFormat: "aac", quality: 25 },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "share-audio",
+    region: "global",
+    title: { zh: "用 LINE、Discord 傳音檔", en: "Sending audio via LINE or Discord" },
+    description: {
+      zh: "MP3 192kbps 音質夠好、檔案適中，對方的手機和電腦幾乎都能直接播放。Discord 免費帳號上傳上限是 20MB。",
+      en: "MP3 at 192kbps balances quality and size, and almost every phone and computer can play it. Discord's free upload limit is 20MB.",
+    },
+    preset: { outputFormat: "mp3", quality: 50 },
+    notes: [],
+    sources: [],
+  },
+];
+
+// ── 影片 ─────────────────────────────────────────────────
+
+export const videoScenarios: Scenario<VideoPreset>[] = [
+  {
+    id: "hevc-to-mp4",
+    region: "global",
+    title: { zh: "行車紀錄器、運動相機、手機的影片在電腦打不開", en: "Dashcam, action-cam or phone videos won't play on a PC" },
+    description: {
+      zh: "很多手機和相機用 HEVC（H.265）錄影，Windows 要另外購買「HEVC 視訊延伸模組」才能播放。轉成 MP4（H.264）後，大部分電腦和手機都能直接播放。",
+      en: "Many phones and cameras record in HEVC (H.265), which Windows can't play without the paid HEVC Video Extensions. Converting to MP4 (H.264) makes it playable on most computers and phones.",
+    },
+    preset: { outputFormat: "mp4", quality: 80, maxWidth: "" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "dashcam-traffic-report",
+    region: "TW",
+    title: { zh: "用行車紀錄器影片檢舉交通違規", en: "Reporting traffic violations with dashcam footage" },
+    description: {
+      zh: "各警察局的檢舉系統都有格式和大小限制，例如臺北市每個檔案最大 30MB、每案總共 60MB；新北市總共 80MB，建議 20MB 以內。",
+      en: "Taiwan's police reporting systems limit file format and size. For example, Taipei allows 30MB per file and 60MB per report; New Taipei allows 80MB in total and suggests keeping it under 20MB.",
+    },
+    preset: { outputFormat: "mp4", quality: 90, maxWidth: "" },
+    notes: [
+      {
+        zh: "能直接上傳原始檔，就不要轉檔。系統不接受你的格式、或檔案太大時，才轉成 MP4。",
+        en: "If the system accepts your original file, don't convert it. Convert to MP4 only when the format isn't accepted or the file is too large.",
+      },
+      {
+        zh: "一定要保留原始檔。國道公路警察局提醒，日後提起行政訴訟時，法院可能要求檢舉人提出原始影片。",
+        en: "Always keep the original. The National Highway Police note that courts may ask for the original footage if the case goes to court.",
+      },
+      {
+        zh: "不要降低解析度，車牌才看得清楚。臺北市建議只擷取違規片段；本工具不能剪輯長度，請先用手機或剪輯軟體剪好。",
+        en: "Don't lower the resolution, so the license plate stays readable. Taipei suggests submitting only the relevant clip; this tool can't trim, so cut it with your phone or an editor first.",
+      },
+    ],
+    sources: [SOURCE_TAIPEI_REPORT, SOURCE_NTPC_REPORT, SOURCE_FREEWAY_REPORT],
+  },
+  {
+    id: "old-pc-video",
+    region: "global",
+    title: { zh: "舊電腦要另外下載播放器才能看", en: "Older computers need extra player software to play videos" },
+    description: {
+      zh: "Windows 7 以後的電腦，選 MP4 就能播放。非常舊的 Windows Media Player 只支援 WMV、AVI 等格式；AVI 裡的編碼不一定有安裝，所以建議選 WMV。",
+      en: "On Windows 7 or later, MP4 works. Very old versions of Windows Media Player only support formats like WMV and AVI; AVI may need extra codecs, so WMV is the safer choice.",
+    },
+    preset: { outputFormat: "wmv", quality: 80, maxWidth: "" },
+    notes: [],
+    sources: [SOURCE_MS_WMP],
+  },
+  {
+    id: "share-with-others",
+    region: "global",
+    title: { zh: "影片要傳給別人，怕對方打不開", en: "Sending a video to someone else" },
+    description: {
+      zh: "你沒辦法確定對方用什麼手機或播放器。MP4（H.264）是最多裝置能直接播放的格式。",
+      en: "You can't know which phone or player the other person uses. MP4 (H.264) plays on the widest range of devices.",
+    },
+    preset: { outputFormat: "mp4", quality: 80, maxWidth: "" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "iphone-mov",
+    region: "global",
+    title: { zh: "iPhone 的 MOV 給 Windows 或剪輯軟體用", en: "iPhone MOV files for Windows or editing software" },
+    description: {
+      zh: "轉成 MP4 後，Windows 和大部分剪輯軟體都能直接開啟。",
+      en: "After converting to MP4, Windows and most editing software can open it directly.",
+    },
+    preset: { outputFormat: "mp4", quality: 80, maxWidth: "" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "line-video",
+    region: "global",
+    title: { zh: "用 LINE 傳影片", en: "Sending videos on LINE" },
+    description: {
+      zh: "轉成 MP4、720p，檔案小比較容易傳送成功。LINE 聊天室傳影片會再壓縮；想保留畫質，可以改用「檔案」方式傳送。",
+      en: "MP4 at 720p keeps the file small so it sends reliably. LINE compresses videos sent in chat; to keep full quality, send it as a file instead.",
+    },
+    preset: { outputFormat: "mp4", quality: 80, maxWidth: "1280" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "shopee-product-video",
+    region: "TW",
+    title: { zh: "蝦皮商品影片", en: "Shopee product videos" },
+    description: {
+      zh: "蝦皮規定：只接受 MP4、最大 30MB、解析度不超過 1280 × 1280、長度 10～60 秒。橫式影片選 720p 就符合解析度限制。",
+      en: "Shopee requires MP4 only, up to 30MB, no larger than 1280 × 1280, and 10–60 seconds long. For landscape videos, 720p meets the resolution limit.",
+    },
+    preset: { outputFormat: "mp4", quality: 80, maxWidth: "1280" },
+    notes: [
+      {
+        zh: "直式影片（例如 1080 × 1920）目前無法縮到 1280 × 1280 以內。",
+        en: "Portrait videos (e.g. 1080 × 1920) can't be scaled within 1280 × 1280 yet.",
+      },
+      {
+        zh: "本工具不能剪輯長度，超過 60 秒請先自行剪短。",
+        en: "This tool can't trim videos. Cut anything longer than 60 seconds first.",
+      },
+    ],
+    sources: [SOURCE_SHOPEE_VIDEO],
+  },
+  {
+    id: "discord-video",
+    region: "global",
+    title: { zh: "Discord 分享影片片段", en: "Sharing clips on Discord" },
+    description: {
+      zh: "Discord 免費帳號上傳上限是 20MB。MP4、720p 通常能讓短片段控制在上限內。",
+      en: "Discord's free upload limit is 20MB. MP4 at 720p usually keeps short clips under it.",
+    },
+    preset: { outputFormat: "mp4", quality: 80, maxWidth: "1280" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "email-video",
+    region: "global",
+    title: { zh: "用 Email 寄影片", en: "Sending videos by email" },
+    description: {
+      zh: "Gmail 附件總共上限 25MB，影片很容易超過。480p 檔案最小；還是太大的話，建議改用雲端硬碟分享連結。",
+      en: "Gmail attachments are limited to 25MB in total, which videos easily exceed. 480p gives the smallest file; if it's still too big, share a cloud drive link instead.",
+    },
+    preset: { outputFormat: "mp4", quality: 70, maxWidth: "854" },
+    notes: [],
+    sources: [],
+  },
+  {
+    id: "web-background-video",
+    region: "global",
+    title: { zh: "網頁背景影片", en: "Website background videos" },
+    description: {
+      zh: "WebM 是網頁常用的影片格式，檔案小。本工具的 WebM 限制 60 秒內，適合短的背景循環影片。",
+      en: "WebM is a common web video format with small files. This tool limits WebM to 60 seconds, which suits short background loops.",
+    },
+    preset: { outputFormat: "webm", quality: 80, maxWidth: "" },
+    notes: [],
+    sources: [],
+  },
+];
+
+// ── FAQ ──────────────────────────────────────────────────
+
+export const faqItems: FaqItem[] = [
+  {
+    id: "do-i-need-to-convert",
+    tools: ["music", "video"],
+    question: { zh: "一定要轉檔嗎？什麼時候不需要？", en: "Do I really need to convert? When don't I?" },
+    answer: [
+      {
+        zh: "不一定。如果檔案只在你自己的電腦上播放，安裝免費的 VLC 播放器通常比轉檔更快，它幾乎能播所有常見格式。",
+        en: "Not always. If you'll only play the file on your own computer, installing the free VLC player is often faster than converting — it plays almost every common format.",
+      },
+      {
+        zh: "這些情況才建議轉檔：檔案要給別人（你沒辦法確定對方有什麼播放器）、不能自己裝軟體的電腦（例如公司或學校的電腦）、電視、車用音響、手機內建 App 這類不能另外裝播放器的裝置，以及要上傳到有格式限制的網站。",
+        en: "Converting makes sense when: you're sending the file to someone else, you're on a computer where you can't install software (e.g. at work or school), you're playing it on a TV, car stereo or a phone's built-in app, or you're uploading to a site with format rules.",
+      },
+    ],
+  },
+  {
+    id: "is-id-upload-safe",
+    tools: ["image"],
+    question: { zh: "上傳證件照安全嗎？", en: "Is it safe to upload ID photos?" },
+    answer: [
+      {
+        zh: "檔案會上傳到我們的伺服器處理，超過 60 分鐘就會刪除，不會另外保存，也不會用在其他用途。",
+        en: "Files are uploaded to our server for processing and deleted after 60 minutes. We don't keep copies or use them for anything else.",
+      },
+      {
+        zh: "身分證、護照這類敏感證件，請自行斟酌是否使用。",
+        en: "For sensitive documents such as ID cards or passports, please decide for yourself whether to use this tool.",
+      },
+    ],
+  },
+  {
+    id: "why-mp4",
+    tools: ["video"],
+    question: { zh: "為什麼影片建議轉成 MP4？", en: "Why do you recommend MP4 for videos?" },
+    answer: [
+      {
+        zh: "MP4（H.264 編碼）是目前最多裝置能直接播放的格式。很多手機和相機用 HEVC（H.265）錄影，檔案比較小，但 Windows 要另外購買延伸模組才能播放。",
+        en: "MP4 (H.264) plays on more devices than any other format. Many phones and cameras record in HEVC (H.265), which makes smaller files but needs a paid extension to play on Windows.",
+      },
+    ],
+  },
+];
+
+export function getFaqForTool(tool: ToolKey): FaqItem[] {
+  return faqItems.filter((item) => item.tools.includes(tool));
+}

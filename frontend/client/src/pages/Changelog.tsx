@@ -21,7 +21,7 @@ export default function Changelog() {
 
         <h1 className="text-3xl font-bold text-slate-900 mb-4">{t("更新日誌", "Changelog")}</h1>
         <p className="text-slate-600 leading-relaxed mb-10">
-          {t("記錄 StudioErinn 的每一次更新：新功能、改善，以及讓網站更穩定的幕後調整。", "Every update to StudioErinn: new features, improvements, and behind-the-scenes work that keeps the site reliable.")}
+          {t("記錄 StudioErinn 的新功能與改善。", "New features and improvements to StudioErinn.")}
         </p>
 
         <ol className="relative border-l border-slate-200 ml-2 space-y-10">

@@ -1,7 +1,13 @@
-// 更新日誌的資料。每次發版，在陣列「最前面」加一筆（由新到舊排列）。
-// version：對應 GitHub 的 aws-v* tag；沒有發新版本的更新（例如主機設定）填 null。
+// 更新日誌的資料：changelogEntries 陣列裡的每一筆都會顯示在 /changelog 頁面（由新到舊排列）。
+//
+// ⚠️ 規則：只記「使用者看得到、用起來感覺得到」的改變（新功能、改善、修正）。
+// 內部改動（監控、CI、流量統計、SEO 設定、重構…）不寫在這裡，記在 Notion 開發紀錄和心路歷程。
+// 所以不是每次發版都要加一筆，版號跳號是正常的。
+// 這些註解不會出現在網頁上；只有陣列裡的資料會顯示。
+//
+// version：對應 GitHub 的 aws-v* tag。
 
-export type ChangelogCategory = "feature" | "improvement" | "infra";
+export type ChangelogCategory = "feature" | "improvement";
 
 export interface ChangelogEntry {
   date: string;
@@ -14,28 +20,17 @@ export interface ChangelogEntry {
 export const changelogCategories: Record<ChangelogCategory, { zh: string; en: string; className: string }> = {
   feature: { zh: "新功能", en: "New", className: "bg-indigo-50 text-indigo-700 border-indigo-100" },
   improvement: { zh: "改善", en: "Improved", className: "bg-emerald-50 text-emerald-700 border-emerald-100" },
-  infra: { zh: "幕後改善", en: "Behind the scenes", className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
 export const changelogEntries: ChangelogEntry[] = [
   {
-    date: "2026/12/16",
-    category: "infra",
-    version: "aws-v6.2.0",
-    title: { zh: "加入網站流量統計，更新隱私權政策", en: "Added traffic statistics; updated privacy policy" },
+    date: "2026/12/17",
+    category: "feature",
+    version: "aws-v6.3.0",
+    title: { zh: "新增常見情境與一鍵套用設定、常見問題", en: "Added common scenarios with one-click settings, plus an FAQ" },
     description: {
-      zh: "使用 Google Analytics 統計哪些工具最常被使用，作為改善網站的依據。上傳的檔案不會傳給 Google；收集哪些資料、怎麼拒絕統計，都寫在隱私權政策。",
-      en: "We now use Google Analytics to see which tools are used most, to guide improvements. Uploaded files are never sent to Google. What is collected and how to opt out are explained in the privacy policy.",
-    },
-  },
-  {
-    date: "2026/12/15",
-    category: "improvement",
-    version: "aws-v6.1.0",
-    title: { zh: "搜尋引擎與分享預覽優化", en: "Better search results and link previews" },
-    description: {
-      zh: "每一頁都有自己的標題與描述，分享到 LINE、Facebook 時會顯示預覽卡片；新增 sitemap 與 robots.txt，不存在的網址會正確回應「找不到頁面」。",
-      en: "Every page now has its own title and description, and links shared on LINE or Facebook show a preview card. Added a sitemap and robots.txt, and pages that don't exist now correctly return \"not found\".",
+      zh: "圖片、音樂、影片三個工具頁加上常見情境，例如護照照片、FLAC 放進 Apple 音樂、行車紀錄器影片檢舉交通違規；按「套用」就會自動調好設定。規定的數字都附上官方來源。頁面最下方也加上常見問題。",
+      en: "The image, music and video tools now list common scenarios — such as passport photos, getting FLAC into Apple Music, and dashcam footage for traffic reports. Click Apply to fill in the settings automatically. Official sources are linked for every requirement. Each tool page also has an FAQ at the bottom.",
     },
   },
   {
@@ -44,8 +39,8 @@ export const changelogEntries: ChangelogEntry[] = [
     version: "aws-v6.0.1",
     title: { zh: "網頁載入更快，修正部分頁面的中英文", en: "Faster page loads and translation fixes" },
     description: {
-      zh: "網頁的程式和樣式檔會存在瀏覽器裡，再次造訪時不用重新下載；轉檔結果和打包下載不會被快取，確保只有你拿得到。另外修正工具頁的「首頁」連結與 404 頁面在中文模式下顯示英文的問題。",
-      en: "Scripts and styles are now cached in your browser, so return visits don't download them again; converted files and ZIP downloads are never cached. Also fixed the Home link on tool pages and the 404 page showing English in Chinese mode.",
+      zh: "再次造訪時，網頁開得更快。另外修正工具頁的「首頁」連結與 404 頁面在中文模式下顯示英文的問題。",
+      en: "Pages now open faster on return visits. Also fixed the Home link on tool pages and the 404 page showing English in Chinese mode.",
     },
   },
   {
@@ -72,30 +67,10 @@ export const changelogEntries: ChangelogEntry[] = [
     date: "2026/12/14",
     category: "improvement",
     version: "aws-v4",
-    title: { zh: "啟用網域 studioerinn.com，網站改名「愛爾琳冒險者工坊」", en: "Moved to studioerinn.com" },
+    title: { zh: "網站改名「愛爾琳冒險者工坊」，網址改為 studioerinn.com", en: "New name and a new address: studioerinn.com" },
     description: {
-      zh: "網站改用自有網域，舊網址都會自動轉到 https://studioerinn.com。",
-      en: "The site now uses its own domain. Old addresses automatically redirect to https://studioerinn.com.",
-    },
-  },
-  {
-    date: "2026/12/07",
-    category: "infra",
-    version: null,
-    title: { zh: "加入主機監控與警報", en: "Server monitoring and alerts" },
-    description: {
-      zh: "硬碟、記憶體或 CPU 異常時會自動發通知，能更早發現問題。",
-      en: "Notifications are sent automatically when disk, memory, or CPU usage is abnormal, so problems are caught earlier.",
-    },
-  },
-  {
-    date: "2026/12/03",
-    category: "infra",
-    version: "aws-v3",
-    title: { zh: "自動測試與建置", en: "Automated testing and builds" },
-    description: {
-      zh: "每次發布前自動執行測試，通過才會建置新版本，降低改壞的風險。",
-      en: "Tests now run automatically before every release, and a new version is built only if they pass, reducing the risk of breaking changes.",
+      zh: "網站有了自己的名字和網址。舊網址都會自動轉到 https://studioerinn.com，原本的書籤也能繼續使用。",
+      en: "The site now has its own name and domain. Old addresses redirect to https://studioerinn.com automatically, so existing bookmarks still work.",
     },
   },
   {

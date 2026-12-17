@@ -78,8 +78,8 @@ export const seoPages: PageMeta[] = [
     path: "/changelog",
     title: { zh: "更新日誌｜StudioErinn", en: "Changelog | StudioErinn" },
     description: {
-      zh: "StudioErinn 每一次更新的紀錄：新功能、改善，以及讓網站更穩定的幕後調整。",
-      en: "Every update to StudioErinn: new features, improvements, and behind-the-scenes work that keeps the site reliable.",
+      zh: "StudioErinn 的更新紀錄：新功能與改善。",
+      en: "StudioErinn's changelog: new features and improvements.",
     },
   },
   {

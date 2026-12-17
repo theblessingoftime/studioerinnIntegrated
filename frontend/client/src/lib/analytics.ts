@@ -45,3 +45,22 @@ export function initAnalytics() {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`;
   document.head.appendChild(script);
 }
+
+// 自訂事件：記錄「使用者做了什麼」，例如套用了哪個情境、轉成哪種格式。
+//
+// 目前用到的事件（名稱固定，改名會讓 GA4 的舊數據接不起來）：
+// - scenario_apply：按下情境卡片的「套用」，參數 tool、scenario_id
+// - convert_success：一個檔案轉檔成功，參數 tool、output_format
+//
+// ⚠️ 參數只能放「選項」這類匿名資料，絕對不能放檔名、檔案內容或任何使用者輸入的文字：
+// 隱私權政策承諾檔案不會傳給 Google。
+// 本機開發時 initAnalytics 不會建立 gtag，這裡直接略過，不會報錯。
+export function trackEvent(eventName: string, params: Record<string, string | number>) {
+  if (window.location.hostname !== PRODUCTION_HOSTNAME) {
+    return;
+  }
+  if (typeof window.gtag !== "function") {
+    return;
+  }
+  window.gtag("event", eventName, params);
+}
