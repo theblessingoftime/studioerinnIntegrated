@@ -3,7 +3,10 @@
 // - build：vite.config.ts 用它產生 sitemap.xml 與 seo-pages.json
 // - 後端：送出 index.html 前，依 seo-pages.json 填入這一頁的標題與分享卡片（utils/seoHtml.js）
 // ⚠️ 新增頁面時，除了 App.tsx 的路由，也要在這裡加一筆，否則後端會把它當成不存在的頁面回 404。
+// 例外：部落格文章不用在這裡加，下面的 blogPages 會從 lib/blog.ts 自動產生。
 // 這個檔案只放純資料，不要 import React 或瀏覽器的東西：vite.config.ts 在 Node 裡也會讀它
+// （所以 import 用相對路徑，不能用 "@/"）
+import { blogPostPath, blogPosts } from "./blog";
 
 export const SITE_URL = "https://studioerinn.com";
 export const SITE_NAME = "StudioErinn 愛爾琳冒險者工坊";
@@ -20,6 +23,12 @@ export interface PageMeta {
   title: LocalizedText;
   description: LocalizedText;
 }
+
+const blogPages: PageMeta[] = blogPosts.map((post) => ({
+  path: blogPostPath(post),
+  title: post.seoTitle,
+  description: post.summary,
+}));
 
 export const seoPages: PageMeta[] = [
   {
@@ -74,6 +83,15 @@ export const seoPages: PageMeta[] = [
       en: "StudioErinn is a free online toolkit independently built and maintained by Robert Lin, offering image compression and audio & video conversion. No sign-up, no ads.",
     },
   },
+  {
+    path: "/blog",
+    title: { zh: "部落格｜StudioErinn", en: "Blog | StudioErinn" },
+    description: {
+      zh: "StudioErinn 的故事、開發過程，以及圖片、音樂、影片工具的使用指南。",
+      en: "The story behind StudioErinn, how it's built, and guides to its image, audio and video tools.",
+    },
+  },
+  ...blogPages,
   {
     path: "/changelog",
     title: { zh: "更新日誌｜StudioErinn", en: "Changelog | StudioErinn" },

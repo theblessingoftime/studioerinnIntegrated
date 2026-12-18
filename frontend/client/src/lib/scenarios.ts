@@ -12,11 +12,15 @@
 // - 音訊 quality 1-100 對應 64k～320k（後端 qualityToBitrate）：100 → 320k、50 → 192k、25 → 128k
 // - maxWidth 空字串 = 不縮放；影片的 "1920" / "1280" / "854" 對應 1080p / 720p / 480p
 
+import { TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 
 export type ToolKey = "image" | "music" | "video";
 
 export type ScenarioSource = { label: LocalizedText; url: string };
+
+// 站內的詳細說明（部落格的工具指南）
+export type ScenarioGuide = { label: LocalizedText; path: string };
 
 export type ImagePreset = {
   outputFormat: "webp" | "jpeg" | "png";
@@ -44,6 +48,7 @@ export type Scenario<P> = {
   preset: P;
   notes: LocalizedText[];
   sources: ScenarioSource[];
+  guide?: ScenarioGuide;
 };
 
 export type FaqItem = {
@@ -338,8 +343,8 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
     region: "TW",
     title: { zh: "用行車紀錄器影片檢舉交通違規", en: "Reporting traffic violations with dashcam footage" },
     description: {
-      zh: "各警察局的檢舉系統都有格式和大小限制，例如臺北市每個檔案最大 30MB、每案總共 60MB；新北市總共 80MB，建議 20MB 以內。",
-      en: "Taiwan's police reporting systems limit file format and size. For example, Taipei allows 30MB per file and 60MB per report; New Taipei allows 80MB in total and suggests keeping it under 20MB.",
+      zh: "各警察局的檢舉系統都有檔案格式和大小限制，每個縣市不同。格式不符或檔案太大時，建議轉成 MP4，接受的縣市最多。",
+      en: "Taiwan's police reporting systems limit file format and size, and every city is different. If your file is too large or the format isn't accepted, MP4 is the most widely accepted choice.",
     },
     preset: { outputFormat: "mp4", quality: 90, maxWidth: "" },
     notes: [
@@ -357,6 +362,11 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       },
     ],
     sources: [SOURCE_TAIPEI_REPORT, SOURCE_NTPC_REPORT, SOURCE_FREEWAY_REPORT],
+    // 各縣市的數字只寫在文章裡，卡片不重複寫：規定會改，同一個數字寫兩個地方遲早會不一致
+    guide: {
+      path: TRAFFIC_REPORT_GUIDE_PATH,
+      label: { zh: "各縣市檔案大小與格式對照表", en: "File limits by city" },
+    },
   },
   {
     id: "old-pc-video",

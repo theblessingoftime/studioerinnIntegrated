@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/18",
+    category: "feature",
+    version: "aws-v6.4.0",
+    title: { zh: "新增部落格，整理各縣市檢舉影片的上傳限制", en: "New blog, with a guide to traffic report upload limits" },
+    description: {
+      zh: "部落格上線，第一批文章是 StudioErinn 的故事，以及 7 個縣市交通違規檢舉系統的檔案大小與格式整理。也修正了影片頁情境卡片上過時的檔案上限。",
+      en: "The blog is live, starting with the story behind StudioErinn and a guide to file size and format limits for traffic reports in seven cities in Taiwan. Outdated file limits in a video scenario were also corrected.",
+    },
+  },
+  {
     date: "2026/12/17",
     category: "feature",
     version: "aws-v6.3.0",

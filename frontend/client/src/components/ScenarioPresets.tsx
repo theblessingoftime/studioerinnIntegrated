@@ -11,7 +11,8 @@
 //
 // 文字一律用 pickText(LocalizedText, lang)，不用 t(中文, 英文)，之後加日文、韓文只要補資料。
 import { useState } from "react";
-import { Check, ExternalLink, MapPin, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, MapPin, Sparkles } from "lucide-react";
+import { Link } from "wouter";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -127,6 +128,15 @@ export function ScenarioPresets<P extends PresetValues>({
         </div>
         <p className="text-xs font-mono text-indigo-600 mt-1">{describePreset(scenario.preset, lang)}</p>
         <p className="text-sm text-slate-600 mt-2">{pickText(scenario.description, lang)}</p>
+        {scenario.guide && (
+          <Link
+            href={scenario.guide.path}
+            className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline"
+          >
+            {pickText(scenario.guide.label, lang)}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        )}
 
         {hasDetails && (
           <details className="mt-2 text-sm">

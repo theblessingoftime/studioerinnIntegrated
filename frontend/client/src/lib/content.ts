@@ -1,6 +1,7 @@
 export const navLinks = [
   { href: "/", title: { zh: "所有工具", en: "All Tools" } },
   { href: "/#media-tools", title: { zh: "媒體處理", en: "Media" } },
+  { href: "/blog", title: { zh: "部落格", en: "Blog" } },
   { href: "/changelog", title: { zh: "更新日誌", en: "Changelog" } },
   { href: "/about", title: { zh: "關於", en: "About" } },
 ];
