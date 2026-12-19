@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/19",
+    category: "feature",
+    version: "aws-v6.5.0",
+    title: { zh: "圖片可以壓到指定大小，並修正直拍照片的方向", en: "Compress images to a target size, and fixed sideways portrait photos" },
+    description: {
+      zh: "圖片頁新增「目標檔案大小」：填入 5 MB 或 600 KB 這類上限，就會自動壓到以內。單檔上限從 5MB 提高到 20MB。也修正了手機直拍的照片轉檔後變成橫的，以及一次處理多張圖片時，後面幾張會失敗的問題。",
+      en: "The image tool now has a Target File Size option: enter a limit such as 5 MB or 600 KB and the image is compressed to fit. The per-file limit is up from 5MB to 20MB. Also fixed portrait phone photos coming out sideways, and later images failing when processing many at once.",
+    },
+  },
+  {
     date: "2026/12/18",
     category: "feature",
     version: "aws-v6.4.0",

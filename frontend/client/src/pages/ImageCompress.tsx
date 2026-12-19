@@ -17,14 +17,27 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
-import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
+import { convertMedia, fetchResourceInfo, formatFileSize, formatSizeChange, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { ScenarioPresets, describeImagePreset } from "@/components/ScenarioPresets";
 import { ToolFaq } from "@/components/ToolFaq";
 import { imageScenarios } from "@/lib/scenarios";
 import { trackEvent } from "@/lib/analytics";
+import { pickText, type LocalizedText } from "@/lib/i18n";
+import { TARGET_SIZE_ERROR, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
 
 type OutputFormat = "webp" | "jpeg" | "png";
+
+const TEXT = {
+  targetSize: { zh: "目標檔案大小 (選填)", en: "Target File Size (optional)" },
+  targetPlaceholder: { zh: "例如: 5", en: "e.g., 5" },
+  targetUnit: { zh: "檔案大小單位", en: "File size unit" },
+  targetHint: {
+    zh: "網站規定「5MB 以下」時，填 5 MB 就會自動壓到上限以內。畫質由系統決定，輸出固定為 JPEG；目標很小時，會同時縮小圖片尺寸。",
+    en: "If a site says \"under 5MB\", enter 5 MB and the image is compressed to fit. Quality is chosen for you and the output is always JPEG. For very small targets, the dimensions are reduced too.",
+  },
+  autoQuality: { zh: "自動", en: "Auto" },
+} satisfies Record<string, LocalizedText>;
 
 // 瀏覽器（除了 Safari）大多無法原生解碼顯示 HEIC/HEIF 圖片，
 // 用副檔名判斷是不是 HEIC，是的話縮圖改顯示佔位圖示，避免破圖。
@@ -41,6 +54,9 @@ interface ImageFile {
   compressedSize?: number;
   downloadUrl?: string;
   format?: string;
+  qualityUsed?: number;
+  outputWidth?: number;
+  outputHeight?: number;
   status: "pending" | "processing" | "done" | "error";
   errorMessage?: string;
 }
@@ -54,14 +70,53 @@ function getOutputFilename(img: ImageFile): string | null {
   return `${baseName}-compressed.${ext}`;
 }
 
+// 指定目標檔案大小時，列表上多顯示「實際用的品質與尺寸」
+function OutputDetail({ img, lang }: { img: ImageFile; lang: string }) {
+  if (!img.qualityUsed || !img.outputWidth || !img.outputHeight) {
+    return null;
+  }
+  const dimensions = `${img.outputWidth} × ${img.outputHeight}`;
+  const detail: LocalizedText = {
+    zh: `品質 ${img.qualityUsed} · ${dimensions} 像素`,
+    en: `Quality ${img.qualityUsed} · ${dimensions} px`,
+  };
+  return <p className="text-xs text-slate-500 mt-1">{pickText(detail, lang)}</p>;
+}
+
+// 變小是綠色；變大（例如 HEIC 轉 JPEG）用橘色，提醒使用者檔案沒有變小
+function sizeChangeClass(img: ImageFile) {
+  if (img.compressedSize && img.compressedSize > img.originalSize) {
+    return "text-amber-600";
+  }
+  return "text-emerald-600";
+}
+
 export default function ImageCompress() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [images, setImages] = useState<ImageFile[]>([]);
   const [quality, setQuality] = useState(80);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("webp");
   const [maxWidth, setMaxWidth] = useState("");
+  const [targetSize, setTargetSize] = useState("");
+  const [targetUnit, setTargetUnit] = useState<TargetSizeUnit>("MB");
+  const [isProcessingAll, setIsProcessingAll] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 「全部處理」會跑一段時間，期間使用者可能刪除圖片；用 ref 才讀得到最新的清單
+  const imagesRef = useRef(images);
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
+
+  // 有填目標檔案大小時（不管有沒有填對），品質和格式就不能選
+  const targetSizeKB = parseTargetSizeKB(targetSize, targetUnit);
+  const usesTargetSize = targetSize.trim() !== "";
+  // 使用者原本選的格式留在 outputFormat，清空目標大小後會恢復
+  let effectiveFormat = outputFormat;
+  if (usesTargetSize) {
+    effectiveFormat = "jpeg";
+  }
 
   const [serverHealthy, setServerHealthy] = useState<boolean | null>(null);
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
@@ -98,14 +153,19 @@ export default function ImageCompress() {
     async (id: string) => {
       const imgData = images.find((i) => i.id === id);
       if (!imgData) return;
+      if (targetSizeKB === null) {
+        toast.error(pickText(TARGET_SIZE_ERROR, lang));
+        return;
+      }
 
       setImages((prev) => prev.map((i) => (i.id === id ? { ...i, status: "processing" } : i)));
 
       try {
         const result = await convertMedia("/images/process", "image", imgData.file, {
-          format: outputFormat,
+          format: effectiveFormat,
           quality,
           maxWidth: maxWidth || undefined,
+          targetSizeKB: targetSizeKB || undefined,
         });
 
         setImages((prev) =>
@@ -117,6 +177,9 @@ export default function ImageCompress() {
                   downloadUrl: result.downloadUrl,
                   compressedSize: result.outputSize,
                   format: result.format,
+                  qualityUsed: result.qualityUsed,
+                  outputWidth: result.outputWidth,
+                  outputHeight: result.outputHeight,
                   status: "done",
                 }
               : i
@@ -130,13 +193,26 @@ export default function ImageCompress() {
         toast.error(message);
       }
     },
-    [images, quality, outputFormat, maxWidth, t]
+    [images, quality, effectiveFormat, maxWidth, targetSizeKB, lang, t]
   );
 
-  const processAll = () => {
-    images.forEach((img) => {
-      if (img.status === "pending" || img.status === "error") processImage(img.id);
-    });
+  // 一張處理完再送下一張。
+  // 後端全站同時只處理 2 個檔案，一次全部送出的話，第 3 張起會直接收到「目前轉檔人數較多」
+  const processAll = async () => {
+    if (targetSizeKB === null) {
+      toast.error(pickText(TARGET_SIZE_ERROR, lang));
+      return;
+    }
+    const waiting = images.filter((img) => img.status === "pending" || img.status === "error");
+    setIsProcessingAll(true);
+    for (const img of waiting) {
+      // 排隊期間被刪除、或使用者自己按了「處理」的圖片就跳過
+      const current = imagesRef.current.find((i) => i.id === img.id);
+      if (current && (current.status === "pending" || current.status === "error")) {
+        await processImage(img.id);
+      }
+    }
+    setIsProcessingAll(false);
   };
 
   const removeImage = (id: string) => {
@@ -175,6 +251,13 @@ export default function ImageCompress() {
   let downloadAllLabel = t(`全部下載（${downloadItems.length}）`, `Download All (${downloadItems.length})`);
   if (isPackaging) {
     downloadAllLabel = t("打包中…", "Packaging…");
+  }
+
+  let qualityLabel = `${quality}%`;
+  let qualityClass = "";
+  if (usesTargetSize) {
+    qualityLabel = pickText(TEXT.autoQuality, lang);
+    qualityClass = "opacity-50";
   }
 
   return (
@@ -217,12 +300,15 @@ export default function ImageCompress() {
           <ScenarioPresets
             tool="image"
             scenarios={imageScenarios}
-            currentPreset={{ outputFormat, quality, maxWidth }}
+            currentPreset={{ outputFormat: effectiveFormat, quality, maxWidth, targetSizeKB: targetSizeKB || 0 }}
             describePreset={(preset, lang) => describeImagePreset(preset, lang)}
             onApply={(preset) => {
               setOutputFormat(preset.outputFormat);
               setQuality(preset.quality);
               setMaxWidth(preset.maxWidth);
+              const target = splitTargetSize(preset.targetSizeKB);
+              setTargetSize(target.value);
+              setTargetUnit(target.unit);
             }}
           />
 
@@ -236,19 +322,56 @@ export default function ImageCompress() {
 
                 <div className="space-y-6">
                   <div>
+                    <label htmlFor="target-size" className="block text-sm font-medium text-slate-700 mb-1.5">
+                      {pickText(TEXT.targetSize, lang)}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="target-size"
+                        type="number"
+                        min="0"
+                        step="any"
+                        inputMode="decimal"
+                        placeholder={pickText(TEXT.targetPlaceholder, lang)}
+                        value={targetSize}
+                        onChange={(e) => setTargetSize(e.target.value)}
+                        aria-invalid={targetSizeKB === null}
+                        aria-describedby="target-size-hint"
+                        className="flex h-9 w-full min-w-0 rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                      />
+                      <select
+                        aria-label={pickText(TEXT.targetUnit, lang)}
+                        value={targetUnit}
+                        onChange={(e) => setTargetUnit(e.target.value as TargetSizeUnit)}
+                        className="h-9 shrink-0 rounded-md border border-slate-200 bg-transparent px-2 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                      >
+                        <option value="MB">MB</option>
+                        <option value="KB">KB</option>
+                      </select>
+                    </div>
+                    {targetSizeKB === null && (
+                      <p className="text-xs text-red-500 mt-1.5">{pickText(TARGET_SIZE_ERROR, lang)}</p>
+                    )}
+                    <p id="target-size-hint" className="text-xs text-slate-400 mt-1.5">
+                      {pickText(TEXT.targetHint, lang)}
+                    </p>
+                  </div>
+
+                  <div className={qualityClass}>
                     <div className="flex justify-between items-center mb-1.5">
                       <label className="block text-sm font-medium text-slate-700">{t("圖片品質", "Quality")}</label>
-                      <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
+                      <span className="text-sm text-indigo-600 font-medium">{qualityLabel}</span>
                     </div>
-                    <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={10} max={100} step={1} className="py-2" />
+                    <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={10} max={100} step={1} disabled={usesTargetSize} className="py-2" />
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
                     <select
-                      value={outputFormat}
+                      value={effectiveFormat}
                       onChange={(e) => setOutputFormat(e.target.value as OutputFormat)}
-                      className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                      disabled={usesTargetSize}
+                      className="disabled:opacity-50 flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
                     >
                       <option value="webp">WebP</option>
                       <option value="jpeg">JPEG</option>
@@ -318,7 +441,7 @@ export default function ImageCompress() {
                       {t(`已選擇 ${images.length} 張圖片`, `${images.length} images selected`)}
                     </h3>
                     <div className="flex flex-wrap items-center justify-end gap-3">
-                      <Button variant="outline" size="sm" onClick={processAll}>
+                      <Button variant="outline" size="sm" onClick={processAll} disabled={isProcessingAll}>
                         <Settings2 className="w-4 h-4 mr-2" />
                         {t("全部處理", "Process All")}
                       </Button>
@@ -371,13 +494,14 @@ export default function ImageCompress() {
                                 <span className="text-slate-300">→</span>
                                 <span className="text-indigo-600 font-medium">
                                   {formatFileSize(img.compressedSize)}
-                                  <span className="text-emerald-600 ml-1">
-                                    (-{Math.round((1 - img.compressedSize / img.originalSize) * 100)}%)
+                                  <span className={`${sizeChangeClass(img)} ml-1`}>
+                                    ({formatSizeChange(img.originalSize, img.compressedSize)})
                                   </span>
                                 </span>
                               </>
                             )}
                           </div>
+                          <OutputDetail img={img} lang={lang} />
                           {img.status === "error" && img.errorMessage && (
                             <p className="text-xs text-red-500 mt-1">{img.errorMessage}</p>
                           )}

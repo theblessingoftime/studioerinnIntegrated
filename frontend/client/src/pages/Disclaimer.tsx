@@ -37,7 +37,7 @@ export default function Disclaimer() {
               {t("為了讓每個人都能順利使用，目前有以下限制：", "To keep the service available for everyone, the following limits currently apply:")}
             </p>
             <ul className="list-disc pl-6 space-y-2">
-              <li>{t("單檔大小：圖片 5MB、音樂 300MB、影片 200MB", "Maximum file size: images 5MB, music 300MB, video 200MB")}</li>
+              <li>{t("單檔大小：圖片 20MB、音樂 300MB、影片 200MB", "Maximum file size: images 20MB, music 300MB, video 200MB")}</li>
               <li>{t("轉成 WebM 的影片長度限 60 秒以內", "Videos converted to WebM must be 60 seconds or shorter")}</li>
               <li>{t("每個 IP 每小時最多 20 次；全站同時最多處理 2 個檔案，忙碌時請稍後再試", "Up to 20 requests per IP per hour; the site processes up to 2 files at a time, so please try again later if it is busy")}</li>
             </ul>

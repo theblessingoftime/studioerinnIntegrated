@@ -49,8 +49,8 @@ export const seoPages: PageMeta[] = [
       en: "Online Image Compressor & HEIC to JPG/WebP | StudioErinn",
     },
     description: {
-      zh: "免費線上壓縮圖片，支援 JPG、PNG、WebP、HEIC，可調整畫質與寬度，iPhone 照片也能直接轉成 JPG。不用註冊，單檔最大 5MB。",
-      en: "Compress images online for free. Supports JPG, PNG, WebP, and HEIC with adjustable quality and width — convert iPhone photos to JPG. No sign-up, up to 5MB per file.",
+      zh: "免費線上壓縮圖片，可以指定壓到 5MB、600KB 以下，也支援 JPG、PNG、WebP、HEIC 互轉，iPhone 照片直接轉成 JPG。不用註冊，單檔最大 20MB。",
+      en: "Compress images online for free — down to a target size such as 5MB or 600KB. Supports JPG, PNG, WebP, and HEIC, including iPhone photos. No sign-up, up to 20MB per file.",
     },
   },
   {

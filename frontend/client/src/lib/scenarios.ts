@@ -26,6 +26,8 @@ export type ImagePreset = {
   outputFormat: "webp" | "jpeg" | "png";
   quality: number;
   maxWidth: string;
+  // 壓到多少 KB 以下（5000 = 5MB）；0 = 不指定，照 quality 壓縮。有指定時格式必須是 jpeg
+  targetSizeKB: number;
 };
 
 export type MusicPreset = {
@@ -122,11 +124,11 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "外交部領事事務局規定：JPG 或 JPEG、檔案不大於 5MB、高度至少 531 像素、寬度至少 413 像素。",
       en: "Taiwan's Bureau of Consular Affairs requires JPG/JPEG, no larger than 5MB, at least 531 px tall and 413 px wide.",
     },
-    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "" },
+    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "", targetSizeKB: 5000 },
     notes: [
       {
-        zh: "不要設定最大寬度：縮到 413 × 531 像素以下會被退件。",
-        en: "Don't set a max width: anything below 413 × 531 px will be rejected.",
+        zh: "不要設定最大寬度：縮到 413 × 531 像素以下會被退件。處理完成後，列表會顯示輸出的尺寸，送件前可以再確認一次。",
+        en: "Don't set a max width: anything below 413 × 531 px will be rejected. The output dimensions are shown in the list once it's done, so you can double-check before submitting.",
       },
       {
         zh: "工具只處理格式和檔案大小，不會裁切照片，也不會檢查臉部比例。領事局建議到相館拍攝護照專用照片，手機自拍容易有鏡像或變形。",
@@ -144,7 +146,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "健保署規定：上傳 2 年內的正面半身照片，檔案大小不超過 5M。",
       en: "Taiwan's National Health Insurance Administration requires a front-facing, upper-body photo taken within the last 2 years, no larger than 5MB.",
     },
-    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "" },
+    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "", targetSizeKB: 5000 },
     notes: [NOTE_ID_PRIVACY],
     sources: [SOURCE_NHI_CARD],
   },
@@ -156,7 +158,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "銀行開戶、App 註冊等身分驗證，常要上傳身分證或駕照的照片，而且會限制檔案大小，各網站規定不同。轉成 JPEG 並把寬度縮到 2000 像素，通常就能符合，文字也還看得清楚。",
       en: "Banks and apps often ask for a photo of your ID, such as an ID card or driver's license, and cap the file size — every site has its own limit. A JPEG at 2000 px wide usually fits while keeping the text sharp.",
     },
-    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "2000" },
+    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "2000", targetSizeKB: 0 },
     notes: [NOTE_ID_PRIVACY],
     sources: [],
   },
@@ -168,7 +170,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "很多網站和表單不接受 iPhone 的 HEIC 格式，轉成 JPEG 幾乎都能上傳。",
       en: "Many websites and forms don't accept iPhone's HEIC format. JPEG works almost everywhere.",
     },
-    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "" },
+    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -180,7 +182,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "蝦皮會自動把商品圖裁成 1:1 或 3:4，官方也提醒重複裁剪會讓圖片變模糊，建議用像素較高的圖片。所以轉成 JPEG 就好，先不要縮小。",
       en: "Shopee crops product images to 1:1 or 3:4 automatically and warns that repeated cropping can blur them, so it recommends higher-resolution images. Convert to JPEG without shrinking.",
     },
-    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "" },
+    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [SOURCE_SHOPEE_IMAGE],
   },
@@ -192,7 +194,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "WebP 在相同畫質下通常比 JPEG 小，網頁載入更快。寬度 1600 像素對大多數版面已經足夠。",
       en: "WebP is usually smaller than JPEG at similar quality, so pages load faster. 1600 px wide is enough for most layouts.",
     },
-    preset: { outputFormat: "webp", quality: 75, maxWidth: "1600" },
+    preset: { outputFormat: "webp", quality: 75, maxWidth: "1600", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -204,7 +206,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "Gmail 附件總共上限 25MB。手機原圖動輒好幾 MB，縮到寬 1600 像素就能一次寄更多張。",
       en: "Gmail attachments are limited to 25MB in total. Phone photos are often several MB each; shrinking to 1600 px wide lets you send more at once.",
     },
-    preset: { outputFormat: "jpeg", quality: 75, maxWidth: "1600" },
+    preset: { outputFormat: "jpeg", quality: 75, maxWidth: "1600", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -216,7 +218,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "Discord 免費帳號的上傳上限是 20MB。轉成 JPEG 通常就能順利上傳。",
       en: "Discord's free upload limit is 20MB. Converting to JPEG usually gets you under it.",
     },
-    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "" },
+    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -228,7 +230,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "JPEG 不支援透明背景，要保留透明請用 PNG（或 WebP）。",
       en: "JPEG doesn't support transparency. Use PNG (or WebP) to keep it.",
     },
-    preset: { outputFormat: "png", quality: 80, maxWidth: "" },
+    preset: { outputFormat: "png", quality: 80, maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -490,6 +492,21 @@ export const faqItems: FaqItem[] = [
       {
         zh: "這些情況才建議轉檔：檔案要給別人（你沒辦法確定對方有什麼播放器）、不能自己裝軟體的電腦（例如公司或學校的電腦）、電視、車用音響、手機內建 App 這類不能另外裝播放器的裝置，以及要上傳到有格式限制的網站。",
         en: "Converting makes sense when: you're sending the file to someone else, you're on a computer where you can't install software (e.g. at work or school), you're playing it on a TV, car stereo or a phone's built-in app, or you're uploading to a site with format rules.",
+      },
+    ],
+  },
+  {
+    id: "compress-to-target-size",
+    tools: ["image"],
+    question: { zh: "怎麼把照片壓到 5MB 或 600KB 以下？", en: "How do I get a photo under 5MB or 600KB?" },
+    answer: [
+      {
+        zh: "在「目標檔案大小」填入網站規定的上限，例如 5 MB 或 600 KB，再按「處理」。系統會自動找出不超過這個大小的最高畫質，輸出成 JPEG。",
+        en: "Enter the site's limit under Target File Size, such as 5 MB or 600 KB, then click Process. The tool finds the highest quality that fits and saves it as a JPEG.",
+      },
+      {
+        zh: "目標設得很小時，只降低畫質還不夠，系統會等比例縮小圖片的寬和高。列表會顯示輸出的尺寸；如果網站有最低像素規定，請先確認再上傳。",
+        en: "For very small targets, lowering quality isn't enough, so the width and height are scaled down too. The output dimensions are shown in the list — check them if the site has a minimum pixel requirement.",
       },
     ],
   },

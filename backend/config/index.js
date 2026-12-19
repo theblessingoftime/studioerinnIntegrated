@@ -60,7 +60,7 @@ const settings = {
     cleanupIntervalMinutes: readPositiveNumber('CLEANUP_INTERVAL_MINUTES', 30),
   },
   limits: {
-    imageMaxMB: readPositiveNumber('MAX_IMAGE_SIZE_MB', 5),
+    imageMaxMB: readPositiveNumber('MAX_IMAGE_SIZE_MB', 20),
     audioMaxMB: readPositiveNumber('MAX_AUDIO_SIZE_MB', 300),
     videoMaxMB: readPositiveNumber('MAX_VIDEO_SIZE_MB', 200),
     convertPerHour: readPositiveNumber('CONVERT_LIMIT_PER_HOUR', 20),

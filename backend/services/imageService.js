@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const sharp = require('sharp'); // 圖片壓縮、縮放、轉檔
 const heicDecode = require('heic-decode'); // HEIC/HEIF 解碼（sharp 大多數環境無法直接讀 HEIC）
+const createSerialQueue = require('../utils/serialQueue');
 
 // PRD 十二：支援 JPG、PNG、WebP（另外加碼支援 HEIC/HEIF）
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
@@ -13,6 +14,35 @@ const ALLOWED_FORMATS = ['webp', 'jpeg', 'png'];
 // 防「圖片炸彈」：檔案很小，解碼後卻是幾億像素，會把記憶體塞爆。
 // 5,000 萬像素約等於 8K 照片，一般使用者不會超過
 const MAX_INPUT_PIXELS = 50_000_000;
+
+// HEIC 的上限另外訂得比較低：解碼器（WebAssembly）很吃記憶體，
+// 實測一張 4,800 萬像素的 HEIC 要約 1GB，容器上限只有 1,280MB。
+// iPhone 預設拍的是 1,200 萬或 2,400 萬像素，不受影響
+const MAX_HEIC_PIXELS = 30_000_000;
+
+// 超過這個像素數的圖片，以及所有 HEIC，一次只處理一張
+const LARGE_IMAGE_PIXELS = 25_000_000;
+const runLargeImage = createSerialQueue();
+
+// ---------- 壓到指定大小（目標檔案大小）----------
+// 使用者可以指定的範圍（KB）。1 KB 用 1000 bytes 算，不用 1024：
+// 有的網站用 1MB = 1,000,000 bytes 判斷，有的用 1,048,576。用比較小的算，兩種網站都不會超過
+const BYTES_PER_KB = 1000;
+const TARGET_SIZE_MIN_KB = 20;
+const TARGET_SIZE_MAX_KB = 20_000;
+// 只支援 JPEG：PNG 是無損格式，調品質也壓不到指定大小；
+// WebP 編碼太慢，4,800 萬像素試 6 次要 94 秒（JPEG 約 3 秒），會占住主機
+const TARGET_SIZE_FORMAT = 'jpeg';
+// 長邊先縮到這個範圍內。吃記憶體的是像素不是 MB：
+// 兩個人同時處理 4,800 萬像素時，不縮約用 1,250MB（容器上限 1,280MB），縮到 5000 約 730MB
+const TARGET_MAX_EDGE = 5000;
+// 品質的搜尋範圍。超過 90 檔案變大很多、肉眼幾乎看不出差別；低於 50 會出現明顯的方塊，
+// 所以品質 50 還是太大時，改成縮小尺寸
+const TARGET_QUALITY_MIN = 50;
+const TARGET_QUALITY_MAX = 90;
+// 最多縮小幾次、長邊最小縮到多少。再小就看不清楚了，直接請使用者調高目標
+const TARGET_MAX_SHRINKS = 6;
+const TARGET_MIN_EDGE = 200;
 
 // ⚠️ sharp 是看「檔案內容」判斷格式的，就算 mimetype 寫 image/png，
 // 內容是 SVG 或 AVIF 時，sharp 一樣會用 librsvg / libheif 去解析（這兩個函式庫都出過漏洞）。
@@ -32,6 +62,9 @@ sharp.unblock({
     'VipsForeignLoadWebpBuffer',
   ],
 });
+
+// 關掉 sharp 的快取：每張圖只會處理一次，留著快取沒有好處，只會多占約 50～100MB 記憶體
+sharp.cache(false);
 
 // HEIC 容器（ISO-BMFF）在 ftyp box 裡宣告的品牌。
 // avif 也是同一種容器，但不在清單內：我們只接受 HEIC，不接受 AVIF
@@ -98,7 +131,7 @@ function normalizeFormat(format) {
   return lower;
 }
 
-// 超過 MAX_INPUT_PIXELS 的錯誤（使用者的圖太大，不是伺服器壞掉）。
+// 超過像素上限的錯誤（使用者的圖太大，不是伺服器壞掉）。
 // sharp 丟出的訊息含 "pixel limit"；HEIC 由 decodeHeic 自己丟，帶 code: 'PIXEL_LIMIT'
 function isPixelLimitError(err) {
   if (!err) {
@@ -119,7 +152,7 @@ async function decodeHeic(filePath) {
   const images = await heicDecode.all({ buffer });
   try {
     const mainImage = images[0];
-    if (mainImage.width * mainImage.height > MAX_INPUT_PIXELS) {
+    if (mainImage.width * mainImage.height > MAX_HEIC_PIXELS) {
       const err = new Error('HEIC input image exceeds pixel limit');
       err.code = 'PIXEL_LIMIT';
       throw err;
@@ -151,8 +184,34 @@ async function openImage(inputPath, inputType) {
   return sharp(inputPath, { limitInputPixels: MAX_INPUT_PIXELS }).autoOrient();
 }
 
+async function isLargeImage(inputPath, inputType) {
+  if (inputType === 'heic') {
+    return true;
+  }
+  // metadata 只讀檔頭，不會解碼整張圖
+  const { width, height } = await sharp(inputPath, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  return width * height > LARGE_IMAGE_PIXELS;
+}
+
+// 大圖排隊處理，一般圖片直接處理
+async function runImageTask(options, task) {
+  if (await isLargeImage(options.inputPath, options.inputType)) {
+    return runLargeImage(() => task(options));
+  }
+  return task(options);
+}
+
 // 轉檔並寫入 outputPath（由使用者指定品質）
-async function convertImage({ inputPath, inputType, outputPath, format, quality, maxWidth }) {
+function convertImage(options) {
+  return runImageTask(options, convertWithQuality);
+}
+
+// 壓到 targetSizeKB 以下，寫入 outputPath，回傳實際用的品質與尺寸
+function convertImageToTargetSize(options) {
+  return runImageTask(options, convertWithTargetSize);
+}
+
+async function convertWithQuality({ inputPath, inputType, outputPath, format, quality, maxWidth }) {
   let pipeline = await openImage(inputPath, inputType);
 
   // maxWidth 有值才縮放；withoutEnlargement：原圖比 maxWidth 窄時不放大
@@ -163,11 +222,107 @@ async function convertImage({ inputPath, inputType, outputPath, format, quality,
   await pipeline.toFormat(format, { quality }).toFile(outputPath);
 }
 
+function encodeJpeg(image, quality) {
+  return sharp(image.data, {
+    raw: { width: image.width, height: image.height, channels: image.channels },
+  })
+    .jpeg({ quality })
+    .toBuffer();
+}
+
+// 用二分搜尋找出「不超過 limitBytes 的最高品質」。
+// 品質越高檔案越大，所以每試一次就能排除一半的範圍，41 種品質最多試 6 次。
+// 找不到時 best 是 null，smallest 是最低品質的檔案大小（用來推算要縮多小）
+async function findBestQuality(image, limitBytes) {
+  let low = TARGET_QUALITY_MIN;
+  let high = TARGET_QUALITY_MAX;
+  let best = null;
+  let smallest = 0;
+  while (low <= high) {
+    const quality = Math.floor((low + high) / 2);
+    const buffer = await encodeJpeg(image, quality);
+    if (buffer.length <= limitBytes) {
+      best = { buffer, quality };
+      low = quality + 1;
+    } else {
+      smallest = buffer.length;
+      high = quality - 1;
+    }
+  }
+  return { best, smallest };
+}
+
+async function toRawImage(pipeline) {
+  const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height, channels: info.channels };
+}
+
+// 流程：轉正 → 縮到長邊 5000 以內 → 二分搜尋品質 → 最低品質仍太大就縮小尺寸，重新搜尋。
+// 只解碼一次，之後都用記憶體裡的像素重複編碼，不用每次重讀原檔
+async function convertWithTargetSize({ inputPath, inputType, outputPath, targetSizeKB, maxWidth, originalSize }) {
+  const targetBytes = targetSizeKB * BYTES_PER_KB;
+  let widthLimit = TARGET_MAX_EDGE;
+  if (maxWidth && maxWidth < TARGET_MAX_EDGE) {
+    widthLimit = maxWidth;
+  }
+
+  const pipeline = await openImage(inputPath, inputType);
+  let image = await toRawImage(
+    pipeline
+      .resize({ width: widthLimit, height: TARGET_MAX_EDGE, fit: 'inside', withoutEnlargement: true })
+      // JPEG 沒有透明：透明的地方補白色，不補的話會變成黑色
+      .flatten({ background: '#ffffff' })
+  );
+
+  let result = null;
+  // 原圖已經是 JPEG 而且比目標小：先試著不要超過原本的大小，免得越「壓」越大
+  if (inputType === 'jpeg' && originalSize < targetBytes) {
+    result = (await findBestQuality(image, originalSize)).best;
+  }
+
+  let shrinks = 0;
+  while (!result) {
+    const { best, smallest } = await findBestQuality(image, targetBytes);
+    if (best) {
+      result = best;
+      break;
+    }
+
+    // 檔案大小大約跟「面積」成正比，所以邊長要乘上「大小比例的平方根」；再乘 0.95 留一點餘裕
+    const ratio = Math.sqrt(targetBytes / smallest) * 0.95;
+    const width = Math.round(image.width * ratio);
+    const height = Math.round(image.height * ratio);
+    if (shrinks >= TARGET_MAX_SHRINKS || Math.max(width, height) < TARGET_MIN_EDGE) {
+      const err = new Error('cannot reach target size');
+      err.code = 'TARGET_SIZE_UNREACHABLE';
+      throw err;
+    }
+    image = await toRawImage(
+      sharp(image.data, {
+        raw: { width: image.width, height: image.height, channels: image.channels },
+      }).resize({ width, height, fit: 'fill' })
+    );
+    shrinks += 1;
+  }
+
+  await fs.promises.writeFile(outputPath, result.buffer);
+  return { quality: result.quality, width: image.width, height: image.height };
+}
+
+function isTargetSizeError(err) {
+  return Boolean(err) && err.code === 'TARGET_SIZE_UNREACHABLE';
+}
+
 module.exports = {
   ALLOWED_FORMATS,
+  TARGET_SIZE_FORMAT,
+  TARGET_SIZE_MIN_KB,
+  TARGET_SIZE_MAX_KB,
   isAllowedImageFile,
   detectImageType,
   normalizeFormat,
   isPixelLimitError,
+  isTargetSizeError,
   convertImage,
+  convertImageToTargetSize,
 };

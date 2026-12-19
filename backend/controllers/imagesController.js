@@ -32,10 +32,28 @@ async function postProcess(req, res, next) {
       return next(appError(400, '只支援圖片檔案'));
     }
 
-    const format = imageService.normalizeFormat(req.body.format || 'webp');
+    // 選填。有填就改成「壓到指定大小」：品質由程式決定，忽略 quality 欄位
+    const targetSizeKB = parseOptionalPositiveInteger(req.body.targetSizeKB);
+    if (
+      targetSizeKB === null ||
+      (targetSizeKB && targetSizeKB < imageService.TARGET_SIZE_MIN_KB) ||
+      targetSizeKB > imageService.TARGET_SIZE_MAX_KB
+    ) {
+      return next(appError(400, '目標檔案大小請輸入 20 KB 到 20 MB（20000 KB）之間的整數'));
+    }
+
+    let defaultFormat = 'webp';
+    if (targetSizeKB) {
+      defaultFormat = imageService.TARGET_SIZE_FORMAT;
+    }
+    const format = imageService.normalizeFormat(req.body.format || defaultFormat);
     if (!imageService.ALLOWED_FORMATS.includes(format)) {
       const allowed = imageService.ALLOWED_FORMATS.join(', ');
       return next(appError(400, `不支援的格式 "${format}"，可用格式：${allowed}`));
+    }
+
+    if (targetSizeKB && format !== imageService.TARGET_SIZE_FORMAT) {
+      return next(appError(400, '指定目標檔案大小時，輸出格式只支援 JPEG'));
     }
 
     const quality = parseQuality(req.body.quality);
@@ -58,14 +76,26 @@ async function postProcess(req, res, next) {
     const { outputFilename, outputPath } = createOutputFile(format);
     let result;
     try {
-      await imageService.convertImage({
-        inputPath: file.filepath,
-        inputType,
-        outputPath,
-        format,
-        quality,
-        maxWidth,
-      });
+      let targetInfo = null;
+      if (targetSizeKB) {
+        targetInfo = await imageService.convertImageToTargetSize({
+          inputPath: file.filepath,
+          inputType,
+          outputPath,
+          targetSizeKB,
+          maxWidth,
+          originalSize: file.size,
+        });
+      } else {
+        await imageService.convertImage({
+          inputPath: file.filepath,
+          inputType,
+          outputPath,
+          format,
+          quality,
+          maxWidth,
+        });
+      }
       result = buildConvertResult({
         outputFilename,
         outputPath,
@@ -73,11 +103,21 @@ async function postProcess(req, res, next) {
         format,
         mediaType: 'image',
       });
+      // 品質和尺寸是程式決定的，要告訴使用者實際用了多少
+      // （例如護照照片不能小於 413×531，使用者要看得到有沒有被縮太小）
+      if (targetInfo) {
+        result.quality_used = targetInfo.quality;
+        result.output_width = targetInfo.width;
+        result.output_height = targetInfo.height;
+      }
     } catch (err) {
       // 轉檔失敗要轉成使用者看得懂的狀態碼與訊息，所以這裡需要 try/catch
       console.error('[sharp error]', err.message);
       if (imageService.isPixelLimitError(err)) {
         return next(appError(413, '圖片解析度太大，請上傳較小的圖片'));
+      }
+      if (imageService.isTargetSizeError(err)) {
+        return next(appError(400, '這張圖片壓不到指定的大小，請把目標檔案大小調高一點'));
       }
       return next(appError(500, '圖片處理失敗，請稍後再試'));
     }

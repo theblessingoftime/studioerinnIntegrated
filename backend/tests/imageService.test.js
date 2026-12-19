@@ -51,6 +51,38 @@ describe('imageService.convertImage（HEIC）', () => {
     expect(mockDispose).toHaveBeenCalledTimes(1);
   });
 
+  it('HEIC 的上限比其他格式低（3,000 萬像素）：4,800 萬像素的 HEIC 應被拒絕', async () => {
+    mockSize = { width: 8064, height: 6048 };
+    const promise = imageService.convertImageToTargetSize({
+      inputPath: heicFile.filepath,
+      inputType: 'heic',
+      outputPath: '/tmp/never-written.jpg',
+      targetSizeKB: 5000,
+      maxWidth: 0,
+      originalSize: 1000,
+    });
+    await expect(promise).rejects.toMatchObject({ code: 'PIXEL_LIMIT' });
+    expect(mockDecode).not.toHaveBeenCalled();
+  });
+
+  it('HEIC 應一次只處理一張，而且前一張失敗時下一張仍會繼續', async () => {
+    mockSize = { width: 2, height: 2 };
+    let running = 0;
+    let maxRunning = 0;
+    mockDecode.mockImplementation(async () => {
+      running += 1;
+      maxRunning = Math.max(maxRunning, running);
+      await new Promise((resolve) => setImmediate(resolve));
+      running -= 1;
+      throw new Error('假的解碼失敗');
+    });
+    const options = { inputPath: heicFile.filepath, inputType: 'heic', outputPath: '/tmp/x.webp', format: 'webp', quality: 80 };
+    const results = await Promise.allSettled([1, 2, 3].map(() => imageService.convertImage(options)));
+    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected', 'rejected']);
+    expect(mockDecode).toHaveBeenCalledTimes(3);
+    expect(maxRunning).toBe(1);
+  });
+
   it('isPixelLimitError 應同時認得 HEIC 與 sharp 的錯誤', () => {
     const heicError = Object.assign(new Error('x'), { code: 'PIXEL_LIMIT' });
     const sharpError = new Error('Input image exceeds pixel limit');

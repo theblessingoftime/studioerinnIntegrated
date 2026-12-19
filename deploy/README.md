@@ -315,7 +315,9 @@ git push origin aws-v6.1.0
 
 - **push 到 dev 不需要版號。** 在 dev 累積幾個 commit，確認沒問題後再一次發版。
 - workflow 的觸發條件 `aws-v*` 和 OIDC 信任政策的 `refs/tags/aws-v*` 都接受含點的版號，不用修改。
-- 發版前在 `frontend/client/src/lib/changelog.ts` 的陣列最前面加一筆，`version` 填同一個 tag，再 commit。
+- 有「使用者看得到的改變」時，發版前在 `frontend/client/src/lib/changelog.ts` 的陣列最前面加一筆，`version` 填同一個 tag，再 commit。
+  內部改動（監控、CI、重構）不加，版號跳號是正常的。
+- 改了 `.env.aws.example` 的數值時，EC2 上的 `deploy/.env.aws` 不會自動跟著變，要手動改。例如 aws-v6.5.0 把 `MAX_IMAGE_SIZE_MB` 從 5 改成 20。
 
 ## 6. CloudWatch 監控：硬碟、RAM、CPU 警報
 

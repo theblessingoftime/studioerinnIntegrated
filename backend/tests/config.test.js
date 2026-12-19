@@ -32,7 +32,7 @@ describe('config/index.js', () => {
       FFMPEG_PATH: '',
       FFPROBE_PATH: '',
     });
-    expect(config.get('limits.imageMaxMB')).toBe(5);
+    expect(config.get('limits.imageMaxMB')).toBe(20);
     expect(config.get('web.port')).toBe(3001);
     expect(config.get('limits.webmMaxDurationSec')).toBe(60);
     expect(config.get('limits.webmMaxWidth')).toBe(1280);

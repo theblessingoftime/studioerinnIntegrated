@@ -19,6 +19,10 @@ export interface ConvertResult {
   appleMusicCompatible?: boolean;
   qualityNote?: string;
   sampleRateApplied?: number | null;
+  // 只有圖片指定「目標檔案大小」時才有：程式實際選用的品質與輸出尺寸
+  qualityUsed?: number;
+  outputWidth?: number;
+  outputHeight?: number;
 }
 
 export class MediaApiError extends Error {}
@@ -68,6 +72,9 @@ interface ApiConvertData {
   apple_music_compatible?: boolean;
   quality_note?: string;
   sample_rate_applied?: number | null;
+  quality_used?: number;
+  output_width?: number;
+  output_height?: number;
 }
 
 /**
@@ -88,6 +95,9 @@ function toConvertResult(data: ApiConvertData, fieldName: "image" | "audio" | "v
     appleMusicCompatible: data.apple_music_compatible,
     qualityNote: data.quality_note,
     sampleRateApplied: data.sample_rate_applied,
+    qualityUsed: data.quality_used,
+    outputWidth: data.output_width,
+    outputHeight: data.output_height,
   };
 }
 
@@ -222,6 +232,15 @@ export function readVideoDuration(file: File, timeoutMs = 5000): Promise<number 
  * 把 bytes 轉成好讀的大小，例如 34919 → "34.1 KB"。
  * 原本三個頁面各寫了一份一模一樣的 formatSize，統一放在這裡
  */
+/** 壓縮後大小的變化：變小顯示「-60%」，變大（例如 HEIC 轉 JPEG）顯示「+20%」 */
+export function formatSizeChange(originalSize: number, outputSize: number): string {
+  const percent = Math.round((outputSize / originalSize - 1) * 100);
+  if (percent > 0) {
+    return `+${percent}%`;
+  }
+  return `${percent}%`;
+}
+
 export function formatFileSize(bytes: number): string {
   if (bytes === 0) return "0 B";
   const k = 1024;

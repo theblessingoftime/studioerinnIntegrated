@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { trackEvent } from "@/lib/analytics";
 import { getHomeRegion, pickText, regionInfo, type LocalizedText, type RegionCode } from "@/lib/i18n";
+import { formatTargetSize } from "@/lib/targetSize";
 import type { ImagePreset, MusicPreset, Scenario, ToolKey, VideoPreset } from "@/lib/scenarios";
 
 type PresetValues = Record<string, string | number>;
@@ -221,10 +222,13 @@ export function ScenarioPresets<P extends PresetValues>({
 // ── 卡片上那一行設定摘要，例如「JPEG · 品質 90 · 原始尺寸」 ──
 
 export function describeImagePreset(preset: ImagePreset, lang: string) {
-  const parts = [
-    preset.outputFormat.toUpperCase(),
-    pickText({ zh: `品質 ${preset.quality}`, en: `Quality ${preset.quality}` }, lang),
-  ];
+  const parts = [preset.outputFormat.toUpperCase()];
+  if (preset.targetSizeKB > 0) {
+    const size = formatTargetSize(preset.targetSizeKB);
+    parts.push(pickText({ zh: `${size} 以下`, en: `Under ${size}` }, lang));
+  } else {
+    parts.push(pickText({ zh: `品質 ${preset.quality}`, en: `Quality ${preset.quality}` }, lang));
+  }
   if (preset.maxWidth === "") {
     parts.push(pickText({ zh: "原始尺寸", en: "Original size" }, lang));
   } else {

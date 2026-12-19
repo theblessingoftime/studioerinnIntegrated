@@ -56,6 +56,10 @@ RUN node downloadFfmpeg.js /tools \
 # ============================================================
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
+# 限制 glibc 的記憶體區塊（arena）數量。預設會依 CPU 數開很多塊，用完也不太還給系統，
+# 連續處理大圖時記憶體會一路累積：實測混合處理 12 張大圖，最高用量從約 1,340MB 降到約 1,000MB，
+# 才不會碰到 compose.aws.yml 的 mem_limit 1280m
+ENV MALLOC_ARENA_MAX=2
 WORKDIR /app
 
 # 只安裝正式環境的套件（不含 jest、supertest、nodemon）。

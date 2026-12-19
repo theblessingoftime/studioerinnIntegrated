@@ -63,8 +63,11 @@ studioerinn/
 ├── docker-compose.yml       # 用 Docker 啟動（見「用 Docker 執行」）
 ├── Dockerfile               # 多階段建置：前端打包 → ffmpeg → 執行環境
 ├── .dockerignore            # 不送進 Docker 建置環境的檔案
-├── deploy/nginx/            # Nginx 反向代理設定（EC2 主機與本機測試共用）
+├── .github/workflows/       # GitHub Actions：推 aws-v* tag 時測試、建置映像、推送到 ECR
+├── deploy/                  # AWS 部署：步驟（README.md）、compose.aws.yml、IAM 政策範本
+│   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
+│   └── client/src/lib/      # 網站內容的資料檔（見「要改網站內容時」）
 └── backend/
     ├── package.json         # 後端套件與 scripts
     ├── .env                 # 後端環境變數（不進版控）
@@ -97,6 +100,9 @@ studioerinn/
     │   ├── validUtils.js    # quality、maxWidth、檔案類型驗證
     │   ├── outputFile.js    # 產生唯一檔名、組共用回應欄位
     │   ├── fileCleanup.js   # 刪暫存檔、定期清理過期檔案
+    │   ├── serialQueue.js   # 讓吃記憶體的圖片排隊，一次只處理一張
+    │   ├── seoHtml.js       # 送出 index.html 前，依網址填入該頁的標題與描述
+    │   ├── cacheControl.js  # 集中管理瀏覽器快取規則
     │   ├── ffmpeg.js        # ffmpeg 設定與 Promise 包裝（逾時、斷線時停止）
     │   └── abortOnClose.js  # 使用者斷線時發出取消訊號
     ├── tests/               # Jest + Supertest
@@ -105,13 +111,25 @@ studioerinn/
     └── output/              # 處理完成的檔案
 ```
 
+### 要改網站內容時
+
+內容都放在 `frontend/client/src/lib/` 的資料檔，通常只要加一筆資料，不用動元件：
+
+| 想做的事 | 改哪個檔案 |
+|---|---|
+| 寫一篇部落格文章 | `blog.ts`（路由與 sitemap 會自動跟上） |
+| 新增或修改常見情境、常見問題 | `scenarios.ts` |
+| 頁面的標題與描述（SEO） | `seo.ts`；新增頁面時一定要加，否則正式環境會回 404 |
+| 導覽列與頁尾連結 | `content.ts` |
+| 更新日誌（只寫使用者看得到的改變） | `changelog.ts` |
+
 ## 環境變數說明（backend/.env）
 
 ```
 PORT=3001                  # 伺服器埠號，前端跟 API 都是這個 port
 UPLOAD_DIR=./uploads       # 上傳暫存目錄
 OUTPUT_DIR=./output        # 處理結果目錄
-MAX_IMAGE_SIZE_MB=5        # 圖片單檔上限（MB）
+MAX_IMAGE_SIZE_MB=20       # 圖片單檔上限（MB）
 MAX_AUDIO_SIZE_MB=300      # 音樂單檔上限（MB）
 MAX_VIDEO_SIZE_MB=200      # 影片單檔上限（MB）
 CONVERT_LIMIT_PER_HOUR=20  # 每個 IP 每小時最多轉檔次數
@@ -131,7 +149,9 @@ CLEANUP_INTERVAL_MINUTES=30 # 多久檢查一次過期檔案（分鐘）
 
 | 設定 | 位置 | 為什麼不放 .env |
 |---|---|---|
-| 圖片像素上限 5,000 萬 | `services/imageService.js` | 防圖片炸彈的安全底線，不應該被隨手調高 |
+| 圖片像素上限 5,000 萬、HEIC 3,000 萬 | `services/imageService.js` | 防圖片炸彈的安全底線，不應該被隨手調高；HEIC 解碼特別吃記憶體，所以更低 |
+| HEIC 與超過 2,500 萬像素的圖片一次只處理一張 | `services/imageService.js` | 同時處理兩張會超過容器的記憶體上限 |
+| 目標檔案大小：20 KB～20 MB、長邊 5000、品質 50～90 | `services/imageService.js` | 跟搜尋品質的演算法綁在一起，調整時要重新量測時間與記憶體 |
 | 允許的圖片解析器（JPEG / PNG / WebP） | `services/imageService.js` | 同上，開放其他格式要改程式並補測試 |
 | 轉檔逾時（音樂 90 秒、影片 10 分鐘） | `services/*Service.js` | 跟 ffmpeg 參數綁在一起，調整時要一起檢查編碼設定 |
 | rate limit 時間窗 1 小時 | `middlewares/convertLimiter.js`、`zipLimiter.js` | 錯誤訊息寫的就是「一小時後再試」 |
@@ -205,10 +225,23 @@ curl http://localhost:3001/health
 
 | 欄位 | 類型 | 必填 | 說明 |
 |---|---|---|---|
-| `image` | file | ✅ | 上傳的圖片（支援 JPG / PNG / WebP / HEIC / HEIF，限 5MB） |
+| `image` | file | ✅ | 上傳的圖片（支援 JPG / PNG / WebP / HEIC / HEIF，限 20MB） |
 | `format` | string | ❌ | 輸出格式，預設 `webp`，可選 `jpeg` / `png` |
 | `quality` | number | ❌ | 壓縮品質 1-100，預設 `80` |
 | `maxWidth` | number | ❌ | 最大寬度（px），原圖較小時不會放大 |
+| `targetSizeKB` | number | ❌ | 目標檔案大小（KB，20～20000 的整數，1 KB = 1000 bytes）。有填時輸出固定為 JPEG，忽略 `quality` |
+
+手機直拍的照片會依 EXIF 方向自動轉正。
+
+**壓到指定大小（`targetSizeKB`）怎麼運作：** 長邊先縮到 5000 像素以內 → 用二分搜尋找出不超過目標的最高品質（50～90，最多試 6 次）
+→ 品質 50 仍太大時，等比例縮小尺寸再重新搜尋。成功時 `data` 會多三個欄位：
+`quality_used`（實際品質）、`output_width`、`output_height`（輸出尺寸）。
+
+```bash
+curl -X POST http://localhost:3001/images/process \
+  -F "image=@你的圖片.jpg" \
+  -F "targetSizeKB=5000"
+```
 
 **測試一條主流程（curl）：**
 
@@ -248,7 +281,10 @@ curl -X POST http://localhost:3001/images/process \
 | 檔案超過上限 | 413 | 圖片太大，請上傳較小的檔案 |
 | quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
 | maxWidth 非正整數（含小數） | 400 | maxWidth 必須是正整數 |
-| 圖片解析度超過 5,000 萬像素（圖片炸彈，含 HEIC） | 413 | 圖片解析度太大，請上傳較小的圖片 |
+| targetSizeKB 不是 20～20000 的整數 | 400 | 目標檔案大小請輸入 20 KB 到 20 MB（20000 KB）之間的整數 |
+| 指定 targetSizeKB，format 卻不是 jpeg | 400 | 指定目標檔案大小時，輸出格式只支援 JPEG |
+| 怎麼縮都壓不到指定大小 | 400 | 這張圖片壓不到指定的大小，請把目標檔案大小調高一點 |
+| 圖片解析度超過 5,000 萬像素（HEIC 是 3,000 萬） | 413 | 圖片解析度太大，請上傳較小的圖片 |
 | 圖片處理失敗 | 500 | 圖片處理失敗，請稍後再試 |
 
 ---
@@ -491,7 +527,7 @@ docker compose --profile nginx down
 
 ## 安全性設計
 
-- **CSP**：腳本只允許自己網站（`script-src 'self'`），樣式額外允許 Google Fonts 與前端套件動態插入的行內樣式
+- **CSP**：腳本只允許自己網站與 Google Analytics（`script-src 'self' https://*.googletagmanager.com`），不開放行內腳本；樣式額外允許 Google Fonts 與前端套件動態插入的行內樣式
 - **檔案內容檢查**：圖片看檔頭特徵碼、音樂與影片用 ffprobe，不相信副檔名和 mimetype；
   sharp 在程式層級停用 JPEG / PNG / WebP 以外的解析器（`sharp.block`）
 - **下載網址**：檔名含 16 bytes 亂數，知道網址才能下載，無法猜到別人的檔案；全部下載的下載票同樣是 16 bytes 亂數
