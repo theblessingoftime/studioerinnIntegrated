@@ -9,6 +9,7 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
+import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioPresets, describeMusicPreset } from "@/components/ScenarioPresets";
 import { ToolFaq } from "@/components/ToolFaq";
 import { musicScenarios } from "@/lib/scenarios";
@@ -131,11 +132,7 @@ export default function MusicConverter() {
     }
   };
 
-  const processAll = () => {
-    files.forEach((f) => {
-      if (f.status === "pending" || f.status === "error") processFile(f.id);
-    });
-  };
+  const { processAll, isProcessingAll } = useProcessAll(files, processFile);
 
   const removeFile = (id: string) => {
     setFiles((prev) => prev.filter((f) => f.id !== id));
@@ -295,7 +292,7 @@ export default function MusicConverter() {
                     {/* 三個按鈕包在同一個 div：外層是 justify-between，
                         之前三個按鈕各自是一個子元素，「全部處理」會被推到標題列正中間 */}
                     <div className="flex flex-wrap items-center justify-end gap-3">
-                      <Button variant="outline" size="sm" onClick={processAll}>
+                      <Button variant="outline" size="sm" onClick={processAll} disabled={isProcessingAll}>
                         <Settings2 className="w-4 h-4 mr-2" />
                         {t("全部處理", "Process All")}
                       </Button>

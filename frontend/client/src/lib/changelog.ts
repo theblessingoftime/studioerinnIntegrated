@@ -25,6 +25,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/19",
+    category: "improvement",
+    version: "aws-v6.5.1",
+    title: { zh: "音樂、影片可以一次處理多個檔案了", en: "Process All now works for multiple audio and video files" },
+    description: {
+      zh: "修正音樂、影片頁按「全部處理」時，第 3 個檔案起會失敗的問題。現在會一個接一個處理，還沒輪到的檔案會顯示「等待中」。",
+      en: "Fixed Process All on the music and video tools, where the third file onward would fail. Files are now processed one after another, and those still in line show as Pending.",
+    },
+  },
+  {
+    date: "2026/12/19",
     category: "feature",
     version: "aws-v6.5.0",
     title: { zh: "圖片可以壓到指定大小，並修正直拍照片的方向", en: "Compress images to a target size, and fixed sideways portrait photos" },

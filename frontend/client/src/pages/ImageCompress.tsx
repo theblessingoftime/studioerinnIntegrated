@@ -19,6 +19,7 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { convertMedia, fetchResourceInfo, formatFileSize, formatSizeChange, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
+import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioPresets, describeImagePreset } from "@/components/ScenarioPresets";
 import { ToolFaq } from "@/components/ToolFaq";
 import { imageScenarios } from "@/lib/scenarios";
@@ -99,15 +100,8 @@ export default function ImageCompress() {
   const [maxWidth, setMaxWidth] = useState("");
   const [targetSize, setTargetSize] = useState("");
   const [targetUnit, setTargetUnit] = useState<TargetSizeUnit>("MB");
-  const [isProcessingAll, setIsProcessingAll] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // 「全部處理」會跑一段時間，期間使用者可能刪除圖片；用 ref 才讀得到最新的清單
-  const imagesRef = useRef(images);
-  useEffect(() => {
-    imagesRef.current = images;
-  }, [images]);
 
   // 有填目標檔案大小時（不管有沒有填對），品質和格式就不能選
   const targetSizeKB = parseTargetSizeKB(targetSize, targetUnit);
@@ -196,23 +190,15 @@ export default function ImageCompress() {
     [images, quality, effectiveFormat, maxWidth, targetSizeKB, lang, t]
   );
 
-  // 一張處理完再送下一張。
-  // 後端全站同時只處理 2 個檔案，一次全部送出的話，第 3 張起會直接收到「目前轉檔人數較多」
-  const processAll = async () => {
+  const { processAll: processWaitingImages, isProcessingAll } = useProcessAll(images, processImage);
+
+  // 目標檔案大小填錯時先提示一次，不要讓每張圖片各跳一次錯誤
+  const processAll = () => {
     if (targetSizeKB === null) {
       toast.error(pickText(TARGET_SIZE_ERROR, lang));
       return;
     }
-    const waiting = images.filter((img) => img.status === "pending" || img.status === "error");
-    setIsProcessingAll(true);
-    for (const img of waiting) {
-      // 排隊期間被刪除、或使用者自己按了「處理」的圖片就跳過
-      const current = imagesRef.current.find((i) => i.id === img.id);
-      if (current && (current.status === "pending" || current.status === "error")) {
-        await processImage(img.id);
-      }
-    }
-    setIsProcessingAll(false);
+    processWaitingImages();
   };
 
   const removeImage = (id: string) => {
