@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('path');
 const request = require('supertest');
+const sharp = require('sharp');
 const { createTempDirs, createFixtures, removeTempDirs } = require('./helpers/fixtures');
 const expectError = require('./helpers/expectError');
 
@@ -172,6 +173,23 @@ describe('POST /images/process', () => {
       .field('maxWidth', '4000');
 
     expect(res.status).toBe(201);
+  });
+
+  it.each(['jpeg', 'webp', 'png'])('手機直拍的照片轉成 %s 應維持直的（依 EXIF 方向轉正）', async (format) => {
+    const res = await request(app)
+      .post('/images/process')
+      .field('format', format)
+      .attach('image', files.portrait);
+    expect(res.status).toBe(201);
+
+    const outputPath = path.join(dirs.outputDir, res.body.data.filename);
+    const { data, info } = await sharp(outputPath).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height]).toEqual([200, 400]);
+    // 只看寬高分不出「轉錯方向」，所以再確認上半邊是紅色、下半邊是藍色
+    const topRed = data[(50 * info.width + 100) * info.channels];
+    const bottomBlue = data[(350 * info.width + 100) * info.channels + 2];
+    expect(topRed).toBeGreaterThan(200);
+    expect(bottomBlue).toBeGreaterThan(200);
   });
 
   it('沒有上傳圖片應回傳 400', async () => {

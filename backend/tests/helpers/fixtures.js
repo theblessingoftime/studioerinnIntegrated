@@ -32,6 +32,7 @@ function runFfmpeg(args) {
 async function createFixtures(fixtureDir) {
   const files = {
     photo: path.join(fixtureDir, 'photo.jpg'),
+    portrait: path.join(fixtureDir, 'portrait.jpg'),
     bomb: path.join(fixtureDir, 'bomb.png'),
     text: path.join(fixtureDir, 'note.txt'),
     bigImage: path.join(fixtureDir, 'big.jpg'),
@@ -53,6 +54,20 @@ async function createFixtures(fixtureDir) {
   await sharp({ create: { width: 640, height: 480, channels: 3, background: '#4a90d9' } })
     .jpeg()
     .toFile(files.photo);
+
+  // 模擬手機直拍：像素存成橫的 400x200，EXIF 標記 6 = 顯示時要順時針轉 90 度。
+  // 左半邊紅、右半邊藍；轉正後應該是 200x400，上半邊紅、下半邊藍
+  await sharp({ create: { width: 400, height: 200, channels: 3, background: '#0000ff' } })
+    .composite([
+      {
+        input: { create: { width: 200, height: 200, channels: 3, background: '#ff0000' } },
+        left: 0,
+        top: 0,
+      },
+    ])
+    .withMetadata({ orientation: 6 })
+    .jpeg({ quality: 95 })
+    .toFile(files.portrait);
 
   // 圖片炸彈：1 億像素，但純色 PNG 壓縮後只有幾百 KB
   await sharp({

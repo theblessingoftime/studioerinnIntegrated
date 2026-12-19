@@ -132,21 +132,28 @@ async function decodeHeic(filePath) {
   }
 }
 
-// 轉檔並寫入 outputPath。
-// inputType 是 detectImageType 從檔案內容判斷出的格式（不是 mimetype），決定要走哪一條解碼路線
-async function convertImage({ inputPath, inputType, outputPath, format, quality, maxWidth }) {
-  let pipeline;
+// 開啟圖片，回傳「已經轉正」的 sharp pipeline。
+// inputType 是 detectImageType 從檔案內容判斷出的格式（不是 mimetype），決定要走哪一條解碼路線。
+//
+// 為什麼要 autoOrient：手機直拍的照片，常常存成橫的像素，再附一個「請轉 90 度顯示」的 EXIF 標記。
+// sharp 預設不看這個標記，輸出時又會把標記清掉，照片就變成躺著的。
+// HEIC 不需要：heic-decode（libheif）解碼時就已經轉正了
+async function openImage(inputPath, inputType) {
   if (inputType === 'heic') {
     // 直接把解碼後的原始像素交給 sharp，
     // 不再先轉成一張 JPEG（舊寫法多一次有損壓縮，畫質會變差）
     const { width, height, data } = await decodeHeic(inputPath);
-    pipeline = sharp(data, {
+    return sharp(data, {
       raw: { width, height, channels: 4 },
       limitInputPixels: MAX_INPUT_PIXELS,
     });
-  } else {
-    pipeline = sharp(inputPath, { limitInputPixels: MAX_INPUT_PIXELS });
   }
+  return sharp(inputPath, { limitInputPixels: MAX_INPUT_PIXELS }).autoOrient();
+}
+
+// 轉檔並寫入 outputPath（由使用者指定品質）
+async function convertImage({ inputPath, inputType, outputPath, format, quality, maxWidth }) {
+  let pipeline = await openImage(inputPath, inputType);
 
   // maxWidth 有值才縮放；withoutEnlargement：原圖比 maxWidth 窄時不放大
   if (maxWidth) {
