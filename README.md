@@ -9,7 +9,7 @@
 - formidable — 接收檔案上傳
 - sharp — 圖片壓縮、縮放、轉檔
 - heic-decode — HEIC/HEIF 圖片解碼（先讀寬高再解碼，防圖片炸彈）
-- fluent-ffmpeg + ffmpeg-static + ffprobe-static — 音樂、影片轉檔
+- fluent-ffmpeg + ffmpeg / ffprobe — 音樂、影片轉檔（正式環境用 Debian 官方套件，本機開發用 ffmpeg-static、ffprobe-static）
 - dotenv — 管理環境變數
 - helmet — 安全性 HTTP 標頭
 - express-rate-limit — 限制每個 IP 的轉檔次數
@@ -61,7 +61,7 @@ studioerinn/
 ├── package.json             # 只有 scripts：install:all、build、start、dev、test
 ├── .nvmrc                   # Node 版本（24）
 ├── docker-compose.yml       # 用 Docker 啟動（見「用 Docker 執行」）
-├── Dockerfile               # 多階段建置：前端打包 → ffmpeg → 執行環境
+├── Dockerfile               # 多階段建置：前端打包 → 執行環境（含 ffmpeg）
 ├── .dockerignore            # 不送進 Docker 建置環境的檔案
 ├── .github/workflows/       # GitHub Actions：推 aws-v* tag 時測試、建置映像、推送到 ECR
 ├── deploy/                  # AWS 部署：步驟（README.md）、compose.aws.yml、IAM 政策範本
@@ -104,6 +104,7 @@ studioerinn/
     │   ├── seoHtml.js       # 送出 index.html 前，依網址填入該頁的標題與描述
     │   ├── cacheControl.js  # 集中管理瀏覽器快取規則
     │   ├── ffmpeg.js        # ffmpeg 設定與 Promise 包裝（逾時、斷線時停止）
+    │   ├── mediaWhitelist.js # 允許 ffmpeg 讀取的格式與編碼，名單以外一律不讀
     │   └── abortOnClose.js  # 使用者斷線時發出取消訊號
     ├── tests/               # Jest + Supertest
     ├── public/              # 前端 build 完的產物（gitignore，執行 build 才會出現）
@@ -482,9 +483,9 @@ docker compose down            # 停止
 
 | 項目 | 做法 | 為什麼 |
 |---|---|---|
-| 基礎映像檔 | `node:24-bookworm-slim` | 與開發、CI 同為 Node 24；sharp 在 glibc 環境最穩定 |
-| 多階段建置 | 前端打包、下載 ffmpeg、執行環境分開 | vite 等開發工具不進最後的映像檔 |
-| ffmpeg / ffprobe | GitHub Release 的 7.0.2，`backend/scripts/downloadFfmpeg.js` 下載並驗證 SHA256 | 取代 2018 年的 ffprobe-static（336MB）；檔案被竄改會建置失敗；失敗自動重試 |
+| 基礎映像檔 | `node:24-trixie-slim` | 與開發、CI 同為 Node 24；sharp 在 glibc 環境最穩定；Debian 13 的 ffmpeg 有安全團隊持續修補 |
+| 多階段建置 | 前端打包、執行環境分開 | vite 等開發工具不進最後的映像檔 |
+| ffmpeg / ffprobe | Debian 官方套件，`backend/scripts/installFfmpeg.sh` 安裝並檢查最低版本（7.1.6） | 每次發版都重新安裝，自動拿到最新的安全性修正；版本太舊會建置失敗 |
 | 執行身分 | 非 root 的 `node`（uid 1000） | 程式碼由 root 擁有，node 只能讀，被入侵也改不了程式 |
 | 唯讀檔案系統 | `read_only: true`，只有 uploads、output、/tmp 可寫 | 被入侵時無法在容器裡寫入惡意檔案 |
 | 權限 | `cap_drop: ALL`、`no-new-privileges` | 轉檔不需要任何 Linux 特殊權限 |
@@ -530,6 +531,8 @@ docker compose --profile nginx down
 - **CSP**：腳本只允許自己網站與 Google Analytics（`script-src 'self' https://*.googletagmanager.com`），不開放行內腳本；樣式額外允許 Google Fonts 與前端套件動態插入的行內樣式
 - **檔案內容檢查**：圖片看檔頭特徵碼、音樂與影片用 ffprobe，不相信副檔名和 mimetype；
   sharp 在程式層級停用 JPEG / PNG / WebP 以外的解析器（`sharp.block`）
+- **影音編碼白名單**：ffmpeg 與 ffprobe 只能啟動常見的解碼器（`utils/mediaWhitelist.js`），
+  冷門解碼器即使有漏洞也不會被執行；同時限制只能讀本機檔案，不能連到外部網址
 - **下載網址**：檔名含 16 bytes 亂數，知道網址才能下載，無法猜到別人的檔案；全部下載的下載票同樣是 16 bytes 亂數
 - **全部下載**：檔名白名單防路徑穿越、ZIP 內檔名過濾防 Zip Slip（見上方 API 說明）
 - **防濫用**：單檔上限、每 IP 每小時次數、全站同時轉檔數、斷線即停止 ffmpeg、圖片炸彈防護

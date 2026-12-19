@@ -1,6 +1,6 @@
 // 音樂轉檔的商業邏輯：支援哪些格式、quality 怎麼換算成 ffmpeg 參數、怎麼呼叫 ffmpeg。
 // service 不碰 req / res，也不決定 HTTP 狀態碼
-const { ffmpeg, runCommand, probe, hasAllowedContainer, findStream } = require('../utils/ffmpeg');
+const { createCommand, runCommand, probe, hasAllowedContainer, findStream } = require('../utils/ffmpeg');
 
 // 支援輸入：FLAC、MP3、AAC/M4A、ALAC（容器同樣是 m4a）、WAV
 const ALLOWED_MIME_TYPES = [
@@ -115,7 +115,7 @@ function applyFormat(command, format, quality) {
 
 // 轉檔並寫入 outputPath，回傳 { qualityNote }
 async function convertAudio({ inputPath, outputPath, format, quality, sampleRate, signal }) {
-  const command = ffmpeg(inputPath);
+  const command = createCommand(inputPath);
 
   // 很多音樂檔（尤其 CD rip）內嵌封面圖，技術上是多一條 video stream。
   // 這個工具只處理音訊，用 -vn 排除，否則塞進 m4a 容器時容易讓整首轉檔失敗

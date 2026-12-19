@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('path');
 const { execFileSync } = require('node:child_process');
 const sharp = require('sharp');
-// 規則跟 utils/ffmpeg.js 一樣：有設定 FFMPEG_PATH 就用（CI 裡是跟正式環境同版的 7.0.2），沒設定才用 npm 套件內附的版本。
+// 規則跟 utils/ffmpeg.js 一樣：有設定 FFMPEG_PATH 就用（CI 裡跟正式環境一樣是 Debian 的套件），沒設定才用 npm 套件內附的版本。
 // CI 用 npm ci --ignore-scripts 安裝，ffmpeg-static 不會下載執行檔，寫死 require 會找不到檔案（ENOENT）。
 // 直接讀 process.env、不透過 config：config 在 require 時就讀取環境變數，
 // 這裡先載入會留下一份快取，影響之後自己設定環境變數再載入 app 的測試
@@ -44,6 +44,7 @@ async function createFixtures(fixtureDir) {
     avifAsPng: path.join(fixtureDir, 'avif-content.png'),
     secretSegment: path.join(fixtureDir, 'secret.ts'),
     hlsPlaylist: path.join(fixtureDir, 'evil.mp4'),
+    magicYuv: path.join(fixtureDir, 'magicyuv.avi'),
     // HEIC 是例外：Node 這邊沒有 HEIC 編碼器，無法在測試時產生，
     // 所以預先做好放在 tests/fixtures/（用 Python 的 pillow-heif 產生，兩個檔案合計約 14KB）
     heic: path.join(STATIC_FIXTURE_DIR, 'small.heic'), // 400x300
@@ -96,6 +97,13 @@ async function createFixtures(fixtureDir) {
     '-t', '1', '-pix_fmt', 'yuv420p', files.clip,
   ]);
 
+  // 正常內容、但編碼是很少人用的 MagicYUV：測試「編碼白名單」有沒有擋下來。
+  // 這個解碼器出過嚴重漏洞（CVE-2026-8461）；這裡只是一般影片，不含攻擊內容
+  runFfmpeg([
+    '-f', 'lavfi', '-i', 'testsrc=size=64x48:rate=5',
+    '-t', '1', '-c:v', 'magicyuv', '-pix_fmt', 'yuv420p', files.magicYuv,
+  ]);
+
   // 3 秒的影片：測試「WebM 長度上限」用
   runFfmpeg([
     '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=15',
@@ -132,4 +140,4 @@ function removeTempDirs(root) {
   fs.rmSync(root, { recursive: true, force: true });
 }
 
-module.exports = { createTempDirs, createFixtures, removeTempDirs };
+module.exports = { createTempDirs, createFixtures, runFfmpeg, removeTempDirs };

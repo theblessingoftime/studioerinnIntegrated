@@ -52,6 +52,9 @@ async function postProcess(req, res, next) {
 
     // 用 ffprobe 檢查「實際內容」，不相信副檔名和 mimetype（擋下偽裝成音樂的 HLS 播放清單等）
     const metadata = await audioService.probeAudio(file.filepath);
+    if (metadata && metadata.blockedCodec) {
+      return next(appError(400, `不支援這個檔案的編碼（${metadata.blockedCodec}），請先用其他軟體轉成常見格式再上傳`));
+    }
     if (!audioService.isSupportedAudio(metadata)) {
       return next(appError(400, '無法辨識的音樂內容，請確認檔案沒有損壞'));
     }

@@ -240,6 +240,9 @@ ECR studioerinn:aws-v3
 
 GitHub 上**不放任何 AWS Access Key**，改用 OIDC 取得臨時憑證。
 
+**ffmpeg 的安全性更新**：每次發版都會從 Debian 官方套件庫重新安裝 ffmpeg，自動拿到最新的修正。
+所以就算程式沒有改動，也建議每 1～2 個月發一次修補版（例如 `aws-v6.5.3`）；看到 ffmpeg 的重大漏洞新聞時，立刻發一版。
+
 ### 5-1. AWS 端（只做一次）
 
 1. IAM → Identity providers → 新增 OpenID Connect：

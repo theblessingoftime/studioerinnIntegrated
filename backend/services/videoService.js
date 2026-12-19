@@ -1,7 +1,7 @@
 // 影片轉檔的商業邏輯：支援哪些格式、quality 怎麼換算成 ffmpeg 參數、怎麼呼叫 ffmpeg。
 // service 不碰 req / res，也不決定 HTTP 狀態碼
 const config = require('../config');
-const { ffmpeg, runCommand, probe, hasAllowedContainer, findStream } = require('../utils/ffmpeg');
+const { createCommand, runCommand, probe, hasAllowedContainer, findStream } = require('../utils/ffmpeg');
 
 // 支援輸入：MP4、MOV、WebM、AVI、MKV、WMV
 const ALLOWED_MIME_TYPES = [
@@ -171,7 +171,7 @@ function applyFormat(command, options) {
 // 轉檔並寫入 outputPath，回傳 { qualityNote }。
 // metadata 由 controller 先用 probeVideo 讀好傳進來，避免同一個檔案 probe 兩次
 async function convertVideo({ inputPath, outputPath, format, quality, maxWidth, metadata, signal }) {
-  const command = ffmpeg(inputPath);
+  const command = createCommand(inputPath);
   const videoInfo = getVideoInfo(metadata);
   const effectiveMaxWidth = getEffectiveMaxWidth(format, maxWidth);
 

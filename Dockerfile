@@ -6,14 +6,14 @@
 #   或用 docker-compose.yml：
 #     docker compose up --build
 #
-# 分成 3 個階段（multi-stage build），最後的映像檔只留執行需要的東西：
+# 分成 2 個階段（multi-stage build），最後的映像檔只留執行需要的東西：
 #   1. frontend-build：安裝前端套件、npm run build（vite、tailwind 等開發工具不會進最後的映像檔）
-#   2. media-tools：下載同版本的 ffmpeg 與 ffprobe，並驗證檔案沒有被竄改
-#   3. runtime：Node 24 + 後端程式 + 前端打包結果 + ffmpeg/ffprobe，用非 root 使用者執行
+#   2. runtime：Node 24 + ffmpeg/ffprobe + 後端程式 + 前端打包結果，用非 root 使用者執行
 
-# 三個階段用同一個基礎映像檔。用 bookworm-slim（Debian）而不是 alpine：
-# sharp 在 glibc 環境的預編譯版本最常見、最穩定
-ARG NODE_IMAGE=node:24-bookworm-slim
+# 兩個階段用同一個基礎映像檔。用 trixie-slim（Debian 13）而不是 alpine：
+# - sharp 在 glibc 環境的預編譯版本最常見、最穩定
+# - Debian 13 的 ffmpeg 是 7.1 系列，安全團隊會持續修補（Debian 12 的是 5.1 系列，還有漏洞沒修）
+ARG NODE_IMAGE=node:24-trixie-slim
 
 
 # ============================================================
@@ -32,27 +32,7 @@ RUN npm run build
 
 
 # ============================================================
-# 階段 2：下載 ffmpeg / ffprobe（同為 7.0.2）
-# ============================================================
-# 為什麼不用 npm 的 ffprobe-static：它是 2018 年的 4.0.2 版，而且內附所有作業系統的版本（336MB）。
-# ffprobe 負責檢查上傳檔案的實際格式（格式白名單），解析不受信任檔案的元件更要用新版。
-#
-# 下載由 scripts/downloadFfmpeg.js 負責（來源、版本、SHA256 都寫在那支程式裡）：
-# - 依 CPU 架構自動選檔案：EC2 t3 系列是 x64，Apple Silicon 的 Mac 是 arm64
-# - 驗證 SHA256：檔案被竄改或下載不完整，建置會直接失敗（OWASP A08 軟體完整性）
-# - 失敗自動重試。不用 ADD 直接下載，是因為 ADD 單一檔案有 60 秒時限，網路慢一點就一定失敗
-FROM ${NODE_IMAGE} AS media-tools
-WORKDIR /download
-# 讓 Node 的 fetch 也走 HTTPS_PROXY（公司或學校網路有 proxy 時才會用到，沒有 proxy 不影響）
-ENV NODE_USE_ENV_PROXY=1
-COPY backend/scripts/downloadFfmpeg.js ./
-RUN node downloadFfmpeg.js /tools \
-    && /tools/ffmpeg -hide_banner -version \
-    && /tools/ffprobe -hide_banner -version
-
-
-# ============================================================
-# 階段 3：執行環境（最後的映像檔）
+# 階段 2：執行環境（最後的映像檔）
 # ============================================================
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
@@ -62,19 +42,28 @@ ENV NODE_ENV=production
 ENV MALLOC_ARENA_MAX=2
 WORKDIR /app
 
+# 安裝 ffmpeg / ffprobe（版本檢查與原因寫在 scripts/installFfmpeg.sh）。
+# APT_REFRESH：Docker 會快取每一層，指令沒變就不會重跑，ffmpeg 會一直停在第一次安裝的版本。
+# GitHub Actions 每次發版會傳入版號，值不同，這一層就會重新安裝，拿到最新的安全性修正
+ARG APT_REFRESH=local
+COPY backend/scripts/installFfmpeg.sh /tmp/
+RUN echo "APT_REFRESH=${APT_REFRESH}" \
+    && sh /tmp/installFfmpeg.sh \
+    && rm /tmp/installFfmpeg.sh \
+    && ln -s /usr/bin/ffmpeg /usr/bin/ffprobe /usr/local/bin/
+# 用 /usr/local/bin 的連結而不是 /usr/bin：compose 檔（包含 EC2 上的那一份）都寫這個路徑，不用跟著改
+ENV FFMPEG_PATH=/usr/local/bin/ffmpeg \
+    FFPROBE_PATH=/usr/local/bin/ffprobe
+
 # 只安裝正式環境的套件（不含 jest、supertest、nodemon）。
 # --ignore-scripts：不執行套件的安裝腳本，ffmpeg-static 就不會再去下載一份 ffmpeg；
 #   sharp 用的是預編譯套件，不需要安裝腳本。
-# 安裝完刪掉 ffmpeg-static、ffprobe-static：容器改用階段 2 的版本（見下方 FFMPEG_PATH），
+# 安裝完刪掉 ffmpeg-static、ffprobe-static：容器改用上面安裝的版本，
 #   這兩個套件只是本機開發用的
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts \
     && rm -rf node_modules/ffmpeg-static node_modules/ffprobe-static \
     && npm cache clean --force
-
-COPY --from=media-tools /tools/ffmpeg /tools/ffprobe /usr/local/bin/
-ENV FFMPEG_PATH=/usr/local/bin/ffmpeg \
-    FFPROBE_PATH=/usr/local/bin/ffprobe
 
 # 後端程式（tests、.env、node_modules 等已經被根目錄的 .dockerignore 排除）
 COPY backend/ ./

@@ -28,7 +28,7 @@ services:
       - path: backend/.env
         required: false
     environment:
-      # 這兩個固定指向映像檔內的 ffmpeg 7.0.2，避免被 .env 意外覆蓋成空白
+      # 這兩個固定指向映像檔內的 ffmpeg，避免被 .env 意外覆蓋成空白
       FFMPEG_PATH: /usr/local/bin/ffmpeg
       FFPROBE_PATH: /usr/local/bin/ffprobe
 

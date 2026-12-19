@@ -3,8 +3,9 @@
 // 「逾時就砍掉、斷線就砍掉、完成或失敗才結束」的寫法也重複兩份
 const ffmpeg = require('fluent-ffmpeg');
 const config = require('../config');
+const { INPUT_SAFETY_ARGS, findBlockedCodec } = require('./mediaWhitelist');
 
-// 執行檔路徑：有設定 FFMPEG_PATH / FFPROBE_PATH 就用設定的（Docker 裡是同版的 7.0.2），
+// 執行檔路徑：有設定 FFMPEG_PATH / FFPROBE_PATH 就用設定的（Docker 裡是 Debian 的套件，會持續收到安全性更新），
 // 沒設定才用 npm 套件內附的版本（本機開發用）。
 // ⚠️ require 寫在 || 後面：有設定路徑時就不會載入 npm 套件，Docker 映像檔裡可以不放這兩個套件
 // （ffprobe-static 內附所有作業系統的版本，光它就 336MB，而且是 2018 年的舊版）
@@ -13,6 +14,12 @@ const ffprobePath = config.get('media.ffprobePath') || require('ffprobe-static')
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 ffmpeg.setFfprobePath(ffprobePath);
+
+// 建立讀取「使用者上傳檔案」的 ffmpeg command，一律套用格式與編碼白名單。
+// service 都要用這個函式，不要直接呼叫 ffmpeg(inputPath)，否則會少掉防護
+function createCommand(inputPath) {
+  return ffmpeg(inputPath).inputOptions(INPUT_SAFETY_ARGS);
+}
 
 // 執行已經設定好的 ffmpeg command，轉檔完成時 resolve，失敗時 reject。
 // timeoutMs：異常檔案卡太久就強制停止
@@ -50,11 +57,18 @@ function runCommand(command, outputPath, { timeoutMs, signal }) {
   });
 }
 
-// 讀取檔案的 metadata（串流、解析度、取樣率…）。讀取失敗 resolve null，由呼叫端決定預設值
+// 讀取檔案的 metadata（串流、解析度、取樣率…）。讀取失敗 resolve null，由呼叫端決定預設值。
+// 編碼不在白名單時 resolve { blockedCodec: '編碼名稱' }，讓 controller 能告訴使用者原因
 function probe(filePath) {
   return new Promise((resolve) => {
-    ffmpeg.ffprobe(filePath, (err, metadata) => {
+    // ffprobe 讀取檔案時也會啟動解碼器，所以要套用同一份白名單，不能只保護轉檔那一步
+    ffmpeg.ffprobe(filePath, INPUT_SAFETY_ARGS, (err, metadata) => {
       if (err) {
+        const blockedCodec = findBlockedCodec(err.message);
+        if (blockedCodec) {
+          console.warn('[ffprobe] 編碼不在白名單：', blockedCodec);
+          return resolve({ blockedCodec });
+        }
         console.warn('[ffprobe error]', err.message);
         return resolve(null);
       }
@@ -85,4 +99,4 @@ function findStream(metadata, codecType) {
   return stream || null;
 }
 
-module.exports = { ffmpeg, runCommand, probe, hasAllowedContainer, findStream };
+module.exports = { createCommand, runCommand, probe, hasAllowedContainer, findStream };

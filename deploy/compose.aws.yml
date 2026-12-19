@@ -20,7 +20,7 @@ services:
     env_file:
       - .env.aws
     environment:
-      # 固定指向映像檔內的 ffmpeg 7.0.2，避免被 .env.aws 意外覆蓋成空白（同根目錄 docker-compose.yml）
+      # 固定指向映像檔內的 ffmpeg，避免被 .env.aws 意外覆蓋成空白（同根目錄 docker-compose.yml）
       FFMPEG_PATH: /usr/local/bin/ffmpeg
       FFPROBE_PATH: /usr/local/bin/ffprobe
 

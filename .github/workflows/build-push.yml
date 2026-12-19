@@ -38,6 +38,8 @@ jobs:
   test:
     # EC2 是 Arm（Graviton），測試也在 Arm 上跑，跟正式環境同一種 CPU 架構
     runs-on: ubuntu-24.04-arm
+    # 在跟 Dockerfile 相同的基礎映像檔裡測試，Node 與 ffmpeg 都跟正式環境一樣，測試結果才有代表性
+    container: node:24-trixie-slim
     timeout-minutes: 20
     defaults:
       run:
@@ -45,27 +47,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          # 版本跟 .nvmrc（24）一致，也跟 Dockerfile 的 node:24 一致
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
+      # 跟 Dockerfile 用同一支腳本，從 Debian 官方套件庫安裝
+      - name: Install ffmpeg and ffprobe
+        run: |
+          sh scripts/installFfmpeg.sh
+          ffmpeg -hide_banner -version | head -n 1
 
       # 跟 Dockerfile 一樣：--ignore-scripts 讓 ffmpeg-static 不另外下載一份 ffmpeg
       - name: Install backend dependencies
         run: npm ci --ignore-scripts
 
-      # 用 Dockerfile 同一支腳本下載同版本的 ffmpeg、ffprobe（並驗證 SHA256），測試結果才能代表正式環境
-      - name: Download ffmpeg and ffprobe
-        run: |
-          node scripts/downloadFfmpeg.js "$RUNNER_TEMP/media-tools"
-          "$RUNNER_TEMP/media-tools/ffmpeg" -hide_banner -version | head -n 1
-
       - name: Run tests
         env:
-          FFMPEG_PATH: ${{ runner.temp }}/media-tools/ffmpeg
-          FFPROBE_PATH: ${{ runner.temp }}/media-tools/ffprobe
+          FFMPEG_PATH: /usr/bin/ffmpeg
+          FFPROBE_PATH: /usr/bin/ffprobe
         run: npm test
 
   # ---------- 2. 建置、檢查、推送 ----------
@@ -110,6 +105,9 @@ jobs:
           push: false
           provenance: false
           tags: ${{ steps.image.outputs.name }}
+          # 每次發版的值都不同，ffmpeg 那一層就不會用舊快取，會重新安裝最新的修正版
+          build-args: |
+            APT_REFRESH=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -139,6 +137,13 @@ jobs:
           docker logs smoke-test
           docker rm -f smoke-test > /dev/null
           exit 1
+
+      # /health 只代表網站有啟動，這裡再確認 ffmpeg、ffprobe 真的能執行，並留下版本紀錄
+      - name: Check ffmpeg in image
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          docker run --rm --read-only --cap-drop ALL "$IMAGE" sh -c '"$FFMPEG_PATH" -version | head -n 1 && "$FFPROBE_PATH" -version | head -n 1'
 
       # 這個 tag 已經存在時，ECR（Immutable）會拒絕推送，job 會失敗：請改用新的版號
       # 推送的輸出最後一行會有 digest（sha256:…），存起來給下一步寫紀錄
