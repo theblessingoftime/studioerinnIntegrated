@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import { convertMedia, fetchResourceInfo, formatFileSize, formatSizeChange, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { useProcessAll } from "@/hooks/useProcessAll";
-import { ScenarioPresets, describeImagePreset } from "@/components/ScenarioPresets";
+import { ScenarioJumpLink, ScenarioPresets, describeImagePreset, getWorkspaceId } from "@/components/ScenarioPresets";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { imageScenarios } from "@/lib/scenarios";
@@ -284,23 +284,9 @@ export default function ImageCompress() {
             </div>
           </div>
 
-          <ScenarioPresets
-            tool="image"
-            scenarios={imageScenarios}
-            currentPreset={{ outputFormat: effectiveFormat, quality, maxWidth, targetSizeKB: targetSizeKB || 0 }}
-            describePreset={(preset, lang) => describeImagePreset(preset, lang)}
-            onApply={(preset) => {
-              setOutputFormat(preset.outputFormat);
-              setQuality(preset.quality);
-              setMaxWidth(preset.maxWidth);
-              const target = splitTargetSize(preset.targetSizeKB);
-              setTargetSize(target.value);
-              setTargetUnit(target.unit);
-            }}
-          />
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 space-y-6">
+          {/* 手機：上傳框排在設定前面（order）；電腦：維持左邊設定、右邊上傳 */}
+          <div id={getWorkspaceId("image")} className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="order-2 lg:order-1 lg:col-span-1 space-y-6">
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
                 <div className="flex items-center space-x-2 mb-5">
                   <Settings2 className="w-5 h-5 text-slate-400" />
@@ -386,7 +372,7 @@ export default function ImageCompress() {
               </div>
             </div>
 
-            <div className="lg:col-span-2 space-y-6">
+            <div className="order-1 lg:order-2 lg:col-span-2 space-y-6">
               <div
                 className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
                   isDragging ? "border-indigo-400 bg-indigo-50/50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-slate-50"
@@ -421,7 +407,10 @@ export default function ImageCompress() {
                 />
               </div>
 
-              <FileRetentionNote />
+              <div className="space-y-2">
+                <FileRetentionNote />
+                <ScenarioJumpLink tool="image" />
+              </div>
 
               {images.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
@@ -556,6 +545,21 @@ export default function ImageCompress() {
               )}
             </div>
           </div>
+
+          <ScenarioPresets
+            tool="image"
+            scenarios={imageScenarios}
+            currentPreset={{ outputFormat: effectiveFormat, quality, maxWidth, targetSizeKB: targetSizeKB || 0 }}
+            describePreset={(preset, lang) => describeImagePreset(preset, lang)}
+            onApply={(preset) => {
+              setOutputFormat(preset.outputFormat);
+              setQuality(preset.quality);
+              setMaxWidth(preset.maxWidth);
+              const target = splitTargetSize(preset.targetSizeKB);
+              setTargetSize(target.value);
+              setTargetUnit(target.unit);
+            }}
+          />
 
           <ToolFaq tool="image" />
         </div>

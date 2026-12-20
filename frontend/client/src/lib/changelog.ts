@@ -27,10 +27,10 @@ export const changelogEntries: ChangelogEntry[] = [
     date: "2026/12/20",
     category: "improvement",
     version: "aws-v6.5.3",
-    title: { zh: "首頁更快找到工具，說明也更好懂", en: "Tools are easier to find, with clearer descriptions" },
+    title: { zh: "打開就能找到工具、直接上傳", en: "Find the tool and upload right away" },
     description: {
-      zh: "用手機打開首頁，第一個畫面就能看到三個工具。工具說明改成白話，上傳框下面也直接寫出檔案什麼時候會刪除。",
-      en: "On phones, all three tools now show on the first screen. Descriptions use plain language, and the upload area tells you when your files are deleted.",
+      zh: "用手機打開首頁，第一個畫面就能看到三個工具；工具頁的上傳框也移到最上面，常見情境改放在下方。說明改成白話，上傳框下面直接寫出檔案什麼時候會刪除。",
+      en: "On phones, all three tools now show on the first screen. On each tool page, the upload area is at the top and common scenarios come after it. Descriptions use plain language, and the upload area tells you when your files are deleted.",
     },
   },
   {

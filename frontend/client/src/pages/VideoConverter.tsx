@@ -18,7 +18,7 @@ import {
 } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { useProcessAll } from "@/hooks/useProcessAll";
-import { ScenarioPresets, describeVideoPreset } from "@/components/ScenarioPresets";
+import { ScenarioJumpLink, ScenarioPresets, describeVideoPreset, getWorkspaceId } from "@/components/ScenarioPresets";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { videoScenarios } from "@/lib/scenarios";
@@ -289,20 +289,9 @@ export default function VideoConverter() {
             </div>
           </div>
 
-          <ScenarioPresets
-            tool="video"
-            scenarios={videoScenarios}
-            currentPreset={{ outputFormat, quality, maxWidth }}
-            describePreset={(preset, lang) => describeVideoPreset(preset, lang)}
-            onApply={(preset) => {
-              setOutputFormat(preset.outputFormat);
-              setQuality(preset.quality);
-              setMaxWidth(preset.maxWidth);
-            }}
-          />
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 space-y-6">
+          {/* 手機：上傳框排在設定前面（order）；電腦：維持左邊設定、右邊上傳 */}
+          <div id={getWorkspaceId("video")} className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="order-2 lg:order-1 lg:col-span-1 space-y-6">
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
                 <div className="flex items-center space-x-2 mb-5">
                   <Settings2 className="w-5 h-5 text-slate-400" />
@@ -432,7 +421,7 @@ export default function VideoConverter() {
               </div>
             </div>
 
-            <div className="lg:col-span-2 space-y-6">
+            <div className="order-1 lg:order-2 lg:col-span-2 space-y-6">
               <div
                 className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
                   isDragging ? "border-indigo-400 bg-indigo-50/50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-slate-50"
@@ -457,7 +446,7 @@ export default function VideoConverter() {
                   {t("可上傳 MP4、MOV、WebM、AVI、MKV、WMV，轉檔可能需要一些時間", "Upload MP4, MOV, WebM, AVI, MKV, or WMV — conversion may take a while")}
                   {maxFileSizeMB !== null && t(`，單檔最大 ${maxFileSizeMB} MB`, `, up to ${maxFileSizeMB} MB per file`)}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">{t("可轉出 MP4、WebM、MOV、AVI、WMV（見左側「輸出格式」）", "Convert to MP4, WebM, MOV, AVI, or WMV (see \"Output Format\" on the left)")}</p>
+                <p className="text-xs text-slate-400 mt-1">{t("可轉出 MP4、WebM、MOV、AVI、WMV（在「輸出格式」選擇）", "Convert to MP4, WebM, MOV, AVI, or WMV (choose under \"Output Format\")")}</p>
                 <input
                   type="file"
                   ref={fileInputRef}
@@ -468,7 +457,10 @@ export default function VideoConverter() {
                 />
               </div>
 
-              <FileRetentionNote />
+              <div className="space-y-2">
+                <FileRetentionNote />
+                <ScenarioJumpLink tool="video" />
+              </div>
 
               {files.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
@@ -593,6 +585,18 @@ export default function VideoConverter() {
               )}
             </div>
           </div>
+
+          <ScenarioPresets
+            tool="video"
+            scenarios={videoScenarios}
+            currentPreset={{ outputFormat, quality, maxWidth }}
+            describePreset={(preset, lang) => describeVideoPreset(preset, lang)}
+            onApply={(preset) => {
+              setOutputFormat(preset.outputFormat);
+              setQuality(preset.quality);
+              setMaxWidth(preset.maxWidth);
+            }}
+          />
 
           <ToolFaq tool="video" />
         </div>

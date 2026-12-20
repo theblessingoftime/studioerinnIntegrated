@@ -1,4 +1,8 @@
-// 情境卡片：「常見情境：一鍵套用設定」，放在三個工具頁的設定面板上方。
+// 情境卡片：「常見情境：一鍵套用設定」，放在三個工具頁的上傳框與設定面板下方。
+//
+// 為什麼放下方（aws-v6.5.3 以前在上方）：情境有 7～10 張，手機上是一張一張往下排，
+// 上傳框會被推到第 4～6 個畫面，使用者要滑很久才看得到。
+// 改放下方後，上傳框旁邊有連結可以跳過來，套用後會自動捲回上傳框。
 //
 // 為什麼注意事項用 <details> 收合，而不是點了才顯示：
 // <details> 收合時文字仍在網頁裡，Google 讀得到（對 SEO 有幫助）；
@@ -40,15 +44,52 @@ type ScenarioGroup<P> = {
 const TEXT = {
   heading: { zh: "常見情境：一鍵套用設定", en: "Common scenarios: one-click settings" },
   intro: {
-    zh: "選一個最接近你的情況，按「套用」就會自動調好下方的設定，再上傳檔案就可以了。",
-    en: "Pick the situation closest to yours and click Apply. The settings below are filled in for you — then just upload your files.",
+    zh: "選一個最接近你的情況，按「套用」就會自動調好設定，並回到上傳檔案的地方。",
+    en: "Pick the situation closest to yours and click Apply. The settings are filled in for you, and you are taken back to the upload area.",
   },
   globalGroup: { zh: "通用情境", en: "General" },
   globalNote: { zh: "各地都適用。", en: "Works anywhere." },
   apply: { zh: "套用", en: "Apply" },
   applied: { zh: "已套用", en: "Applied" },
+  jump: { zh: "不知道怎麼設定？看常見情境", en: "Not sure what to choose? See common scenarios" },
   details: { zh: "注意事項與來源", en: "Notes & sources" },
 } satisfies Record<string, LocalizedText>;
+
+// 上傳框與設定面板那一區的 id：套用情境後要捲回這裡
+export function getWorkspaceId(tool: ToolKey) {
+  return `${tool}-workspace`;
+}
+
+function getHeadingId(tool: ToolKey) {
+  return `${tool}-scenarios-heading`;
+}
+
+function scrollToWorkspace(tool: ToolKey) {
+  const workspace = document.getElementById(getWorkspaceId(tool));
+  if (!workspace) {
+    return;
+  }
+  // 系統設定「減少動態效果」的使用者，直接跳過去，不做捲動動畫
+  let behavior: ScrollBehavior = "smooth";
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    behavior = "auto";
+  }
+  workspace.scrollIntoView({ behavior, block: "start" });
+}
+
+// 上傳框旁邊的連結：跳到下方的情境卡片
+export function ScenarioJumpLink({ tool }: { tool: ToolKey }) {
+  const { lang } = useLanguage();
+  return (
+    <a
+      href={`#${getHeadingId(tool)}`}
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:underline"
+    >
+      <Sparkles className="w-4 h-4 shrink-0" />
+      {pickText(TEXT.jump, lang)}
+    </a>
+  );
+}
 
 function isSamePreset(a: PresetValues, b: PresetValues) {
   return Object.keys(a).every((key) => a[key] === b[key]);
@@ -89,7 +130,7 @@ export function ScenarioPresets<P extends PresetValues>({
 }: ScenarioPresetsProps<P>) {
   const { lang } = useLanguage();
   const [appliedId, setAppliedId] = useState<string | null>(null);
-  const headingId = `${tool}-scenarios-heading`;
+  const headingId = getHeadingId(tool);
   const groups = groupByRegion(scenarios, lang);
   // 只有一組（例如音樂頁全是通用情境）時不顯示組標題，畫面比較乾淨
   const showGroupTitles = groups.length > 1;
@@ -100,6 +141,7 @@ export function ScenarioPresets<P extends PresetValues>({
     trackEvent("scenario_apply", { tool, scenario_id: scenario.id });
     const title = pickText(scenario.title, lang);
     toast.success(pickText({ zh: `已套用「${title}」的設定`, en: `Applied settings: ${title}` }, lang));
+    scrollToWorkspace(tool);
   };
 
   const renderCard = (scenario: Scenario<P>) => {
@@ -188,10 +230,10 @@ export function ScenarioPresets<P extends PresetValues>({
   };
 
   return (
-    <section aria-labelledby={headingId} className="mb-8">
+    <section aria-labelledby={headingId} className="mt-12">
       <div className="flex items-center gap-2 mb-1">
         <Sparkles className="w-5 h-5 text-indigo-500" />
-        <h2 id={headingId} className="text-lg font-semibold text-slate-900">
+        <h2 id={headingId} className="scroll-mt-20 text-lg font-semibold text-slate-900">
           {pickText(TEXT.heading, lang)}
         </h2>
       </div>
