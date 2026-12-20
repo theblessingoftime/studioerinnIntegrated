@@ -30,11 +30,11 @@ export default function About() {
             <ul className="list-disc pl-6 space-y-2">
               <li>
                 <strong className="text-slate-900">{t("打開就能用：", "Ready to use: ")}</strong>
-                {t("不用註冊、沒有廣告，上傳檔案就能開始。", "No sign-up, no ads — just upload a file and start.")}
+                {t("不用註冊、沒有廣告，選好檔案就能開始。", "No sign-up, no ads — just choose a file and start.")}
               </li>
               <li>
                 <strong className="text-slate-900">{t("尊重你的檔案：", "Respect for your files: ")}</strong>
-                {t("檔案只為了轉檔暫存在伺服器，最長約 90 分鐘內自動刪除。", "Files are stored on the server only for conversion and are automatically deleted within about 90 minutes at most.")}
+                {t("圖片在你的裝置上處理，不會上傳；音樂和影片只為了轉檔暫存在伺服器，最長約 90 分鐘內自動刪除。", "Images are processed on your device and not uploaded. Audio and video files are stored on the server only for conversion and are automatically deleted within about 90 minutes at most.")}
               </li>
               <li>
                 <strong className="text-slate-900">{t("說清楚限制：", "Clear limits: ")}</strong>

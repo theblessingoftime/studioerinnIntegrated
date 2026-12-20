@@ -268,6 +268,8 @@ export function describeImagePreset(preset: ImagePreset, lang: string) {
   if (preset.targetSizeKB > 0) {
     const size = formatTargetSize(preset.targetSizeKB);
     parts.push(pickText({ zh: `${size} 以下`, en: `Under ${size}` }, lang));
+  } else if (preset.outputFormat === "png") {
+    parts.push(pickText({ zh: "無損", en: "Lossless" }, lang));
   } else {
     parts.push(pickText({ zh: `品質 ${preset.quality}`, en: `Quality ${preset.quality}` }, lang));
   }

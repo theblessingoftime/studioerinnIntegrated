@@ -38,8 +38,8 @@ export const seoPages: PageMeta[] = [
       en: "StudioErinn | Free Online Image Compressor, Audio & Video Converter",
     },
     description: {
-      zh: "免費的線上工具網站：圖片壓縮、HEIC 轉 JPG、音樂與影片格式轉換，打開就能用。不用註冊、沒有廣告，檔案約 90 分鐘內自動刪除。",
-      en: "Free online tools: image compression, HEIC to JPG, and audio & video conversion. No sign-up, no ads — files are deleted automatically within about 90 minutes.",
+      zh: "免費的線上工具網站：圖片壓縮、HEIC 轉 JPG、音樂與影片格式轉換，打開就能用。不用註冊、沒有廣告，圖片在你的裝置上處理、不用上傳，影音檔約 90 分鐘內自動刪除。",
+      en: "Free online tools: image compression, HEIC to JPG, and audio & video conversion. No sign-up, no ads. Images stay on your device; audio and video files are deleted within about 90 minutes.",
     },
   },
   {
@@ -49,8 +49,8 @@ export const seoPages: PageMeta[] = [
       en: "Online Image Compressor & HEIC to JPG/WebP | StudioErinn",
     },
     description: {
-      zh: "免費線上壓縮圖片，可以指定壓到 5MB、600KB 以下，也支援 JPG、PNG、WebP、HEIC 互轉，iPhone 照片直接轉成 JPG。不用註冊，單檔最大 20MB。",
-      en: "Compress images online for free — down to a target size such as 5MB or 600KB. Supports JPG, PNG, WebP, and HEIC, including iPhone photos. No sign-up, up to 20MB per file.",
+      zh: "免費線上壓縮圖片，可以指定壓到 5MB、600KB 以下，也支援 JPG、PNG、WebP、HEIC 互轉，iPhone 照片直接轉成 JPG。照片在你的裝置上處理，不用上傳，也不用註冊。",
+      en: "Compress images online for free — down to a target size such as 5MB or 600KB. Supports JPG, PNG, WebP, and HEIC, including iPhone photos. Photos are processed on your device, with no upload and no sign-up.",
     },
   },
   {
@@ -112,8 +112,8 @@ export const seoPages: PageMeta[] = [
     path: "/privacy",
     title: { zh: "隱私權政策｜StudioErinn", en: "Privacy Policy | StudioErinn" },
     description: {
-      zh: "StudioErinn 如何處理你上傳的檔案、伺服器紀錄與 Google Analytics 流量統計：檔案最長約 90 分鐘自動刪除，也說明如何拒絕統計。",
-      en: "How StudioErinn handles your uploaded files, server logs and Google Analytics statistics: files are deleted within about 90 minutes, and how to opt out of analytics.",
+      zh: "StudioErinn 如何處理你的檔案、伺服器紀錄與 Google Analytics 流量統計：圖片在你的裝置上處理，影音檔最長約 90 分鐘自動刪除，也說明如何拒絕統計。",
+      en: "How StudioErinn handles your files, server logs and Google Analytics statistics: images are processed on your device, audio and video are deleted within about 90 minutes, and how to opt out of analytics.",
     },
   },
   {

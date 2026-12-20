@@ -24,7 +24,7 @@ export const products: Product[] = [
   {
     id: "image-compress", slug: "image-compress",
     title: { zh: "圖片壓縮與轉換", en: "Image Compress & Convert" },
-    description: { zh: "把圖片壓小，或轉成 JPG、PNG、WebP，也能壓到指定大小。iPhone 的 HEIC 照片也可以。", en: "Shrink images or convert them to JPG, PNG, or WebP, even down to a target file size. iPhone HEIC photos work too." },
+    description: { zh: "把圖片壓小，或轉成 JPG、PNG、WebP，也能壓到指定大小。照片在你的裝置上處理，不用上傳。", en: "Shrink images or convert them to JPG, PNG, or WebP, even down to a target file size. Photos are processed on your device, with no upload." },
     tags: [{ zh: "圖片", en: "Image" }, { zh: "壓縮", en: "Compress" }, { zh: "HEIC", en: "HEIC" }],
     category: "media-tools", icon: "ImageDown", url: "/compress",
     features: [{ zh: "格式轉換", en: "Format conversion" }, { zh: "品質調整", en: "Quality control" }, { zh: "HEIC 支援", en: "HEIC support" }],

@@ -267,7 +267,11 @@ export default function MusicConverter() {
                 <input
                   type="file"
                   ref={fileInputRef}
-                  onChange={(e) => handleFiles(e.target.files)}
+                  onChange={(e) => {
+                    handleFiles(e.target.files);
+                    // 清空選擇：不清的話，刪除後再選同一個檔案，瀏覽器不會觸發 change
+                    e.target.value = "";
+                  }}
                   multiple
                   accept="audio/*,.mp3,.wav,.ogg,.flac,.aac,.m4a,.alac"
                   className="hidden"
@@ -275,7 +279,7 @@ export default function MusicConverter() {
               </div>
 
               <div className="space-y-2">
-                <FileRetentionNote />
+                <FileRetentionNote tool="music" />
                 <ScenarioJumpLink tool="music" />
               </div>
 

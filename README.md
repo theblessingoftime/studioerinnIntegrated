@@ -67,7 +67,7 @@ studioerinn/
 ├── deploy/                  # AWS 部署：步驟（README.md）、compose.aws.yml、IAM 政策範本
 │   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
-│   └── client/src/lib/      # 網站內容的資料檔（見「要改網站內容時」）
+│   └── client/src/lib/      # 網站內容的資料檔（見「要改網站內容時」）；localImage.ts 在瀏覽器處理圖片
 └── backend/
     ├── package.json         # 後端套件與 scripts
     ├── .env                 # 後端環境變數（不進版控）
@@ -111,6 +111,18 @@ studioerinn/
     ├── uploads/             # formidable 暫存區（處理完自動刪除）
     └── output/              # 處理完成的檔案
 ```
+
+### 圖片在哪裡處理
+
+圖片頁先在**使用者的瀏覽器**處理（`frontend/client/src/lib/localImage.ts`，用 canvas），照片不會上傳，也不占用主機。
+「全部下載」的 ZIP 也在瀏覽器打包（`lib/zip.ts`）。
+App 內建的瀏覽器（Threads、Instagram…）不能下載瀏覽器產生的檔案，改用系統的分享選單存圖（`lib/saveImage.ts`）。
+
+瀏覽器處理不了時（Chrome 打不開 HEIC、Safari 不能輸出 WebP、圖片超過裝置的畫布上限），
+列表會顯示原因與「上傳處理」按鈕，**使用者按下去才會呼叫 `POST /images/process`**，不能自動改用伺服器。
+
+品質範圍、縮小方式、像素上限這些規則，前端 `localImage.ts` 和後端 `imageService.js` 要一致，改其中一邊時要一起改。
+音樂與影片仍然由後端處理。
 
 ### 要改網站內容時
 

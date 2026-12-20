@@ -1,18 +1,32 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { pickText, type LocalizedText } from "@/lib/i18n";
 import { Link } from "wouter";
 import { ChevronRight } from "lucide-react";
 
 const CONTACT_EMAIL = "hello@studioerinn.com";
 const GA_OPT_OUT_URL = "https://tools.google.com/dlpage/gaoptout";
 
+// 第一節：要跟程式的實際行為一致（圖片：lib/localImage.ts；上傳的檔案：後端 utils/fileCleanup.js）
+const FILES_TEXT = {
+  heading: { zh: "一、你的檔案", en: "1. Your files" },
+  images: {
+    zh: "圖片：直接在你的瀏覽器裡處理，不會上傳到我們的伺服器。少數瀏覽器處理不了的情況（例如在 Chrome 開 HEIC 照片），會先詢問你；你按下「上傳處理」後，那張圖片才會上傳。",
+    en: "Images are processed in your browser and are not uploaded to our server. If your browser can't process one (such as a HEIC photo in Chrome), we ask you first, and it is uploaded only after you choose to upload it.",
+  },
+  uploads: {
+    zh: "音樂、影片，以及你同意上傳的圖片：在我們位於 AWS 東京區域的主機上處理。原始檔案在轉檔結束後就會刪除；轉換後的檔案會留著讓你下載，超過 60 分鐘時自動刪除（系統每 30 分鐘檢查一次，因此最長約保留 90 分鐘）。檔案只用來完成你要求的轉檔，不會另作他用，也不會提供給第三方。",
+    en: "Audio, video, and any images you agree to upload are processed on our host in the AWS Tokyo region. The original file is deleted as soon as the conversion ends. The converted file is kept so you can download it, and is automatically deleted once it is more than 60 minutes old (the system checks every 30 minutes, so it is kept for about 90 minutes at most). Files are used only to complete the conversion you requested; they are not used for any other purpose or shared with third parties.",
+  },
+} satisfies Record<string, LocalizedText>;
+
 // 第三方服務：名稱、用途、會取得的資料
 const thirdParties = [
   {
     name: "Amazon Web Services",
     purpose: { zh: "網站主機（東京）", en: "Website hosting (Tokyo)" },
-    data: { zh: "上述檔案與伺服器紀錄", en: "The files and server logs described above" },
+    data: { zh: "上述上傳的檔案與伺服器紀錄", en: "The uploaded files and server logs described above" },
   },
   {
     name: "Google Fonts",
@@ -32,7 +46,7 @@ const thirdParties = [
 ];
 
 export default function Privacy() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -54,10 +68,9 @@ export default function Privacy() {
               {t("StudioErinn 盡量只收集提供服務所必需的資料。網站沒有會員帳號、沒有廣告；為了了解網站的使用情況，使用 Google Analytics 統計瀏覽數據（見第四節）。", "StudioErinn collects only the data needed to provide its services. There are no user accounts and no ads. To understand how the site is used, we use Google Analytics to collect browsing statistics (see section 4).")}
             </p>
 
-            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("一、你上傳的檔案", "1. Files you upload")}</h2>
-            <p>
-              {t("轉檔在伺服器上處理，所以你的檔案會暫存在我們位於 AWS 東京區域的主機。原始檔案在轉檔結束後就會刪除；轉換後的檔案會留著讓你下載，超過 60 分鐘時自動刪除（系統每 30 分鐘檢查一次，因此最長約保留 90 分鐘）。檔案只用來完成你要求的轉檔，不會另作他用，也不會提供給第三方。", "Conversions are processed on the server, so your files are temporarily stored on our host in the AWS Tokyo region. The original file is deleted as soon as the conversion ends. The converted file is kept so you can download it, and is automatically deleted once it is more than 60 minutes old (the system checks every 30 minutes, so it is kept for about 90 minutes at most). Files are used only to complete the conversion you requested; they are not used for any other purpose or shared with third parties.")}
-            </p>
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{pickText(FILES_TEXT.heading, lang)}</h2>
+            <p>{pickText(FILES_TEXT.images, lang)}</p>
+            <p>{pickText(FILES_TEXT.uploads, lang)}</p>
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("二、伺服器紀錄", "2. Server logs")}</h2>
             <p>
@@ -74,7 +87,7 @@ export default function Privacy() {
               {t("我們使用 Google Analytics 4 了解有多少人使用網站、哪些工具最常被使用，作為改善網站的依據。它會收集你瀏覽的頁面、停留時間、從哪個網站連過來、裝置與瀏覽器類型、由 IP 位址推算出的大概地區（國家、城市），以及你在工具頁的操作（套用了哪個常見情境、轉成哪種格式；不包含檔名與檔案內容）。依 Google 的說明，Google Analytics 4 不會記錄或儲存個別的 IP 位址。", "We use Google Analytics 4 to understand how many people use the site and which tools are used most, so we can improve it. It collects the pages you view, time spent, the site that referred you, your device and browser type, an approximate location (country, city) derived from your IP address, and how you use the tools (which common scenario you applied and which format you converted to — never file names or file contents). According to Google, Google Analytics 4 does not log or store individual IP addresses.")}
             </p>
             <p>
-              {t("我們看到的是匿名的統計數字，無法得知你是誰。你上傳的檔案和轉檔結果不會傳給 Google。統計資料在 Google Analytics 保存 14 個月，我們沒有開啟廣告個人化相關功能（Google 信號）。", "We only see anonymous statistics and cannot tell who you are. Your uploaded files and conversion results are never sent to Google. Statistics are kept in Google Analytics for 14 months, and we have not enabled advertising-related features (Google signals).")}
+              {t("我們看到的是匿名的統計數字，無法得知你是誰。你的檔案和轉檔結果不會傳給 Google。統計資料在 Google Analytics 保存 14 個月，我們沒有開啟廣告個人化相關功能（Google 信號）。", "We only see anonymous statistics and cannot tell who you are. Your files and conversion results are never sent to Google. Statistics are kept in Google Analytics for 14 months, and we have not enabled advertising-related features (Google signals).")}
             </p>
             <p>
               {t("如果不想被統計，你可以：在瀏覽器封鎖或清除 Cookie、使用阻擋追蹤的瀏覽器擴充功能，或安裝 Google 提供的", "If you prefer not to be counted, you can block or clear cookies in your browser, use a tracker-blocking browser extension, or install Google's ")}

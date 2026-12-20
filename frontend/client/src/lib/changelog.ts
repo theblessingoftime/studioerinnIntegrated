@@ -25,6 +25,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/20",
+    category: "feature",
+    version: "aws-v6.6.0",
+    title: { zh: "圖片不用上傳，直接在你的裝置上處理", en: "Images are now processed on your device, not uploaded" },
+    description: {
+      zh: "壓縮、縮小和轉檔都在你的手機或電腦上完成，照片不會傳到我們的伺服器，也沒有每小時次數的限制。少數瀏覽器處理不了的照片（例如在 Chrome 開 HEIC），會先問你要不要上傳。輸出格式的預設值也改成幾乎所有網站都能用的 JPEG。",
+      en: "Compressing, resizing, and converting images now happen on your phone or computer. Photos don't reach our server, and there is no hourly limit. If your browser can't process a photo (such as HEIC in Chrome), we ask before uploading. The default output is now JPEG, which works almost everywhere.",
+    },
+  },
+  {
+    date: "2026/12/20",
     category: "improvement",
     version: "aws-v6.5.3",
     title: { zh: "打開就能找到工具、直接上傳", en: "Find the tool and upload right away" },

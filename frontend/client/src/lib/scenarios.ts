@@ -107,10 +107,10 @@ const SOURCE_FREEWAY_REPORT: ScenarioSource = {
   url: "https://wos.hpb.gov.tw/RV",
 };
 
-// 證件類情境共用的提醒（檔案會上傳到伺服器）
+// 證件類情境共用的提醒（圖片在瀏覽器處理，見 lib/localImage.ts）
 const NOTE_ID_PRIVACY: LocalizedText = {
-  zh: "檔案會上傳到我們的伺服器處理，超過 60 分鐘就會刪除。身分證、護照這類敏感證件，請自行斟酌是否使用。",
-  en: "Files are uploaded to our server for processing and deleted after 60 minutes. For sensitive documents such as ID cards or passports, decide for yourself whether to use this tool.",
+  zh: "照片直接在你的裝置上處理，不會上傳到我們的伺服器。如果瀏覽器打不開這張照片（例如在 Chrome 開 HEIC），會先問你要不要上傳，你可以選擇不要。",
+  en: "Photos are processed on your device and not uploaded to our server. If your browser can't open a photo (such as HEIC in Chrome), we ask before uploading, and you can say no.",
 };
 
 // ── 圖片 ─────────────────────────────────────────────────
@@ -501,11 +501,11 @@ export const faqItems: FaqItem[] = [
     question: { zh: "怎麼把照片壓到 5MB 或 600KB 以下？", en: "How do I get a photo under 5MB or 600KB?" },
     answer: [
       {
-        zh: "在「目標檔案大小」填入網站規定的上限，例如 5 MB 或 600 KB，再按「處理」。系統會自動找出不超過這個大小的最高畫質，輸出成 JPEG。",
+        zh: "在「目標檔案大小」填入網站規定的上限，例如 5 MB 或 600 KB，再按「處理」。網站會自動找出不超過這個大小的最高畫質，輸出成 JPEG。",
         en: "Enter the site's limit under Target File Size, such as 5 MB or 600 KB, then click Process. The tool finds the highest quality that fits and saves it as a JPEG.",
       },
       {
-        zh: "目標設得很小時，只降低畫質還不夠，系統會等比例縮小圖片的寬和高。列表會顯示輸出的尺寸；如果網站有最低像素規定，請先確認再上傳。",
+        zh: "目標設得很小時，只降低畫質還不夠，網站會等比例縮小圖片的寬和高。列表會顯示輸出的尺寸；如果網站有最低像素規定，請先確認再上傳。",
         en: "For very small targets, lowering quality isn't enough, so the width and height are scaled down too. The output dimensions are shown in the list — check them if the site has a minimum pixel requirement.",
       },
     ],
@@ -513,15 +513,15 @@ export const faqItems: FaqItem[] = [
   {
     id: "is-id-upload-safe",
     tools: ["image"],
-    question: { zh: "上傳證件照安全嗎？", en: "Is it safe to upload ID photos?" },
+    question: { zh: "證件照會被上傳嗎？", en: "Are my ID photos uploaded?" },
     answer: [
       {
-        zh: "檔案會上傳到我們的伺服器處理，超過 60 分鐘就會刪除，不會另外保存，也不會用在其他用途。",
-        en: "Files are uploaded to our server for processing and deleted after 60 minutes. We don't keep copies or use them for anything else.",
+        zh: "一般不會。照片直接在你的手機或電腦上處理，不會傳到我們的伺服器。",
+        en: "Normally, no. Photos are processed on your phone or computer and never reach our server.",
       },
       {
-        zh: "身分證、護照這類敏感證件，請自行斟酌是否使用。",
-        en: "For sensitive documents such as ID cards or passports, please decide for yourself whether to use this tool.",
+        zh: "有些情況瀏覽器處理不了，例如在 Chrome 開 iPhone 的 HEIC 照片，這時會先問你要不要上傳。同意上傳的話，原始檔轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。",
+        en: "Some photos can't be processed by the browser, such as iPhone HEIC photos in Chrome. We ask before uploading those. If you agree, the original is deleted right after conversion and the converted file within about 90 minutes.",
       },
     ],
   },
