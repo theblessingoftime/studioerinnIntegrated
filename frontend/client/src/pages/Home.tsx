@@ -28,29 +28,33 @@ export default function Home() {
       <Header />
 
       <main className="flex-grow">
-        <section className="bg-white border-b border-slate-200 py-16 md:py-24 relative overflow-hidden">
+        <section className="bg-white border-b border-slate-200 py-6 md:py-12 relative overflow-hidden">
           <div
             className="absolute inset-0 pointer-events-none"
             style={{ backgroundImage: "radial-gradient(#e2e8f0 1px, transparent 1px)", backgroundSize: "32px 32px", opacity: 0.5 }}
           ></div>
           <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div className="max-w-3xl">
-              <span className="bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-semibold rounded-full px-3 py-1 inline-flex items-center mb-6">
+              <span className="bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-semibold rounded-full px-3 py-1 inline-flex items-center mb-3 md:mb-4">
                 {t("供網頁使用者免費使用", "Free · Open to all")}
               </span>
-              <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-slate-900 leading-tight mb-4">
+              <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-slate-900 leading-tight mb-2 md:mb-4">
                 {t(siteInfo.tagline.zh, siteInfo.tagline.en)}
               </h1>
-              <p className="text-lg text-slate-500 mb-10 max-w-2xl leading-relaxed">
+              <p className="text-base md:text-lg text-slate-500 md:mb-6 max-w-2xl leading-relaxed">
                 {t(siteInfo.subtitle.zh, siteInfo.subtitle.en)}
               </p>
 
-              <SearchBar value={search} onChange={setSearch} />
+              {/* 手機先不顯示搜尋框：目前只有三個工具，空間留給工具卡片，
+                  讓第一個畫面就看得到它們。之後工具變多再放回來 */}
+              <div className="hidden md:block">
+                <SearchBar value={search} onChange={setSearch} />
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        <section className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-6">
           {categories.map((category) => {
             const categoryProducts = filteredProducts.filter((p) => p.category === category.id);
             return <CategorySection key={category.id} category={category} products={categoryProducts} />;

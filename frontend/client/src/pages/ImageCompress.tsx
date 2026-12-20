@@ -21,6 +21,7 @@ import { convertMedia, fetchResourceInfo, formatFileSize, formatSizeChange, getM
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioPresets, describeImagePreset } from "@/components/ScenarioPresets";
+import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { imageScenarios } from "@/lib/scenarios";
 import { trackEvent } from "@/lib/analytics";
@@ -265,7 +266,7 @@ export default function ImageCompress() {
             <div>
               <h1 className="text-2xl font-bold text-slate-900 mb-2">{t("圖片壓縮與轉換", "Image Compress & Convert")}</h1>
               <p className="text-slate-500">
-                {t("上傳圖片，伺服器端用 sharp 處理，支援 JPG/PNG/WebP/HEIC，畫質與壓縮率精準可控。", "Upload images for server-side processing with sharp. Supports JPG/PNG/WebP/HEIC with precise quality and compression control.")}
+                {t("把圖片壓小或轉換格式，支援 JPG、PNG、WebP 和 iPhone 的 HEIC。", "Shrink or convert images. Supports JPG, PNG, WebP, and iPhone HEIC photos.")}
               </p>
               <p className={`text-xs mt-2 flex items-center gap-1 ${serverHealthy === false ? "text-red-500" : "text-slate-400"}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${serverHealthy === false ? "bg-red-500" : serverHealthy ? "bg-emerald-500" : "bg-slate-300 animate-pulse"}`} />
@@ -273,7 +274,7 @@ export default function ImageCompress() {
                   ? t("檢查伺服器連線中...", "Checking server connection...")
                   : serverHealthy
                   ? t("伺服器已連線", "Server connected")
-                  : t("伺服器未啟動，請先啟動後端", "Server offline — please start the backend")}
+                  : t("目前連不上伺服器，請稍後再試", "Can't reach the server right now. Please try again later.")}
               </p>
               {maxFileSizeMB !== null && (
                 <p className="text-xs text-slate-400 mt-1">
@@ -419,6 +420,8 @@ export default function ImageCompress() {
                   className="hidden"
                 />
               </div>
+
+              <FileRetentionNote />
 
               {images.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">

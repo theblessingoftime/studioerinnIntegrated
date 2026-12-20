@@ -46,7 +46,7 @@ export function getMediaErrorMessage(
     return fallback;
   }
   if (err.message === "SERVER_UNREACHABLE") {
-    return t("無法連線到伺服器，請確認後端是否已啟動", "Can't reach the server. Make sure the backend is running.");
+    return t("目前連不上伺服器，請檢查網路或稍後再試", "Can't reach the server. Check your connection or try again later.");
   }
   // INVALID_RESPONSE 與「HTTP 500」這類是前端自己產生的代碼，不是給使用者看的句子
   if (err.message === "INVALID_RESPONSE" || err.message.startsWith("HTTP ")) {

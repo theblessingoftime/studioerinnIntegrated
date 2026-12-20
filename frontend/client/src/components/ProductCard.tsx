@@ -21,21 +21,21 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <Link href={product.url} className="block group h-full">
-      <div className="bg-white border border-slate-200 rounded-lg p-5 h-full flex flex-col transition-all duration-150 hover:shadow-md hover:border-indigo-200 hover:-translate-y-px">
-        <div className="flex items-center space-x-3 mb-4">
+      <div className="bg-white border border-slate-200 rounded-lg p-4 md:p-5 h-full flex flex-col transition-all duration-150 hover:shadow-md hover:border-indigo-200 hover:-translate-y-px">
+        <div className="flex items-center space-x-3 mb-2 md:mb-4">
           <div className="w-10 h-10 shrink-0 bg-indigo-50 rounded-lg flex items-center justify-center">
             <IconComponent className="w-5 h-5 text-indigo-600" />
           </div>
-          <h3 className="text-sm font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors">
+          <h3 className="text-base font-semibold text-slate-900 group-hover:text-indigo-600 transition-colors">
             {t(product.title.zh, product.title.en)}
           </h3>
         </div>
 
-        <p className="text-sm text-slate-500 leading-relaxed mb-6 flex-grow">
+        <p className="text-sm text-slate-500 leading-relaxed md:mb-6 flex-grow">
           {t(product.description.zh, product.description.en)}
         </p>
 
-        <div className="flex flex-wrap gap-2 mt-auto">
+        <div className="hidden md:flex flex-wrap gap-2 mt-auto">
           {product.tags.map((tag, i) => (
             <span
               key={i}

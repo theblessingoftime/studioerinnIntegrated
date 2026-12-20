@@ -24,7 +24,7 @@ export const products: Product[] = [
   {
     id: "image-compress", slug: "image-compress",
     title: { zh: "圖片壓縮與轉換", en: "Image Compress & Convert" },
-    description: { zh: "上傳圖片，伺服器端用 sharp 處理，調整品質、解析度與格式（JPG/PNG/WebP），支援 HEIC 上傳自動轉檔。", en: "Upload images for server-side processing with sharp. Adjust quality, resolution, and format (JPG/PNG/WebP), with automatic HEIC conversion support." },
+    description: { zh: "把圖片壓小，或轉成 JPG、PNG、WebP，也能壓到指定大小。iPhone 的 HEIC 照片也可以。", en: "Shrink images or convert them to JPG, PNG, or WebP, even down to a target file size. iPhone HEIC photos work too." },
     tags: [{ zh: "圖片", en: "Image" }, { zh: "壓縮", en: "Compress" }, { zh: "HEIC", en: "HEIC" }],
     category: "media-tools", icon: "ImageDown", url: "/compress",
     features: [{ zh: "格式轉換", en: "Format conversion" }, { zh: "品質調整", en: "Quality control" }, { zh: "HEIC 支援", en: "HEIC support" }],
@@ -32,7 +32,7 @@ export const products: Product[] = [
   {
     id: "music-converter", slug: "music-converter",
     title: { zh: "音樂格式轉換", en: "Music Converter" },
-    description: { zh: "支援 MP3、AAC、ALAC、WAV、FLAC 等格式互轉，透過伺服器端 ffmpeg 處理，保留音質、快速轉出。", en: "Convert between MP3, AAC, ALAC, WAV, FLAC, and more. Server-side ffmpeg processing preserves quality and converts quickly." },
+    description: { zh: "MP3、AAC、ALAC、WAV、FLAC 等格式互轉，可以自己選音質。", en: "Convert between MP3, AAC, ALAC, WAV, FLAC, and more, at the quality you choose." },
     tags: [{ zh: "音樂", en: "Music" }, { zh: "格式轉換", en: "Format" }, { zh: "MP3/FLAC", en: "MP3/FLAC" }],
     category: "media-tools", icon: "Music", url: "/music",
     features: [{ zh: "多格式支援", en: "Multi-format" }, { zh: "音質保留", en: "Quality preserved" }, { zh: "伺服器處理", en: "Server processing" }],
@@ -40,7 +40,7 @@ export const products: Product[] = [
   {
     id: "video-converter", slug: "video-converter",
     title: { zh: "影片格式轉換", en: "Video Converter" },
-    description: { zh: "上傳影片，壓縮並轉換成 MP4、WebM、MOV、AVI 或 WMV，由伺服器端 ffmpeg 處理後直接下載。", en: "Upload videos, compress and convert to MP4, WebM, MOV, AVI, or WMV, processed server-side with ffmpeg." },
+    description: { zh: "把影片壓小，或轉成 MP4、WebM、MOV、AVI、WMV，轉好就能下載。", en: "Shrink videos or convert them to MP4, WebM, MOV, AVI, or WMV, ready to download." },
     tags: [{ zh: "影片", en: "Video" }, { zh: "格式轉換", en: "Format" }, { zh: "MP4/WebM", en: "MP4/WebM" }],
     category: "media-tools", icon: "Video", url: "/video",
     features: [{ zh: "畫質調整", en: "Quality control" }, { zh: "尺寸縮放", en: "Resize" }, { zh: "伺服器處理", en: "Server processing" }],

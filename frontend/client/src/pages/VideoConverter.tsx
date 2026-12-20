@@ -19,6 +19,7 @@ import {
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioPresets, describeVideoPreset } from "@/components/ScenarioPresets";
+import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { videoScenarios } from "@/lib/scenarios";
 import { trackEvent } from "@/lib/analytics";
@@ -283,7 +284,7 @@ export default function VideoConverter() {
             <div>
               <h1 className="text-2xl font-bold text-slate-900 mb-2">{t("影片格式轉換", "Video Converter")}</h1>
               <p className="text-slate-500">
-                {t("伺服器端 ffmpeg 壓縮與格式轉換，支援 MP4、WebM、MOV、AVI、WMV。", "Server-side ffmpeg compression and format conversion, supporting MP4, WebM, MOV, AVI, and WMV.")}
+                {t("把影片壓小，或轉成 MP4、WebM、MOV、AVI、WMV。", "Shrink videos or convert them to MP4, WebM, MOV, AVI, or WMV.")}
               </p>
             </div>
           </div>
@@ -402,8 +403,8 @@ export default function VideoConverter() {
                         <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} className="py-2" />
                         <p className="text-xs text-slate-400 mt-1.5">
                           {t(
-                            "固定品質模式（CRF），數值越高畫質越好；位元率由 ffmpeg 依畫面內容自動決定，不用另外操心。",
-                            "Fixed-quality mode (CRF) — higher means better quality; bitrate is automatically decided by ffmpeg based on content, no manual tuning needed."
+                            "數值越高畫質越好，檔案也越大。其他細節會依影片內容自動調整，不用另外設定。",
+                            "Higher means better quality and a larger file. Everything else adjusts automatically to the video."
                           )}
                         </p>
                       </div>
@@ -466,6 +467,8 @@ export default function VideoConverter() {
                   className="hidden"
                 />
               </div>
+
+              <FileRetentionNote />
 
               {files.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">

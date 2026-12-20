@@ -11,6 +11,7 @@ import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, 
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioPresets, describeMusicPreset } from "@/components/ScenarioPresets";
+import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { musicScenarios } from "@/lib/scenarios";
 import { trackEvent } from "@/lib/analytics";
@@ -186,7 +187,7 @@ export default function MusicConverter() {
             <div>
               <h1 className="text-2xl font-bold text-slate-900 mb-2">{t("音樂格式轉換", "Music Converter")}</h1>
               <p className="text-slate-500">
-                {t("伺服器端 ffmpeg 高速轉換，支援多種音訊格式互轉。", "High-speed server-side ffmpeg conversion, supporting various audio formats.")}
+                {t("MP3、AAC、ALAC、WAV、FLAC 等格式互轉，可以自己選音質。", "Convert between MP3, AAC, ALAC, WAV, FLAC, and more, at the quality you choose.")}
               </p>
             </div>
           </div>
@@ -282,6 +283,8 @@ export default function MusicConverter() {
                   className="hidden"
                 />
               </div>
+
+              <FileRetentionNote />
 
               {files.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">

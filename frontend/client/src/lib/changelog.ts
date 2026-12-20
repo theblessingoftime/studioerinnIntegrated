@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/20",
+    category: "improvement",
+    version: "aws-v6.5.3",
+    title: { zh: "首頁更快找到工具，說明也更好懂", en: "Tools are easier to find, with clearer descriptions" },
+    description: {
+      zh: "用手機打開首頁，第一個畫面就能看到三個工具。工具說明改成白話，上傳框下面也直接寫出檔案什麼時候會刪除。",
+      en: "On phones, all three tools now show on the first screen. Descriptions use plain language, and the upload area tells you when your files are deleted.",
+    },
+  },
+  {
     date: "2026/12/19",
     category: "improvement",
     version: "aws-v6.5.1",

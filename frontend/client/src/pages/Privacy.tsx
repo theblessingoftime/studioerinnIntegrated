@@ -47,7 +47,7 @@ export default function Privacy() {
 
         <article className="prose prose-slate max-w-none">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("隱私權政策", "Privacy Policy")}</h1>
-          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 17 日", "Last updated: December 17, 2026")}</p>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 20 日", "Last updated: December 20, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
@@ -56,7 +56,7 @@ export default function Privacy() {
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("一、你上傳的檔案", "1. Files you upload")}</h2>
             <p>
-              {t("轉檔在伺服器上處理，所以你的檔案會暫存在我們位於 AWS 東京區域的主機。原始檔案與轉換後的檔案，會在上傳後超過 60 分鐘時自動刪除（系統每 30 分鐘檢查一次，因此最長約保留 90 分鐘）。檔案只用來完成你要求的轉檔，不會另作他用，也不會提供給第三方。", "Conversions are processed on the server, so your files are temporarily stored on our host in the AWS Tokyo region. Original and converted files are automatically deleted once they are more than 60 minutes old (the system checks every 30 minutes, so files are kept for about 90 minutes at most). Files are used only to complete the conversion you requested; they are not used for any other purpose or shared with third parties.")}
+              {t("轉檔在伺服器上處理，所以你的檔案會暫存在我們位於 AWS 東京區域的主機。原始檔案在轉檔結束後就會刪除；轉換後的檔案會留著讓你下載，超過 60 分鐘時自動刪除（系統每 30 分鐘檢查一次，因此最長約保留 90 分鐘）。檔案只用來完成你要求的轉檔，不會另作他用，也不會提供給第三方。", "Conversions are processed on the server, so your files are temporarily stored on our host in the AWS Tokyo region. The original file is deleted as soon as the conversion ends. The converted file is kept so you can download it, and is automatically deleted once it is more than 60 minutes old (the system checks every 30 minutes, so it is kept for about 90 minutes at most). Files are used only to complete the conversion you requested; they are not used for any other purpose or shared with third parties.")}
             </p>
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("二、伺服器紀錄", "2. Server logs")}</h2>
