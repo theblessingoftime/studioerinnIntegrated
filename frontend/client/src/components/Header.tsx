@@ -10,6 +10,11 @@ export function Header() {
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  let menuLabel = t("打開選單", "Open menu");
+  if (menuOpen) {
+    menuLabel = t("關閉選單", "Close menu");
+  }
+
   return (
     <header className="sticky top-0 z-50 w-full bg-white border-b border-slate-200">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -61,6 +66,8 @@ export function Header() {
             </button>
             <button
               onClick={() => setMenuOpen(!menuOpen)}
+              aria-label={menuLabel}
+              aria-expanded={menuOpen}
               className="p-2 -mr-2 text-slate-500 hover:bg-slate-50 rounded-md"
             >
               {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}

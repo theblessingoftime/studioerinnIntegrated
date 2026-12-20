@@ -7,6 +7,17 @@ const { createOutputFile, buildConvertResult } = require('../utils/outputFile');
 const { cleanupTemp } = require('../utils/fileCleanup');
 const abortOnClose = require('../utils/abortOnClose');
 const videoService = require('../services/videoService');
+const {
+  TARGET_SIZE_MIN_KB,
+  TARGET_SIZE_MAX_KB,
+  TARGET_SIZE_FORMAT,
+  MIN_TOTAL_KBPS,
+} = require('../services/videoTargetPlan');
+
+// 1500 KB → 「1.5 MB」，無條件進位：寧可請使用者多填一點，也不要填了還是做不到
+function formatMB(sizeKB) {
+  return `${Math.ceil(sizeKB / 100) / 10} MB`;
+}
 
 // GET /videos/health
 // 順便回傳前端需要預先檢查的上限，讓前端顯示的數字永遠跟 .env 同步。
@@ -18,6 +29,8 @@ function getHealth(req, res) {
       service: 'video-converter',
       max_file_size_mb: config.get('limits.videoMaxMB'),
       webm_max_duration_sec: config.get('limits.webmMaxDurationSec'),
+      // 壓到指定大小時，影片每秒最少需要的位元率：前端用來先擋下明顯做不到的目標
+      target_min_kbps: MIN_TOTAL_KBPS,
     },
   });
 }
@@ -52,6 +65,19 @@ async function postProcess(req, res, next) {
       return next(appError(400, 'maxWidth 必須是正整數'));
     }
 
+    // 選填。有填就改成「壓到指定大小」：品質與解析度由程式決定，忽略 quality 欄位
+    const targetSizeKB = parseOptionalPositiveInteger(req.body.targetSizeKB);
+    if (
+      targetSizeKB === null ||
+      (targetSizeKB && targetSizeKB < TARGET_SIZE_MIN_KB) ||
+      targetSizeKB > TARGET_SIZE_MAX_KB
+    ) {
+      return next(appError(400, '目標檔案大小請輸入 0.5 MB 到 200 MB 之間'));
+    }
+    if (targetSizeKB && format !== TARGET_SIZE_FORMAT) {
+      return next(appError(400, '指定目標檔案大小時，輸出格式只支援 MP4'));
+    }
+
     // 用 ffprobe 檢查「實際內容」，不相信副檔名和 mimetype（擋下偽裝成影片的 HLS 播放清單等）
     const metadata = await videoService.probeVideo(file.filepath);
     if (metadata && metadata.blockedCodec) {
@@ -67,18 +93,42 @@ async function postProcess(req, res, next) {
       return next(appError(400, `轉成 WebM 的影片長度請在 ${webmMaxDurationSec} 秒以內，較長的影片建議轉成 MP4`));
     }
 
+    // 先算做不做得到，做不到就直接告訴使用者最少要填多少，不用等轉檔
+    if (targetSizeKB) {
+      const minTargetKB = videoService.getMinTargetKB(metadata);
+      if (minTargetKB === null) {
+        return next(appError(400, '讀不到這支影片的長度，沒辦法壓到指定大小，請改用「壓縮品質」'));
+      }
+      if (targetSizeKB < minTargetKB) {
+        return next(appError(400, `這支影片太長，至少要 ${formatMB(minTargetKB)} 才看得清楚，請把目標檔案大小調高，或先把影片剪短`));
+      }
+    }
+
     const { outputFilename, outputPath } = createOutputFile(format);
     let result;
     try {
-      const { qualityNote } = await videoService.convertVideo({
-        inputPath: file.filepath,
-        outputPath,
-        format,
-        quality,
-        maxWidth,
-        metadata,
-        signal,
-      });
+      let converted;
+      if (targetSizeKB) {
+        converted = await videoService.convertVideoToTargetSize({
+          inputPath: file.filepath,
+          outputPath,
+          targetSizeKB,
+          maxWidth,
+          metadata,
+          originalSize: file.size,
+          signal,
+        });
+      } else {
+        converted = await videoService.convertVideo({
+          inputPath: file.filepath,
+          outputPath,
+          format,
+          quality,
+          maxWidth,
+          metadata,
+          signal,
+        });
+      }
       result = {
         ...buildConvertResult({
           outputFilename,
@@ -87,8 +137,16 @@ async function postProcess(req, res, next) {
           format,
           mediaType: 'video',
         }),
-        quality_note: qualityNote, // 這次轉檔實際套用的品質參數說明
+        quality_note: converted.qualityNote, // 這次轉檔實際套用的品質參數說明
       };
+      // 解析度是程式決定的，要告訴使用者有沒有被縮小
+      if (targetSizeKB) {
+        result.output_width = converted.width;
+        result.output_height = converted.height;
+        const source = videoService.getDisplaySize(metadata);
+        result.source_width = source.width;
+        result.source_height = source.height;
+      }
     } catch (err) {
       if (signal.aborted) {
         // 使用者已經離開，ffmpeg 是我們主動停掉的，不需要回應也不算錯誤
@@ -96,6 +154,9 @@ async function postProcess(req, res, next) {
         return;
       }
       console.error('[ffmpeg error]', err.message);
+      if (videoService.isTargetSizeError(err)) {
+        return next(appError(400, '這支影片壓不到指定的大小，請把目標檔案大小調高一點'));
+      }
       return next(appError(500, '影片處理失敗，請稍後再試'));
     }
 

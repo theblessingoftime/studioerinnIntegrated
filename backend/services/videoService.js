@@ -1,7 +1,9 @@
 // 影片轉檔的商業邏輯：支援哪些格式、quality 怎麼換算成 ffmpeg 參數、怎麼呼叫 ffmpeg。
 // service 不碰 req / res，也不決定 HTTP 狀態碼
+const fs = require('node:fs');
 const config = require('../config');
 const { createCommand, runCommand, probe, hasAllowedContainer, findStream } = require('../utils/ffmpeg');
+const targetPlan = require('./videoTargetPlan');
 
 // 支援輸入：MP4、MOV、WebM、AVI、MKV、WMV
 const ALLOWED_MIME_TYPES = [
@@ -26,6 +28,11 @@ const ALLOWED_FORMATS = ['mp4', 'webm', 'mov', 'avi', 'wmv'];
 
 // 每個檔案 10 分鐘逾時保護（實測 60 秒的 1080p 轉 MP4，60 秒逾時會被砍斷）
 const PROCESS_TIMEOUT_MS = 10 * 60 * 1000;
+
+// 壓到指定大小時，結果超過目標就調低位元率重做，最多做幾次
+const TARGET_MAX_ATTEMPTS = 3;
+// 壓到指定大小時的最高畫質。內容簡單的影片用這個畫質就會小於目標，不用硬塞到目標大小
+const TARGET_CRF = 20;
 
 // 讀不到來源影片資訊時的保守預設值
 const DEFAULT_VIDEO_INFO = { width: 1280, height: 720, fps: 30, durationSec: 0 };
@@ -136,7 +143,7 @@ function applyBitrateFormat(command, { format, quality, maxWidth, videoInfo }) {
 // 依輸出格式設定編碼器，回傳這次套用的品質說明（qualityNote）
 function applyFormat(command, options) {
   const { format, quality, maxWidth, videoInfo } = options;
-  const crfNote = '（固定品質模式，位元率由 ffmpeg 依畫面內容自動決定）';
+  const crfNote = '（固定品質模式，位元率依畫面內容自動調整）';
 
   if (format === 'webm') {
     const crf = qualityToCrf(quality, format);
@@ -159,7 +166,9 @@ function applyFormat(command, options) {
     command
       .videoCodec('libx264')
       .audioCodec('aac')
-      .outputOptions([`-crf ${crf}`, '-preset veryfast', '-movflags +faststart']);
+      // -pix_fmt yuv420p：iPhone 的 HDR 影片是 10-bit，不指定的話輸出也會是 10-bit 的 H.264，
+      // 很多電腦、電視和瀏覽器播不出來
+      .outputOptions([`-crf ${crf}`, '-preset veryfast', '-pix_fmt yuv420p', '-movflags +faststart']);
     return `CRF ${crf}${crfNote}`;
   }
   if (format === 'avi' || format === 'wmv') {
@@ -191,6 +200,126 @@ async function convertVideo({ inputPath, outputPath, format, quality, maxWidth, 
   return { qualityNote };
 }
 
+// 手機直拍的影片，存的常常是橫的畫面，再加一個「請轉 90 度」的標記。
+// ffmpeg 轉檔時會自動轉正，所以計算尺寸時寬高要對調
+function getDisplaySize(metadata) {
+  const { width, height } = getVideoInfo(metadata);
+  const videoStream = findStream(metadata, 'video');
+  // 新版 ffprobe 寫在 rotation，舊版寫在 tags.rotate（fluent-ffmpeg 會把 rotation 放在串流的最外層）
+  let rotation = 0;
+  if (videoStream && videoStream.rotation !== undefined) {
+    rotation = Number(videoStream.rotation) || 0;
+  } else if (videoStream && videoStream.tags && videoStream.tags.rotate) {
+    rotation = Number(videoStream.tags.rotate) || 0;
+  }
+  if (Math.abs(rotation) % 180 === 90) {
+    return { width: height, height: width };
+  }
+  return { width, height };
+}
+
+// 最小可以壓到多少 KB；讀不到影片長度時回傳 null
+function getMinTargetKB(metadata) {
+  const { durationSec } = getVideoInfo(metadata);
+  if (!durationSec) {
+    return null;
+  }
+  return targetPlan.getMinTargetKB(durationSec, findStream(metadata, 'audio') !== null);
+}
+
+function createTargetError() {
+  const err = new Error('cannot reach target size');
+  err.code = 'TARGET_SIZE_UNREACHABLE';
+  return err;
+}
+
+function isTargetSizeError(err) {
+  return Boolean(err) && err.code === 'TARGET_SIZE_UNREACHABLE';
+}
+
+// 壓到 targetSizeKB 以下，寫入 outputPath，回傳 { qualityNote, width, height }。
+//
+// 為什麼用「CRF＋位元率上限」，不用常見的 two-pass：two-pass 要完整編碼兩次，2 vCPU 的主機太慢。
+// 加上 -maxrate／-bufsize 後，平均位元率不會超過上限，通常做一次就會小於目標；
+// 少數超過時再依比例調低重做。所有嘗試合計不能超過 PROCESS_TIMEOUT_MS
+async function convertVideoToTargetSize({ inputPath, outputPath, targetSizeKB, maxWidth, metadata, originalSize, signal }) {
+  const { fps, durationSec } = getVideoInfo(metadata);
+  const { width, height } = getDisplaySize(metadata);
+  const targetBytes = targetSizeKB * targetPlan.BYTES_PER_KB;
+  // 原檔比目標小時，也不要比原檔大，免得越「壓」越大
+  let budgetBytes = Math.min(targetBytes, originalSize);
+  const limitBytes = targetBytes;
+  const deadline = Date.now() + PROCESS_TIMEOUT_MS;
+
+  for (let attempt = 1; attempt <= TARGET_MAX_ATTEMPTS; attempt += 1) {
+    let plan = targetPlan.planTargetEncode({
+      targetBytes: budgetBytes,
+      durationSec,
+      width,
+      height,
+      fps,
+      hasAudio: findStream(metadata, 'audio') !== null,
+      maxWidth,
+    });
+    // 原檔本來就很小，照原檔大小算不出來時，改用使用者指定的目標
+    if (!plan && attempt === 1 && budgetBytes < targetBytes) {
+      budgetBytes = targetBytes;
+      plan = targetPlan.planTargetEncode({
+        targetBytes,
+        durationSec,
+        width,
+        height,
+        fps,
+        hasAudio: findStream(metadata, 'audio') !== null,
+        maxWidth,
+      });
+    }
+    if (!plan) {
+      throw createTargetError();
+    }
+
+    const command = createCommand(inputPath);
+    const filters = [`scale=trunc(iw*${plan.scale}/2)*2:trunc(ih*${plan.scale}/2)*2`];
+    if (plan.fps) {
+      filters.unshift(`fps=${plan.fps}`);
+    }
+    command
+      .videoFilters(filters)
+      .videoCodec('libx264')
+      .outputOptions([
+        `-crf ${TARGET_CRF}`,
+        `-maxrate ${plan.videoKbps}k`,
+        `-bufsize ${plan.bufferKbits}k`,
+        '-preset veryfast',
+        '-pix_fmt yuv420p',
+        '-movflags +faststart',
+        '-sn',
+        '-dn',
+      ]);
+    if (plan.audio) {
+      command
+        .audioCodec('aac')
+        .outputOptions([`-b:a ${plan.audio.audioKbps}k`, `-ac ${plan.audio.channels}`]);
+    } else {
+      command.noAudio();
+    }
+    await runCommand(command, outputPath, { timeoutMs: Math.max(1, deadline - Date.now()), signal });
+
+    const outputSize = (await fs.promises.stat(outputPath)).size;
+    if (outputSize <= limitBytes) {
+      const output = getVideoInfo(await probe(outputPath));
+      return {
+        qualityNote: `解析度 ${output.width}x${output.height}，影像位元率上限 ${plan.videoKbps}kbps`,
+        width: output.width,
+        height: output.height,
+      };
+    }
+    // 依超過的比例調低，再多扣 3% 留餘裕
+    budgetBytes = Math.floor(budgetBytes * (limitBytes / outputSize) * 0.97);
+  }
+  throw createTargetError();
+}
+
 module.exports = {
   ALLOWED_MIME_TYPES,
   ALLOWED_EXTENSIONS,
@@ -198,5 +327,9 @@ module.exports = {
   probeVideo,
   isSupportedVideo,
   getVideoInfo,
+  getDisplaySize,
+  getMinTargetKB,
   convertVideo,
+  convertVideoToTargetSize,
+  isTargetSizeError,
 };

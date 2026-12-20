@@ -5,16 +5,17 @@ import { Footer } from "@/components/Footer";
 import { Music, Upload, Download, X, Settings2, AlertCircle, ChevronRight, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload, type ZipDownloadItem } from "@/lib/mediaApi";
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioJumpLink, ScenarioPresets, describeMusicPreset, getWorkspaceId } from "@/components/ScenarioPresets";
+import { UploadDropzone } from "@/components/UploadDropzone";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { musicScenarios } from "@/lib/scenarios";
-import { trackEvent } from "@/lib/analytics";
+import { getFailReason, trackEvent } from "@/lib/analytics";
+import { pickText, type LocalizedText } from "@/lib/i18n";
 
 type OutputFormat = "mp3" | "aac" | "alac" | "wav" | "flac";
 const LOSSLESS: OutputFormat[] = ["alac", "wav", "flac"];
@@ -30,6 +31,24 @@ interface MusicFile {
   outputSize?: number;
   errorMessage?: string;
 }
+
+// 音質選單。只放 MP3 的標準位元率：MP3 沒有 272 kbps 這種規格，
+// 以前用滑桿選到中間的數字時，實際輸出會變成最接近的標準值，跟畫面顯示的不一樣。
+// quality 是後端 API 的參數（1～100），後端 audioService 的 qualityToBitrate 會換算成左邊的 kbps
+const BITRATE_OPTIONS: { kbps: number; quality: number; label: LocalizedText }[] = [
+  { kbps: 320, quality: 100, label: { zh: "最高音質，適合車用音響、喇叭", en: "Highest quality, for car stereos and speakers" } },
+  { kbps: 256, quality: 75, label: { zh: "高音質，適合平常聽音樂", en: "High quality, for everyday listening" } },
+  { kbps: 192, quality: 50, label: { zh: "適合傳給朋友、有配樂的節目", en: "For sharing, or shows with music" } },
+  { kbps: 128, quality: 25, label: { zh: "適合 Podcast、有聲書", en: "For podcasts and audiobooks" } },
+  { kbps: 96, quality: 13, label: { zh: "檔案最小，適合純人聲", en: "Smallest file, for voice only" } },
+];
+const DEFAULT_QUALITY = 75;
+
+const TEXT = {
+  bitrate: { zh: "音質（kbps）", en: "Quality (kbps)" },
+  bitrateHint: { zh: "不知道怎麼選？看下方常見問題「kbps 要選多少？」", en: "Not sure? See \"Which kbps should I choose?\" in the FAQ below." },
+  lossless: { zh: "這個格式是無損的，會完整保留音質，不用選 kbps。", en: "This format is lossless and keeps full quality, so there's no kbps to choose." },
+} satisfies Record<string, LocalizedText>;
 
 // format(轉檔格式代碼) → 實際檔案副檔名。
 // 重點：aac、alac 都是「編碼方式」，不是檔案容器格式，實際存放的容器都是 m4a
@@ -61,12 +80,10 @@ function getOutputFilename(file: MusicFile): string | null {
 }
 
 export default function MusicConverter() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [files, setFiles] = useState<MusicFile[]>([]);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("aac");
-  const [quality, setQuality] = useState(80);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
 
   useEffect(() => {
@@ -102,6 +119,7 @@ export default function MusicConverter() {
     if (!fileData || fileData.status === "processing" || fileData.status === "done") return;
 
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "processing" } : f)));
+    trackEvent("convert_start", { tool: "music", output_format: outputFormat });
 
     try {
       const result = await convertMedia("/audio/process", "audio", fileData.file, {
@@ -128,6 +146,7 @@ export default function MusicConverter() {
     } catch (err) {
       // 後端回傳的原因（例如檔案太大、請求太頻繁）直接顯示，使用者才知道下一步怎麼做
       const message = getMediaErrorMessage(err, t, t("轉換失敗", "Conversion failed"));
+      trackEvent("convert_fail", { tool: "music", output_format: outputFormat, fail_reason: getFailReason(err) });
       setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: message } : f)));
       toast.error(message);
     }
@@ -203,8 +222,9 @@ export default function MusicConverter() {
 
                 <div className="space-y-6">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
+                    <label htmlFor="output-format" className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
                     <select
+                      id="output-format"
                       value={outputFormat}
                       onChange={(e) => setOutputFormat(e.target.value as OutputFormat)}
                       className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
@@ -218,16 +238,31 @@ export default function MusicConverter() {
                   </div>
 
                   <div>
-                    <div className="flex justify-between items-center mb-1.5">
-                      <label className="block text-sm font-medium text-slate-700">{t("音質 / 位元率", "Quality / Bitrate")}</label>
-                      <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
-                    </div>
-                    <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} disabled={isLossless} className="py-2" />
-                    <p className="text-xs text-slate-400 mt-1.5">
-                      {isLossless
-                        ? t("此格式為無損，音質不受品質參數影響。", "This format is lossless — quality has no effect.")
-                        : t("64kbps ~ 320kbps，數值越高音質越好。", "64kbps ~ 320kbps — higher means better quality.")}
-                    </p>
+                    {isLossless ? (
+                      <p className="text-sm text-slate-500">{pickText(TEXT.lossless, lang)}</p>
+                    ) : (
+                      <>
+                        <label htmlFor="bitrate" className="block text-sm font-medium text-slate-700 mb-1.5">
+                          {pickText(TEXT.bitrate, lang)}
+                        </label>
+                        <select
+                          id="bitrate"
+                          value={quality}
+                          onChange={(e) => setQuality(Number(e.target.value))}
+                          aria-describedby="bitrate-hint"
+                          className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                        >
+                          {BITRATE_OPTIONS.map((option) => (
+                            <option key={option.kbps} value={option.quality}>
+                              {`${option.kbps} kbps｜${pickText(option.label, lang)}`}
+                            </option>
+                          ))}
+                        </select>
+                        <p id="bitrate-hint" className="text-xs text-slate-400 mt-1.5">
+                          {pickText(TEXT.bitrateHint, lang)}
+                        </p>
+                      </>
+                    )}
                     <p className="text-xs text-slate-400 mt-1">
                       {t(
                         "音質上限取決於原始檔案本身——例如上傳一個 128kbps 的 MP3，就算選 320kbps，也無法還原成 320kbps 該有的音質，只會讓檔案變大。",
@@ -240,43 +275,16 @@ export default function MusicConverter() {
             </div>
 
             <div className="order-1 lg:order-2 lg:col-span-2 space-y-6">
-              <div
-                className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
-                  isDragging ? "border-indigo-400 bg-indigo-50/50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-slate-50"
-                }`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  handleFiles(e.dataTransfer.files);
-                }}
-                onClick={() => fileInputRef.current?.click()}
+              <UploadDropzone
+                title={t("點擊或拖曳音樂至此", "Click or drag audio here")}
+                accept="audio/*,.mp3,.wav,.ogg,.flac,.aac,.m4a,.alac"
+                onFiles={handleFiles}
               >
-                <div className="w-14 h-14 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Upload className="w-6 h-6" />
-                </div>
-                <h3 className="text-lg font-medium text-slate-900 mb-1">{t("點擊或拖曳音樂至此", "Click or drag audio here")}</h3>
                 <p className="text-sm text-slate-500">
                   {t("支援 MP3, WAV, FLAC 等格式", "Supports MP3, WAV, FLAC, etc.")}
                   {maxFileSizeMB !== null && t(`，單檔最大 ${maxFileSizeMB} MB`, `, up to ${maxFileSizeMB} MB per file`)}
                 </p>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={(e) => {
-                    handleFiles(e.target.files);
-                    // 清空選擇：不清的話，刪除後再選同一個檔案，瀏覽器不會觸發 change
-                    e.target.value = "";
-                  }}
-                  multiple
-                  accept="audio/*,.mp3,.wav,.ogg,.flac,.aac,.m4a,.alac"
-                  className="hidden"
-                />
-              </div>
+              </UploadDropzone>
 
               <div className="space-y-2">
                 <FileRetentionNote tool="music" />
@@ -395,6 +403,7 @@ export default function MusicConverter() {
                           )}
 
                           <button
+                            aria-label={t(`移除 ${file.file.name}`, `Remove ${file.file.name}`)}
                             onClick={() => removeFile(file.id)}
                             className="p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded-md transition-colors"
                           >

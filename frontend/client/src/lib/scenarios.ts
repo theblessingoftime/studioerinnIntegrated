@@ -32,6 +32,8 @@ export type ImagePreset = {
 
 export type MusicPreset = {
   outputFormat: "mp3" | "aac" | "alac" | "wav" | "flac";
+  // 只能填音樂頁選單裡有的值：100＝320kbps、75＝256、50＝192、25＝128、13＝96。
+  // 無損格式用不到，填預設的 75，使用者之後改選 MP3 時選單才有對應的選項
   quality: number;
 };
 
@@ -58,6 +60,107 @@ export type FaqItem = {
   tools: ToolKey[];
   question: LocalizedText;
   answer: LocalizedText[];
+  // 需要逐項對照時使用，顯示在 answer 下面
+  guide?: FaqGuide;
+};
+
+export type FaqGuide = {
+  items: { title: LocalizedText; rows: { label: LocalizedText; value: LocalizedText }[] }[];
+  note: LocalizedText;
+  sources: ScenarioSource[];
+};
+
+// ── 「kbps 要選多少？」的對照內容 ──────────────────────────
+// 平台的數字來自下方的官方來源（2026/12/20 查證）。平台會調整音質，改的時候要一起更新查證日期
+
+const GUIDE_LABEL = {
+  situation: { zh: "使用情境", en: "When" },
+  format: { zh: "建議格式", en: "Format" },
+  purpose: { zh: "適合的用途", en: "Good for" },
+  similar: { zh: "音質相當於", en: "Similar to" },
+} satisfies Record<string, LocalizedText>;
+
+type BitrateGuideRow = {
+  title: LocalizedText;
+  situation: LocalizedText;
+  format: string;
+  purpose: LocalizedText;
+  // 沒有查到對應的平台時不填
+  similar?: LocalizedText;
+};
+
+const BITRATE_GUIDE_ROWS: BitrateGuideRow[] = [
+  {
+    title: { zh: "320 kbps", en: "320 kbps" },
+    situation: { zh: "車用音響、喇叭、派對播放", en: "Car stereos, speakers, parties" },
+    format: "MP3",
+    purpose: { zh: "想要 MP3 的最高音質", en: "The best quality MP3 can offer" },
+    similar: { zh: "Spotify 付費版最高的有損音質（約 320 kbps）", en: "Spotify Premium's top lossy setting (about 320 kbps)" },
+  },
+  {
+    title: { zh: "256 kbps（預設）", en: "256 kbps (default)" },
+    situation: { zh: "平常用耳機聽歌", en: "Everyday listening with headphones" },
+    format: "AAC、MP3",
+    purpose: { zh: "音質好，檔案也不會太大", en: "Good quality without a large file" },
+    similar: { zh: "YouTube Music 的高音質設定（最高 256 kbps）", en: "YouTube Music's High setting (up to 256 kbps)" },
+  },
+  {
+    title: { zh: "192 kbps", en: "192 kbps" },
+    situation: { zh: "傳歌給朋友、有配樂的節目", en: "Sharing songs, shows with background music" },
+    format: "MP3",
+    purpose: { zh: "省空間，聽歌也夠用", en: "Saves space and still sounds fine for music" },
+  },
+  {
+    title: { zh: "128 kbps", en: "128 kbps" },
+    situation: { zh: "Podcast、有聲書、背景音樂", en: "Podcasts, audiobooks, background music" },
+    format: "AAC、MP3",
+    purpose: { zh: "人聲清楚、檔案小", en: "Clear voices in a small file" },
+    similar: { zh: "YouTube Music 的預設音質（最高 128 kbps）", en: "YouTube Music's default setting (up to 128 kbps)" },
+  },
+  {
+    title: { zh: "96 kbps", en: "96 kbps" },
+    situation: { zh: "純人聲、錄音", en: "Voice-only recordings" },
+    format: "AAC",
+    purpose: { zh: "想要檔案最小", en: "The smallest file" },
+    similar: { zh: "Spotify 的一般音質（約 96 kbps）", en: "Spotify's Normal setting (about 96 kbps)" },
+  },
+  {
+    title: { zh: "無損（不用選 kbps）", en: "Lossless (no kbps to choose)" },
+    situation: { zh: "收藏、剪輯、後製", en: "Archiving, editing, production" },
+    format: "FLAC、ALAC、WAV",
+    purpose: { zh: "完整保留原始音質，檔案最大", en: "Keeps the original quality, with the largest files" },
+    similar: { zh: "KKBOX、Apple Music 的無損音質", en: "Lossless audio on KKBOX and Apple Music" },
+  },
+];
+
+const BITRATE_GUIDE: FaqGuide = {
+  items: BITRATE_GUIDE_ROWS.map((row) => {
+    const rows = [
+      { label: GUIDE_LABEL.situation, value: row.situation },
+      { label: GUIDE_LABEL.format, value: { zh: row.format, en: row.format.split("、").join(", ") } },
+      { label: GUIDE_LABEL.purpose, value: row.purpose },
+    ];
+    if (row.similar) {
+      rows.push({ label: GUIDE_LABEL.similar, value: row.similar });
+    }
+    return { title: row.title, rows };
+  }),
+  note: {
+    zh: "格式和用途是本站的建議；平台音質依各平台官方說明整理，查證日期 2026 年 12 月 20 日，之後可能會調整。",
+    en: "Formats and uses are our suggestions. Platform quality is based on each platform's official help page, checked on December 20, 2026, and may change.",
+  },
+  sources: [
+    {
+      label: { zh: "Spotify：音質說明", en: "Spotify: Audio quality" },
+      url: "https://support.spotify.com/article/audio-quality/",
+    },
+    {
+      label: { zh: "YouTube Music：變更音質", en: "YouTube Music: Change your audio quality" },
+      url: "https://support.google.com/youtubemusic/answer/9076559",
+    },
+    { label: { zh: "KKBOX：無損音質", en: "KKBOX: Lossless audio" }, url: "https://www.kkbox.com/service/lossless/tw" },
+    { label: { zh: "Apple Music：無損音訊", en: "Apple Music: About lossless audio" }, url: "https://support.apple.com/118295" },
+  ],
 };
 
 // ── 官方來源 ─────────────────────────────────────────────
@@ -247,7 +350,7 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
       zh: "Apple「音樂」App 支援的格式是 AAC、AIFF、Apple Lossless（ALAC）、MP3、WAV，沒有 FLAC。轉成 ALAC 一樣是無損，音質不會變差。",
       en: "Apple Music supports AAC, AIFF, Apple Lossless (ALAC), MP3 and WAV — not FLAC. ALAC is also lossless, so there's no quality loss.",
     },
-    preset: { outputFormat: "alac", quality: 80 },
+    preset: { outputFormat: "alac", quality: 75 },
     notes: [],
     sources: [SOURCE_APPLE_MUSIC],
   },
@@ -259,7 +362,7 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
       zh: "舊版 Windows Media Player 只支援 WAV、WMA 等少數格式。轉成 WAV 最保險，缺點是檔案比較大。",
       en: "Older versions of Windows Media Player only support a few formats such as WAV and WMA. WAV is the safest choice, though files are larger.",
     },
-    preset: { outputFormat: "wav", quality: 80 },
+    preset: { outputFormat: "wav", quality: 75 },
     notes: [],
     sources: [SOURCE_MS_WMP],
   },
@@ -283,7 +386,7 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
       zh: "WAV 沒有壓縮，剪輯軟體處理起來最穩定，也不會因為反覆存檔而損失音質。",
       en: "WAV is uncompressed, so editing software handles it reliably and repeated saves don't degrade quality.",
     },
-    preset: { outputFormat: "wav", quality: 80 },
+    preset: { outputFormat: "wav", quality: 75 },
     notes: [],
     sources: [],
   },
@@ -295,7 +398,7 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
       zh: "FLAC 是無損壓縮：音質跟原始檔一樣，檔案大約只有 WAV 的一半到七成。",
       en: "FLAC is lossless: same quality as the source, at roughly half to 70% of the WAV size.",
     },
-    preset: { outputFormat: "flac", quality: 80 },
+    preset: { outputFormat: "flac", quality: 75 },
     notes: [],
     sources: [],
   },
@@ -480,6 +583,22 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
 // ── FAQ ──────────────────────────────────────────────────
 
 export const faqItems: FaqItem[] = [
+  {
+    id: "which-bitrate",
+    tools: ["music"],
+    question: { zh: "kbps 要選多少？", en: "Which kbps should I choose?" },
+    answer: [
+      {
+        zh: "kbps 是每秒的資料量。數字越大，聲音的細節越多，檔案也越大。不確定的話，用預設的 256 就可以。",
+        en: "kbps is the amount of data per second. Higher numbers keep more detail but make larger files. If you're not sure, the default of 256 is a good choice.",
+      },
+      {
+        zh: "原始檔案的音質比較低時，選再高也不會變清楚，只會讓檔案變大。",
+        en: "If the original file is lower quality, choosing a higher number won't make it clearer. It only makes the file larger.",
+      },
+    ],
+    guide: BITRATE_GUIDE,
+  },
   {
     id: "do-i-need-to-convert",
     tools: ["music", "video"],

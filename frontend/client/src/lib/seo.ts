@@ -60,8 +60,8 @@ export const seoPages: PageMeta[] = [
       en: "Online Audio Converter: MP3, AAC, FLAC, WAV | StudioErinn",
     },
     description: {
-      zh: "免費線上音樂轉檔，支援 MP3、AAC、ALAC、WAV、FLAC 互轉，可調整位元率（64～320kbps）。不用註冊，單檔最大 300MB。",
-      en: "Convert audio online for free between MP3, AAC, ALAC, WAV, and FLAC, with adjustable bitrate (64–320kbps). No sign-up, up to 300MB per file.",
+      zh: "免費線上音樂轉檔，支援 MP3、AAC、ALAC、WAV、FLAC 互轉，可選 96～320 kbps 音質。不用註冊，單檔最大 300MB。",
+      en: "Convert audio online for free between MP3, AAC, ALAC, WAV, and FLAC, at 96 to 320 kbps. No sign-up, up to 300MB per file.",
     },
   },
   {
@@ -71,8 +71,8 @@ export const seoPages: PageMeta[] = [
       en: "Online Video Converter & Compressor: MP4, WebM, MOV | StudioErinn",
     },
     description: {
-      zh: "免費線上壓縮影片、轉換格式，可轉成 MP4、WebM、MOV、AVI、WMV，並選擇 1080p、720p 等解析度。不用註冊，單檔最大 200MB。",
-      en: "Compress and convert videos online for free to MP4, WebM, MOV, AVI, or WMV, with resolutions such as 1080p and 720p. No sign-up, up to 200MB per file.",
+      zh: "免費線上壓縮影片，可以指定壓到 20MB 這類大小以內，也能轉成 MP4、WebM、MOV、AVI、WMV，並選擇 1080p、720p 等解析度。不用註冊，單檔最大 200MB。",
+      en: "Compress videos online for free, down to a target size such as 20MB, or convert them to MP4, WebM, MOV, AVI, or WMV, with resolutions such as 1080p and 720p. No sign-up, up to 200MB per file.",
     },
   },
   {

@@ -88,6 +88,7 @@ studioerinn/
     │   ├── imageService.js
     │   ├── audioService.js
     │   ├── videoService.js
+    │   ├── videoTargetPlan.js # 影片壓到指定大小的計算（位元率、解析度）
     │   └── zipService.js    # 打包 ZIP（yazl，邊讀邊傳、不壓縮）、下載票
     ├── middlewares/
     │   ├── upload.js            # 解析 multipart 上傳（formidable），放到 req.file、req.body
@@ -368,6 +369,7 @@ curl -X POST http://localhost:3001/audio/process \
 | `format` | string | ❌ | 輸出格式，預設 `mp4`，可選 `webm` / `mov` / `avi` / `wmv` |
 | `quality` | number | ❌ | 壓縮品質 1-100，預設 `80` |
 | `maxWidth` | number | ❌ | 最大寬度（px），原影片較窄時不會放大 |
+| `targetSizeKB` | number | ❌ | 壓到多少 KB 以下（500～200000，1 KB = 1000 bytes），只支援 `mp4`。有填時忽略 `quality` |
 
 **測試一條主流程（curl）：**
 
@@ -391,12 +393,16 @@ curl -X POST http://localhost:3001/videos/process \
     "format": "mp4",
     "video_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp4",
     "download_url": "/downloads/1719999999999-3f7a9c2e5b1d4f6a8c0e2b4d6f8a1c3e.mp4",
-    "quality_note": "CRF 21（固定品質模式，位元率由 ffmpeg 依畫面內容自動決定）"
+    "quality_note": "CRF 21（固定品質模式，位元率依畫面內容自動調整）"
   }
 }
 ```
 
 `saved_percent` 公式：`(1 - 處理後大小 / 原始大小) * 100`。`mp4`/`webm`/`mov` 使用 CRF 固定品質模式；`avi`/`wmv` 為相容性優先的舊編碼，改用位元率控制畫質，同畫質下檔案會較大。單次轉檔逾時保護為 10 分鐘。
+
+**壓到指定大小（`targetSizeKB`）**：計算在 `services/videoTargetPlan.js`，由目標大小和影片長度倒推位元率，
+位元率不夠時依序縮小解析度，超過 30fps 的影片降到 30fps。編碼用 CRF 加上位元率上限（`-maxrate`），只做一次就會小於目標；
+少數超過時調低重做，最多 3 次。成功回應會多 `output_width`、`output_height`、`source_width`、`source_height`。
 
 **WebM 的額外限制**：VP9 編碼很慢（2 vCPU 實測，同一段 10 秒 1080p 影片：MP4 約 4 秒、WebM 原本約 67 秒）。
 因此轉 WebM 時：影片長度上限 60 秒（`WEBM_MAX_DURATION_SEC`），輸出寬度自動縮到 1280px 以內（`WEBM_MAX_WIDTH`），
@@ -413,6 +419,10 @@ curl -X POST http://localhost:3001/videos/process \
 | maxWidth 非正整數（含小數） | 400 | maxWidth 必須是正整數 |
 | 實際內容不是支援的影片（ffprobe 白名單，例如偽裝的 HLS 播放清單、只有音軌的檔案） | 400 | 無法辨識的影片內容，請確認檔案沒有損壞 |
 | 轉成 WebM 但影片超過長度上限 | 400 | 轉成 WebM 的影片長度請在 60 秒以內，較長的影片建議轉成 MP4 |
+| targetSizeKB 不是 500～200000 的整數 | 400 | 目標檔案大小請輸入 0.5 MB 到 200 MB 之間 |
+| 指定目標大小但格式不是 mp4 | 400 | 指定目標檔案大小時，輸出格式只支援 MP4 |
+| 影片太長，壓不到指定大小 | 400 | 這支影片太長，至少要 … MB 才看得清楚，請把目標檔案大小調高，或先把影片剪短 |
+| 讀不到影片長度 | 400 | 讀不到這支影片的長度，沒辦法壓到指定大小，請改用「壓縮品質」 |
 | 影片處理失敗 | 500 | 影片處理失敗，請稍後再試 |
 
 ### POST /downloads/zip、GET /downloads/zip/:token（全部下載）

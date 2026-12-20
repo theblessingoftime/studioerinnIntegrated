@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/20",
     category: "feature",
+    version: "aws-v6.7.0",
+    title: { zh: "影片可以壓到指定大小，音樂可以直接選 kbps", en: "Compress videos to a target size, and choose kbps for music" },
+    description: {
+      zh: "影片頁新增「目標檔案大小」：填入 20，就會自動壓到 20 MB 以內，需要縮小解析度時也會告訴你。音樂頁的音質改成選單，從 96 到 320 kbps，常見問題也說明該怎麼選。iPhone 的 HDR 影片轉成 MP4 後，有更多裝置可以播放。另外依網友回報，數字填錯會直接提示，影片格式各有說明，次數與長度限制也寫在工具頁上。謝謝仔細測試的網友。",
+      en: "The video tool has a new Target File Size option: enter 20 and the video is compressed to under 20 MB, and you're told if the resolution had to be lowered. Music quality is now a simple menu from 96 to 320 kbps, with a guide in the FAQ. iPhone HDR videos converted to MP4 now play on more devices. Based on user feedback, invalid numbers are flagged right away, each video format has its own description, and limits are listed on the tool pages. Thank you to everyone who tested and reported issues.",
+    },
+  },
+  {
+    date: "2026/12/20",
+    category: "feature",
     version: "aws-v6.6.0",
     title: { zh: "圖片不用上傳，直接在你的裝置上處理", en: "Images are now processed on your device, not uploaded" },
     description: {

@@ -23,9 +23,20 @@ export interface ConvertResult {
   qualityUsed?: number;
   outputWidth?: number;
   outputHeight?: number;
+  // 只有影片指定「目標檔案大小」時才有：原片的尺寸，用來告訴使用者有沒有被縮小
+  sourceWidth?: number;
+  sourceHeight?: number;
 }
 
-export class MediaApiError extends Error {}
+export class MediaApiError extends Error {
+  // HTTP 狀態碼；連不到伺服器時是 0
+  status: number;
+
+  constructor(message: string, status = 0) {
+    super(message);
+    this.status = status;
+  }
+}
 
 /**
  * 把 convertMedia / requestZipDownload 丟出的錯誤，轉成要顯示給使用者的訊息。
@@ -75,6 +86,8 @@ interface ApiConvertData {
   quality_used?: number;
   output_width?: number;
   output_height?: number;
+  source_width?: number;
+  source_height?: number;
 }
 
 /**
@@ -98,6 +111,8 @@ function toConvertResult(data: ApiConvertData, fieldName: "image" | "audio" | "v
     qualityUsed: data.quality_used,
     outputWidth: data.output_width,
     outputHeight: data.output_height,
+    sourceWidth: data.source_width,
+    sourceHeight: data.source_height,
   };
 }
 
@@ -143,7 +158,7 @@ export async function convertMedia(
       typeof data === "object" && data && "message" in data
         ? String((data as { message: unknown }).message)
         : `HTTP ${res.status}`;
-    throw new MediaApiError(message);
+    throw new MediaApiError(message, res.status);
   }
 
   const body = data as { status?: string; data?: ApiConvertData };
@@ -159,6 +174,8 @@ export interface ResourceInfo {
   maxFileSizeMB?: number;
   /** 只有 /videos 會回傳：轉成 WebM 時允許的最長秒數 */
   webmMaxDurationSec?: number;
+  /** 只有 /videos 會回傳：壓到指定大小時，影片每秒最少需要的位元率 */
+  targetMinKbps?: number;
 }
 
 /**
@@ -179,6 +196,9 @@ export async function fetchResourceInfo(resourcePath: string): Promise<ResourceI
     };
     if (body && body.data && typeof body.data.webm_max_duration_sec === "number") {
       info.webmMaxDurationSec = body.data.webm_max_duration_sec;
+    }
+    if (body && body.data && typeof body.data.target_min_kbps === "number") {
+      info.targetMinKbps = body.data.target_min_kbps;
     }
     return info;
   } catch {

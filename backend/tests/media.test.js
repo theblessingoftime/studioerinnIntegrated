@@ -107,7 +107,7 @@ describe('GET /images/health、/audio/health、/videos/health', () => {
     expect(videos.body).toEqual({
       status: 'success',
       // 沒有設定 WEBM_MAX_DURATION_SEC 時，使用 config 的預設值 60 秒
-      data: { service: 'video-converter', max_file_size_mb: 1, webm_max_duration_sec: 60 },
+      data: { service: 'video-converter', max_file_size_mb: 1, webm_max_duration_sec: 60, target_min_kbps: 100 },
     });
   });
 });
@@ -365,7 +365,7 @@ describe('POST /videos/process', () => {
     expect(data.filename).toMatch(/\.mp4$/);
     expect(data.video_url).toBe(`/downloads/${data.filename}`);
     expect(data.download_url).toBe(`/downloads/${data.filename}`);
-    expect(data.quality_note).toBe('CRF 20（固定品質模式，位元率由 ffmpeg 依畫面內容自動決定）');
+    expect(data.quality_note).toBe('CRF 20（固定品質模式，位元率依畫面內容自動調整）');
   });
 
   it('轉成 avi 時位元率應依解析度換算', async () => {

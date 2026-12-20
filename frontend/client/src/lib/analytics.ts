@@ -8,6 +8,8 @@
 // SPA 換頁不用自己送 page_view：GA4 後台的「加強型評估 → 根據瀏覽器記錄事件判斷網頁變更」已開啟，
 // wouter 換頁時會改瀏覽器記錄（history.pushState），GA4 會自動記一次網頁瀏覽。
 
+import { MediaApiError } from "@/lib/mediaApi";
+
 // 評估 ID 不是機密：它本來就會出現在每個使用者看得到的網頁程式裡
 const MEASUREMENT_ID = "G-GV51KTY1Z2";
 
@@ -50,7 +52,11 @@ export function initAnalytics() {
 //
 // 目前用到的事件（名稱固定，改名會讓 GA4 的舊數據接不起來）：
 // - scenario_apply：按下情境卡片的「套用」，參數 tool、scenario_id
+// - convert_start：開始處理一個檔案，參數 tool、output_format
 // - convert_success：一個檔案轉檔成功，參數 tool、output_format
+// - convert_fail：一個檔案處理失敗，參數 tool、output_format、fail_reason
+// - upload_needed：圖片在瀏覽器處理不了、詢問要不要上傳，參數 tool、fail_reason
+//   開始 → 成功／失敗，兩者相比就知道有多少人完成。fail_reason 是程式的代碼（例如 http_413），不是錯誤訊息
 //
 // ⚠️ 參數只能放「選項」這類匿名資料，絕對不能放檔名、檔案內容或任何使用者輸入的文字：
 // 隱私權政策承諾檔案不會傳給 Google。
@@ -63,4 +69,16 @@ export function trackEvent(eventName: string, params: Record<string, string | nu
     return;
   }
   window.gtag("event", eventName, params);
+}
+
+// 把轉檔 API 的錯誤變成固定的代碼：http_429（次數太多）、http_503（忙碌）、network（連不上）…
+// 不直接送錯誤訊息：訊息會改字，統計就對不起來
+export function getFailReason(err: unknown): string {
+  if (!(err instanceof MediaApiError)) {
+    return "unknown";
+  }
+  if (err.status === 0) {
+    return "network";
+  }
+  return `http_${err.status}`;
 }

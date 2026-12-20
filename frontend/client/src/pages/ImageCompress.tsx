@@ -22,13 +22,15 @@ import { useImageDownloadAll, type ImageDownloadItem } from "@/hooks/useImageDow
 import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioJumpLink, ScenarioPresets, describeImagePreset, getWorkspaceId } from "@/components/ScenarioPresets";
 import { ManualSaveDialog } from "@/components/ManualSaveDialog";
+import { UploadDropzone } from "@/components/UploadDropzone";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { imageScenarios } from "@/lib/scenarios";
-import { trackEvent } from "@/lib/analytics";
+import { getFailReason, trackEvent } from "@/lib/analytics";
 import { canShareFiles, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { LocalImageError, canEncodeWebp, processImageLocally, type LocalImageErrorCode } from "@/lib/localImage";
+import { MAX_WIDTH_ERROR, parseMaxWidth } from "@/lib/maxWidth";
 import { TARGET_SIZE_ERROR, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
 
 type OutputFormat = "webp" | "jpeg" | "png";
@@ -197,12 +199,18 @@ export default function ImageCompress() {
   const [maxWidth, setMaxWidth] = useState("");
   const [targetSize, setTargetSize] = useState("");
   const [targetUnit, setTargetUnit] = useState<TargetSizeUnit>("MB");
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // 有填目標檔案大小時（不管有沒有填對），品質和格式就不能選
   const targetSizeKB = parseTargetSizeKB(targetSize, targetUnit);
   const usesTargetSize = targetSize.trim() !== "";
+  const maxWidthPx = parseMaxWidth(maxWidth);
+  // 設定填錯時的提示；沒有錯誤是 null
+  let settingsError: LocalizedText | null = null;
+  if (targetSizeKB === null) {
+    settingsError = TARGET_SIZE_ERROR;
+  } else if (maxWidthPx === null) {
+    settingsError = MAX_WIDTH_ERROR;
+  }
   // 使用者原本選的格式留在 outputFormat，清空目標大小後會恢復
   let effectiveFormat = outputFormat;
   if (usesTargetSize) {
@@ -269,17 +277,18 @@ export default function ImageCompress() {
     async (id: string) => {
       const imgData = images.find((i) => i.id === id);
       if (!imgData) return;
-      if (targetSizeKB === null) {
-        toast.error(pickText(TARGET_SIZE_ERROR, lang));
+      if (targetSizeKB === null || maxWidthPx === null) {
+        toast.error(pickText(settingsError || TARGET_SIZE_ERROR, lang));
         return;
       }
 
       updateImage(id, { status: "processing", uploadReason: undefined, errorMessage: undefined });
+      trackEvent("convert_start", { tool: "image", output_format: effectiveFormat });
       try {
         const result = await processImageLocally(imgData.file, {
           format: effectiveFormat,
           quality,
-          maxWidth: Number(maxWidth) || 0,
+          maxWidth: maxWidthPx,
           targetSizeKB,
         });
         const url = URL.createObjectURL(result.blob);
@@ -304,8 +313,10 @@ export default function ImageCompress() {
         if (code && UPLOAD_REASONS[code]) {
           // 不自動上傳：要不要把圖片交給伺服器，由使用者決定
           updateImage(id, { status: "needsUpload", uploadReason: code });
+          trackEvent("upload_needed", { tool: "image", fail_reason: code });
           return;
         }
+        trackEvent("convert_fail", { tool: "image", output_format: effectiveFormat, fail_reason: code || "unknown" });
         if (code === "PIXEL_LIMIT") {
           failImage(id, pickText(TEXT.pixelLimit, lang));
           return;
@@ -322,7 +333,7 @@ export default function ImageCompress() {
         failImage(id, pickText(TEXT.localFailed, lang));
       }
     },
-    [images, quality, effectiveFormat, maxWidth, targetSizeKB, lang, updateImage, failImage]
+    [images, quality, effectiveFormat, maxWidthPx, targetSizeKB, settingsError, lang, updateImage, failImage]
   );
 
   // 上傳到伺服器處理。只有使用者自己按下「上傳處理」才會執行
@@ -330,17 +341,18 @@ export default function ImageCompress() {
     async (id: string) => {
       const imgData = images.find((i) => i.id === id);
       if (!imgData) return;
-      if (targetSizeKB === null) {
-        toast.error(pickText(TARGET_SIZE_ERROR, lang));
+      if (targetSizeKB === null || maxWidthPx === null) {
+        toast.error(pickText(settingsError || TARGET_SIZE_ERROR, lang));
         return;
       }
 
       updateImage(id, { status: "processing" });
+      trackEvent("convert_start", { tool: "image", output_format: effectiveFormat });
       try {
         const result = await convertMedia("/images/process", "image", imgData.file, {
           format: effectiveFormat,
           quality,
-          maxWidth: maxWidth || undefined,
+          maxWidth: maxWidthPx || undefined,
           targetSizeKB: targetSizeKB || undefined,
         });
         updateImage(id, {
@@ -359,10 +371,11 @@ export default function ImageCompress() {
         const message = getMediaErrorMessage(err, t, t("伺服器處理失敗", "Server processing failed"));
         // 回到「需要上傳」，不能變成「失敗」：失敗的重試會走瀏覽器處理，一定又打不開
         updateImage(id, { status: "needsUpload", errorMessage: message });
+        trackEvent("convert_fail", { tool: "image", output_format: effectiveFormat, fail_reason: getFailReason(err) });
         toast.error(message);
       }
     },
-    [images, quality, effectiveFormat, maxWidth, targetSizeKB, lang, t, updateImage]
+    [images, quality, effectiveFormat, maxWidthPx, targetSizeKB, settingsError, lang, t, updateImage]
   );
 
   const { processAll: processWaitingImages, isProcessingAll } = useProcessAll(images, processImage, isWaiting);
@@ -370,10 +383,10 @@ export default function ImageCompress() {
   const uploadCount = images.filter(needsUpload).length;
   const uploadAllLabel: LocalizedText = { zh: `上傳處理 ${uploadCount} 張`, en: `Upload ${uploadCount} images` };
 
-  // 目標檔案大小填錯時先提示一次，不要讓每張圖片各跳一次錯誤
+  // 設定填錯時先提示一次，不要讓每張圖片各跳一次錯誤
   const processAll = () => {
-    if (targetSizeKB === null) {
-      toast.error(pickText(TARGET_SIZE_ERROR, lang));
+    if (settingsError) {
+      toast.error(pickText(settingsError, lang));
       return;
     }
     processWaitingImages();
@@ -494,9 +507,8 @@ export default function ImageCompress() {
                     <div className="flex gap-2">
                       <input
                         id="target-size"
-                        type="number"
-                        min="0"
-                        step="any"
+                        type="text"
+                        autoComplete="off"
                         inputMode="decimal"
                         placeholder={pickText(TEXT.targetPlaceholder, lang)}
                         value={targetSize}
@@ -528,12 +540,13 @@ export default function ImageCompress() {
                       <label className="block text-sm font-medium text-slate-700">{t("圖片品質", "Quality")}</label>
                       <span className="text-sm text-indigo-600 font-medium">{qualityLabel}</span>
                     </div>
-                    <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={10} max={100} step={1} disabled={usesTargetSize || effectiveFormat === "png"} className="py-2" />
+                    <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={10} max={100} step={1} disabled={usesTargetSize || effectiveFormat === "png"} aria-label={t("圖片品質", "Quality")} className="py-2" />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
+                    <label htmlFor="output-format" className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
                     <select
+                      id="output-format"
                       value={effectiveFormat}
                       onChange={(e) => setOutputFormat(e.target.value as OutputFormat)}
                       disabled={usesTargetSize}
@@ -547,14 +560,21 @@ export default function ImageCompress() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("最大寬度 (選填)", "Max Width (optional)")}</label>
+                    <label htmlFor="max-width" className="block text-sm font-medium text-slate-700 mb-1.5">{t("最大寬度 (選填)", "Max Width (optional)")}</label>
                     <input
-                      type="number"
+                      id="max-width"
+                      type="text"
+                      autoComplete="off"
+                      inputMode="numeric"
+                      aria-invalid={maxWidthPx === null}
                       placeholder={t("例如: 1920", "e.g., 1920")}
                       value={maxWidth}
                       onChange={(e) => setMaxWidth(e.target.value)}
                       className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
                     />
+                    {maxWidthPx === null && (
+                      <p className="text-xs text-red-500 mt-1.5">{pickText(MAX_WIDTH_ERROR, lang)}</p>
+                    )}
                     <p className="text-xs text-slate-400 mt-1.5">
                       {t(
                         "只能縮小，不會放大原圖；設定的數字比原圖寬時不會有效果。畫質也受限於原圖本身，壓縮品質無法還原成比原圖更清晰的細節。",
@@ -567,42 +587,15 @@ export default function ImageCompress() {
             </div>
 
             <div className="order-1 lg:order-2 lg:col-span-2 space-y-6">
-              <div
-                className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
-                  isDragging ? "border-indigo-400 bg-indigo-50/50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-slate-50"
-                }`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  handleFiles(e.dataTransfer.files);
-                }}
-                onClick={() => fileInputRef.current?.click()}
+              <UploadDropzone
+                title={t("點擊或拖曳圖片至此", "Click or drag images here")}
+                accept="image/*,.heic,.heif"
+                onFiles={handleFiles}
               >
-                <div className="w-14 h-14 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Upload className="w-6 h-6" />
-                </div>
-                <h3 className="text-lg font-medium text-slate-900 mb-1">{t("點擊或拖曳圖片至此", "Click or drag images here")}</h3>
                 <p className="text-sm text-slate-500">
                   {t("支援 JPG, PNG, WebP, HEIC 格式", "Supports JPG, PNG, WebP, HEIC")}
                 </p>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={(e) => {
-                    handleFiles(e.target.files);
-                    // 清空選擇：不清的話，刪除後再選同一個檔案，瀏覽器不會觸發 change
-                    e.target.value = "";
-                  }}
-                  multiple
-                  accept="image/*,.heic,.heif"
-                  className="hidden"
-                />
-              </div>
+              </UploadDropzone>
 
               <div className="space-y-2">
                 <FileRetentionNote tool="image" />
@@ -751,6 +744,7 @@ export default function ImageCompress() {
                           )}
 
                           <button
+                            aria-label={t(`移除 ${img.file.name}`, `Remove ${img.file.name}`)}
                             onClick={() => removeImage(img.id)}
                             className="p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded-md transition-colors"
                           >

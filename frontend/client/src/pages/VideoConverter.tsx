@@ -19,12 +19,83 @@ import {
 import { useDownloadAll } from "@/hooks/useDownloadAll";
 import { useProcessAll } from "@/hooks/useProcessAll";
 import { ScenarioJumpLink, ScenarioPresets, describeVideoPreset, getWorkspaceId } from "@/components/ScenarioPresets";
+import { UploadDropzone } from "@/components/UploadDropzone";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { videoScenarios } from "@/lib/scenarios";
-import { trackEvent } from "@/lib/analytics";
+import { getFailReason, trackEvent } from "@/lib/analytics";
+import { pickText, type LocalizedText } from "@/lib/i18n";
+import { MAX_WIDTH_ERROR, parseMaxWidth } from "@/lib/maxWidth";
+import { isBlank, parsePlainNumber } from "@/lib/numberInput";
 
 type OutputFormat = "mp4" | "webm" | "mov" | "avi" | "wmv";
+
+// 目標大小的範圍（MB），跟後端 videoTargetPlan.js 的 TARGET_SIZE_MIN_KB／MAX_KB 一致
+const TARGET_MIN_MB = 0.5;
+const TARGET_MAX_MB = 200;
+
+const TEXT = {
+  targetSize: { zh: "目標檔案大小 (選填)", en: "Target File Size (optional)" },
+  targetPlaceholder: { zh: "例如: 20", en: "e.g., 20" },
+  targetHint: {
+    zh: "網站或 App 有大小限制時使用。填 20，影片就會自動壓到 20 MB 以內。",
+    en: "Use this when a site or app has a size limit. Enter 20 and the video is compressed to under 20 MB.",
+  },
+  targetNoticeTitle: { zh: "壓到指定大小時，請留意", en: "When using a target size" },
+  targetNotice: [
+    { zh: "輸出固定是 MP4，畫質由網站自動決定。", en: "The output is always MP4, and the quality is chosen for you." },
+    {
+      zh: "目標比較小時，會自動縮小解析度，避免畫面太糊。完成後會顯示實際的解析度。",
+      en: "For smaller targets, the resolution is lowered so the picture doesn't get blocky. The final resolution is shown when it's done.",
+    },
+    {
+      zh: "影片越長，需要的檔案越大。壓不到時，會告訴你至少要填多少。",
+      en: "Longer videos need larger files. If the target isn't possible, you'll see the smallest size that is.",
+    },
+  ],
+  targetError: { zh: "請輸入 0.5 到 200 之間的數字，例如 20", en: "Enter a number between 0.5 and 200, such as 20" },
+  autoQuality: { zh: "自動", en: "Auto" },
+};
+
+// 沒填回傳 0（代表不使用），填了但不在範圍內回傳 null
+function parseTargetKB(value: string): number | null {
+  if (isBlank(value)) {
+    return 0;
+  }
+  const sizeMB = parsePlainNumber(value);
+  if (sizeMB === null || sizeMB < TARGET_MIN_MB || sizeMB > TARGET_MAX_MB) {
+    return null;
+  }
+  // 1 MB 用 1000 KB 算，理由見 lib/targetSize.ts
+  return Math.floor(sizeMB * 1000);
+}
+
+// 壓到指定大小的結果：解析度有沒有被縮小
+function getResolutionNote(file: VideoFile): LocalizedText | null {
+  if (!file.outputWidth || !file.outputHeight) {
+    return null;
+  }
+  const output = `${file.outputWidth} × ${file.outputHeight}`;
+  if (file.sourceWidth && file.sourceHeight && file.outputWidth < file.sourceWidth - 1) {
+    const source = `${file.sourceWidth} × ${file.sourceHeight}`;
+    return {
+      zh: `為了壓到指定大小，解析度從 ${source} 縮小成 ${output}`,
+      en: `Resolution lowered from ${source} to ${output} to meet the target size`,
+    };
+  }
+  return { zh: `解析度維持 ${output}`, en: `Resolution kept at ${output}` };
+}
+
+const FORMAT_HINTS: Record<OutputFormat, LocalizedText> = {
+  mp4: { zh: "最多裝置能播放。不確定要選哪個，就選這個。", en: "Plays on the most devices. If you're not sure, choose this one." },
+  webm: {
+    zh: "適合放在網頁上，檔案小。有些電視和舊手機不能播放。",
+    en: "Good for web pages, with small files. Some TVs and older phones can't play it.",
+  },
+  mov: { zh: "畫質和檔案大小跟 MP4 一樣，適合在 Mac 或剪輯軟體使用。", en: "Same quality and size as MP4. Good for Macs and video editors." },
+  avi: { zh: "給舊的播放器和電視使用，檔案會比 MP4 大不少。", en: "For older players and TVs. Files are much larger than MP4." },
+  wmv: { zh: "給很舊的 Windows 電腦使用，檔案會比 MP4 大不少。", en: "For very old Windows PCs. Files are much larger than MP4." },
+};
 
 // mp4/webm/mov 用 CRF（固定品質模式）：ffmpeg 自動依解析度/畫面內容決定位元率。
 // avi/wmv 這兩顆老編碼器沒有 CRF 可用，只能靠「位元率」控制畫質，
@@ -103,6 +174,11 @@ interface VideoFile {
   downloadUrl?: string;
   format?: string;
   qualityNote?: string;
+  // 只有指定目標大小時才有值
+  outputWidth?: number;
+  outputHeight?: number;
+  sourceWidth?: number;
+  sourceHeight?: number;
   originalSize: number;
   outputSize?: number;
   errorMessage?: string;
@@ -131,29 +207,60 @@ function getOutputFilename(file: VideoFile): string | null {
   return `${baseName}.${file.format}`;
 }
 
+// 轉檔結果的說明：指定目標大小時顯示解析度的變化，其他情況顯示品質參數
+function ResultNote({ file, lang }: { file: VideoFile; lang: string }) {
+  if (file.status !== "done") {
+    return null;
+  }
+  const resolutionNote = getResolutionNote(file);
+  if (resolutionNote) {
+    return <p className="text-xs text-slate-500 mt-1">{pickText(resolutionNote, lang)}</p>;
+  }
+  if (!file.qualityNote) {
+    return null;
+  }
+  return <p className="text-xs text-slate-400 mt-1">{file.qualityNote}</p>;
+}
+
 export default function VideoConverter() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [files, setFiles] = useState<VideoFile[]>([]);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("mp4");
   const [quality, setQuality] = useState(80);
   const [maxWidth, setMaxWidth] = useState("");
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const maxWidthPx = parseMaxWidth(maxWidth);
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
   // 由後端 /videos/health 提供（.env 的 WEBM_MAX_DURATION_SEC），拿不到時是 null，就不做前端預檢
   const [webmMaxDurationSec, setWebmMaxDurationSec] = useState<number | null>(null);
+  const [targetSize, setTargetSize] = useState("");
+  const [targetMinKbps, setTargetMinKbps] = useState<number | null>(null);
+  const targetSizeKB = parseTargetKB(targetSize);
+  const usesTargetSize = targetSize.trim() !== "";
+  // 使用者原本選的格式留在 outputFormat，清空目標大小後會恢復
+  let effectiveFormat = outputFormat;
+  if (usesTargetSize) {
+    effectiveFormat = "mp4";
+  }
+  // 設定填錯時的提示；沒有錯誤是 null
+  let settingsError: LocalizedText | null = null;
+  if (targetSizeKB === null) {
+    settingsError = TEXT.targetError;
+  } else if (maxWidthPx === null) {
+    settingsError = MAX_WIDTH_ERROR;
+  }
 
   useEffect(() => {
     fetchResourceInfo("/videos").then((info) => {
       if (info.maxFileSizeMB) setMaxFileSizeMB(info.maxFileSizeMB);
       if (info.webmMaxDurationSec) setWebmMaxDurationSec(info.webmMaxDurationSec);
+      if (info.targetMinKbps) setTargetMinKbps(info.targetMinKbps);
     });
   }, []);
 
   // 選 WebM 時，上傳前先在瀏覽器讀影片長度，明顯超過上限就直接提示，不用等上傳幾百 MB 才被後端拒絕。
   // 回傳要顯示的錯誤訊息；沒問題或無法判斷時回傳 null（放行，由後端做最後的檢查）
   const checkWebmDuration = async (file: File): Promise<string | null> => {
-    if (outputFormat !== "webm" || webmMaxDurationSec === null) {
+    if (effectiveFormat !== "webm" || webmMaxDurationSec === null) {
       return null;
     }
     const durationSec = await readVideoDuration(file);
@@ -164,6 +271,27 @@ export default function VideoConverter() {
     return t(
       `這支影片約 ${duration}，轉成 WebM 的影片長度請在 ${webmMaxDurationSec} 秒以內，較長的影片建議轉成 MP4`,
       `This video is about ${duration}. WebM output is limited to ${webmMaxDurationSec} seconds — please choose MP4 for longer videos.`
+    );
+  };
+
+  // 指定目標大小時，上傳前先用影片長度判斷，明顯做不到就直接提示。
+  // 這裡只算影像的最低需求，剛好在邊界附近的交給後端判斷
+  const checkTargetSize = async (file: File): Promise<string | null> => {
+    if (!targetSizeKB || targetMinKbps === null) {
+      return null;
+    }
+    const durationSec = await readVideoDuration(file);
+    if (durationSec === null) {
+      return null;
+    }
+    const minMB = Math.ceil((targetMinKbps * durationSec) / 8 / 100) / 10;
+    if (targetSizeKB >= minMB * 1000) {
+      return null;
+    }
+    const duration = formatDuration(durationSec, t);
+    return t(
+      `這支影片約 ${duration}，至少要填 ${minMB} MB 以上。請調高目標大小，或先把影片剪短`,
+      `This video is about ${duration} long and needs a target above ${minMB} MB. Raise the target or trim the video first.`
     );
   };
 
@@ -190,21 +318,29 @@ export default function VideoConverter() {
   const processFile = async (id: string) => {
     const fileData = files.find((f) => f.id === id);
     if (!fileData) return;
+    // 上傳前就擋下來，不要等幾百 MB 傳完才被後端拒絕
+    if (settingsError) {
+      toast.error(pickText(settingsError, lang));
+      return;
+    }
 
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "processing" } : f)));
 
-    const durationError = await checkWebmDuration(fileData.file);
+    const durationError = (await checkWebmDuration(fileData.file)) || (await checkTargetSize(fileData.file));
     if (durationError) {
+      trackEvent("convert_fail", { tool: "video", output_format: effectiveFormat, fail_reason: "precheck" });
       setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: durationError } : f)));
       toast.error(durationError);
       return;
     }
 
+    trackEvent("convert_start", { tool: "video", output_format: effectiveFormat });
     try {
       const result = await convertMedia("/videos/process", "video", fileData.file, {
-        format: outputFormat,
+        format: effectiveFormat,
         quality,
-        maxWidth: maxWidth || undefined,
+        maxWidth: maxWidthPx || undefined,
+        targetSizeKB: targetSizeKB || undefined,
       });
 
       setFiles((prev) =>
@@ -218,6 +354,10 @@ export default function VideoConverter() {
                 outputSize: result.outputSize,
                 format: result.format,
                 qualityNote: result.qualityNote,
+                outputWidth: result.outputWidth,
+                outputHeight: result.outputHeight,
+                sourceWidth: result.sourceWidth,
+                sourceHeight: result.sourceHeight,
               }
             : f
         )
@@ -227,12 +367,22 @@ export default function VideoConverter() {
     } catch (err) {
       // 後端回傳的原因（例如超過 WebM 長度上限、請求太頻繁）直接顯示，使用者才知道下一步怎麼做
       const message = getMediaErrorMessage(err, t, t("轉換失敗", "Conversion failed"));
+      trackEvent("convert_fail", { tool: "video", output_format: effectiveFormat, fail_reason: getFailReason(err) });
       setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: message } : f)));
       toast.error(message);
     }
   };
 
-  const { processAll, isProcessingAll } = useProcessAll(files, processFile);
+  const { processAll: processWaitingFiles, isProcessingAll } = useProcessAll(files, processFile);
+
+  // 設定填錯時先提示一次，不要讓每支影片各跳一次錯誤
+  const processAll = () => {
+    if (settingsError) {
+      toast.error(pickText(settingsError, lang));
+      return;
+    }
+    processWaitingFiles();
+  };
 
   const removeFile = (id: string) => {
     setFiles((prev) => prev.filter((f) => f.id !== id));
@@ -263,6 +413,17 @@ export default function VideoConverter() {
   let downloadAllLabel = t(`全部下載（${downloadItems.length}）`, `Download All (${downloadItems.length})`);
   if (isPackaging) {
     downloadAllLabel = t("打包中…", "Packaging…");
+  }
+
+  let qualityLabel = `${quality}%`;
+  if (usesTargetSize) {
+    qualityLabel = pickText(TEXT.autoQuality, lang);
+  }
+
+  // 長度限制直接寫在選項上，選之前就看得到
+  let webmLabel = "WebM";
+  if (webmMaxDurationSec !== null) {
+    webmLabel = t(`WebM（${webmMaxDurationSec} 秒以內）`, `WebM (up to ${webmMaxDurationSec}s)`);
   }
 
   return (
@@ -300,30 +461,58 @@ export default function VideoConverter() {
 
                 <div className="space-y-6">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
+                    <label htmlFor="target-size" className="block text-sm font-medium text-slate-700 mb-1.5">
+                      {pickText(TEXT.targetSize, lang)}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="target-size"
+                        type="text"
+                        autoComplete="off"
+                        inputMode="decimal"
+                        placeholder={pickText(TEXT.targetPlaceholder, lang)}
+                        value={targetSize}
+                        onChange={(e) => setTargetSize(e.target.value)}
+                        aria-invalid={targetSizeKB === null}
+                        aria-describedby="target-size-hint"
+                        className="flex h-9 w-full min-w-0 rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                      />
+                      <span className="text-sm text-slate-500">MB</span>
+                    </div>
+                    {targetSizeKB === null && <p className="text-xs text-red-500 mt-1.5">{pickText(TEXT.targetError, lang)}</p>}
+                    <p id="target-size-hint" className="text-xs text-slate-400 mt-1.5">
+                      {pickText(TEXT.targetHint, lang)}
+                    </p>
+                    {/* 有填目標大小才顯示：平常不占手機畫面 */}
+                    {usesTargetSize && (
+                      <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-800">
+                        <p className="font-medium mb-1">{pickText(TEXT.targetNoticeTitle, lang)}</p>
+                        <ul className="list-disc pl-4 space-y-1">
+                          {TEXT.targetNotice.map((item) => (
+                            <li key={item.zh}>{pickText(item, lang)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label htmlFor="output-format" className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
                     <select
-                      value={outputFormat}
+                      id="output-format"
+                      value={effectiveFormat}
+                      disabled={usesTargetSize}
                       onChange={(e) => setOutputFormat(e.target.value as OutputFormat)}
-                      className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                      className="disabled:opacity-50 flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
                     >
                       <option value="mp4">MP4</option>
-                      <option value="webm">WebM</option>
+                      <option value="webm">{webmLabel}</option>
                       <option value="mov">MOV</option>
                       <option value="avi">AVI</option>
                       <option value="wmv">WMV</option>
                     </select>
-                    <p className="text-xs text-slate-400 mt-1.5">
-                      {["avi", "wmv"].includes(outputFormat)
-                        ? t(
-                            "相容性優先的舊格式，畫質相同下檔案會比 MP4 大不少，適合舊裝置或播放器。",
-                            "Legacy compatibility-first format — larger files than MP4 at the same quality, best for older devices/players."
-                          )
-                        : t(
-                            "現代格式，壓縮效率好，畫質/檔案大小平衡最佳。",
-                            "Modern format with efficient compression — the best balance of quality and file size."
-                          )}
-                    </p>
-                    {outputFormat === "webm" && webmMaxDurationSec !== null && (
+                    <p className="text-xs text-slate-400 mt-1.5">{pickText(FORMAT_HINTS[effectiveFormat], lang)}</p>
+                    {effectiveFormat === "webm" && webmMaxDurationSec !== null && (
                       <p className="text-xs text-amber-700 mt-1.5">
                         {t(
                           `WebM 編碼較慢，只接受 ${webmMaxDurationSec} 秒以內的影片；較長的影片請選 MP4。`,
@@ -333,7 +522,7 @@ export default function VideoConverter() {
                     )}
                   </div>
 
-                  {isBitrateMode(outputFormat) ? (
+                  {isBitrateMode(effectiveFormat) ? (
                     // 位元率模式（AVI/WMV）：品質 + 最大寬度是「連動」的一組設定，
                     // 用一個框把兩者包在一起，並清楚標出「這是位元率模式」，
                     // 跟下面 CRF 模式的獨立品質滑桿在視覺上做出區隔。
@@ -348,7 +537,7 @@ export default function VideoConverter() {
                           <label className="block text-sm font-medium text-slate-700">{t("壓縮品質", "Quality")}</label>
                           <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
                         </div>
-                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} className="py-2" />
+                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} aria-label={t("壓縮品質", "Quality")} className="py-2" />
                         <p className="text-xs text-slate-500 mt-1.5">
                           {t(
                             "這個格式沒有「固定畫質」模式，只能靠位元率控制，而位元率會直接依下面的解析度換算，兩者請一起設定。",
@@ -358,15 +547,20 @@ export default function VideoConverter() {
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出解析度上限 (選填)", "Max Output Resolution (optional)")}</label>
+                        <label htmlFor="max-width" className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出解析度上限 (選填)", "Max Output Resolution (optional)")}</label>
                         <ResolutionPresetButtons maxWidth={maxWidth} onChange={setMaxWidth} />
                         <input
-                          type="number"
+                          id="max-width"
+                          type="text"
+                          autoComplete="off"
+                          inputMode="numeric"
+                          aria-invalid={maxWidthPx === null}
                           placeholder={t("或自行輸入寬度(px)", "Or enter a custom width (px)")}
                           value={maxWidth}
                           onChange={(e) => setMaxWidth(e.target.value)}
                           className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
                         />
+                        {maxWidthPx === null && <p className="text-xs text-red-500 mt-1.5">{pickText(MAX_WIDTH_ERROR, lang)}</p>}
                         <p className="text-xs text-slate-500 mt-1.5">
                           {t(
                             "解析度越高，同樣的品質設定會換算出越高的位元率、檔案越大——縮小解析度是控制檔案大小最有效的方式。",
@@ -387,9 +581,9 @@ export default function VideoConverter() {
                       <div>
                         <div className="flex justify-between items-center mb-1.5">
                           <label className="block text-sm font-medium text-slate-700">{t("壓縮品質", "Quality")}</label>
-                          <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
+                          <span className="text-sm text-indigo-600 font-medium">{qualityLabel}</span>
                         </div>
-                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} className="py-2" />
+                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} disabled={usesTargetSize} aria-label={t("壓縮品質", "Quality")} className="py-2" />
                         <p className="text-xs text-slate-400 mt-1.5">
                           {t(
                             "數值越高畫質越好，檔案也越大。其他細節會依影片內容自動調整，不用另外設定。",
@@ -399,15 +593,20 @@ export default function VideoConverter() {
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出解析度上限 (選填)", "Max Output Resolution (optional)")}</label>
+                        <label htmlFor="max-width" className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出解析度上限 (選填)", "Max Output Resolution (optional)")}</label>
                         <ResolutionPresetButtons maxWidth={maxWidth} onChange={setMaxWidth} />
                         <input
-                          type="number"
+                          id="max-width"
+                          type="text"
+                          autoComplete="off"
+                          inputMode="numeric"
+                          aria-invalid={maxWidthPx === null}
                           placeholder={t("或自行輸入寬度(px)", "Or enter a custom width (px)")}
                           value={maxWidth}
                           onChange={(e) => setMaxWidth(e.target.value)}
                           className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
                         />
+                        {maxWidthPx === null && <p className="text-xs text-red-500 mt-1.5">{pickText(MAX_WIDTH_ERROR, lang)}</p>}
                         <p className="text-xs text-slate-400 mt-1.5">
                           {t(
                             "只能縮小，不會放大原影片；選擇比原始解析度更高的選項，會維持原始解析度。",
@@ -422,44 +621,17 @@ export default function VideoConverter() {
             </div>
 
             <div className="order-1 lg:order-2 lg:col-span-2 space-y-6">
-              <div
-                className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${
-                  isDragging ? "border-indigo-400 bg-indigo-50/50" : "border-slate-300 bg-white hover:border-indigo-300 hover:bg-slate-50"
-                }`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setIsDragging(false);
-                  handleFiles(e.dataTransfer.files);
-                }}
-                onClick={() => fileInputRef.current?.click()}
+              <UploadDropzone
+                title={t("點擊或拖曳影片至此", "Click or drag videos here")}
+                accept="video/*"
+                onFiles={handleFiles}
               >
-                <div className="w-14 h-14 bg-indigo-50 text-indigo-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Upload className="w-6 h-6" />
-                </div>
-                <h3 className="text-lg font-medium text-slate-900 mb-1">{t("點擊或拖曳影片至此", "Click or drag videos here")}</h3>
                 <p className="text-sm text-slate-500">
                   {t("可上傳 MP4、MOV、WebM、AVI、MKV、WMV，轉檔可能需要一些時間", "Upload MP4, MOV, WebM, AVI, MKV, or WMV — conversion may take a while")}
                   {maxFileSizeMB !== null && t(`，單檔最大 ${maxFileSizeMB} MB`, `, up to ${maxFileSizeMB} MB per file`)}
                 </p>
                 <p className="text-xs text-slate-400 mt-1">{t("可轉出 MP4、WebM、MOV、AVI、WMV（在「輸出格式」選擇）", "Convert to MP4, WebM, MOV, AVI, or WMV (choose under \"Output Format\")")}</p>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={(e) => {
-                    handleFiles(e.target.files);
-                    // 清空選擇：不清的話，刪除後再選同一個檔案，瀏覽器不會觸發 change
-                    e.target.value = "";
-                  }}
-                  multiple
-                  accept="video/*"
-                  className="hidden"
-                />
-              </div>
+              </UploadDropzone>
 
               <div className="space-y-2">
                 <FileRetentionNote tool="video" />
@@ -521,9 +693,7 @@ export default function VideoConverter() {
                               </>
                             )}
                           </div>
-                          {file.status === "done" && file.qualityNote && (
-                            <p className="text-xs text-slate-400 mt-1">{file.qualityNote}</p>
-                          )}
+                          <ResultNote file={file} lang={lang} />
                           {file.status === "error" && file.errorMessage && (
                             <p className="text-xs text-red-500 mt-1">{file.errorMessage}</p>
                           )}
@@ -576,6 +746,7 @@ export default function VideoConverter() {
                           )}
 
                           <button
+                            aria-label={t(`移除 ${file.file.name}`, `Remove ${file.file.name}`)}
                             onClick={() => removeFile(file.id)}
                             className="p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 rounded-md transition-colors"
                           >

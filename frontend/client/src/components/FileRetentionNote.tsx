@@ -7,7 +7,7 @@
 // - 圖片：在瀏覽器處理（lib/localImage.ts），處理不了時先問使用者才上傳
 // - 音樂、影片的原始檔：controller 處理完（成功或失敗）就刪，見 backend/utils/fileCleanup.js 的 cleanupTemp
 // - 轉檔結果：FILE_RETENTION_MINUTES（60）＋ CLEANUP_INTERVAL_MINUTES（30）＝最長約 90 分鐘
-import { ShieldCheck } from "lucide-react";
+import { Clock, ShieldCheck } from "lucide-react";
 import { Link } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { pickText, type LocalizedText } from "@/lib/i18n";
@@ -22,6 +22,11 @@ const TEXT = {
     zh: "原始檔轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。",
     en: "Your original is deleted right after conversion. The converted file is deleted automatically within about 90 minutes.",
   },
+  // 數字跟後端 CONVERT_LIMIT_PER_HOUR、CONCURRENT_JOBS 的正式設定一致，免責聲明頁也有寫，改的時候要一起改
+  serverLimit: {
+    zh: "每小時最多處理 20 次；全站同時處理 2 個檔案，忙碌時請稍後再試。",
+    en: "Up to 20 conversions per hour. The site handles 2 files at a time, so please try again if it's busy.",
+  },
   link: { zh: "檔案怎麼處理", en: "How files are handled" },
 } satisfies Record<string, LocalizedText>;
 
@@ -33,14 +38,22 @@ export function FileRetentionNote({ tool }: { tool: ToolKey }) {
   }
 
   return (
-    <p className="flex items-start gap-1.5 text-sm text-slate-500">
-      <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" />
-      <span>
-        {pickText(note, lang)}{" "}
-        <Link href="/privacy" className="text-indigo-600 hover:underline whitespace-nowrap">
-          {pickText(TEXT.link, lang)}
-        </Link>
-      </span>
-    </p>
+    <>
+      <p className="flex items-start gap-1.5 text-sm text-slate-500">
+        <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" />
+        <span>
+          {pickText(note, lang)}{" "}
+          <Link href="/privacy" className="text-indigo-600 hover:underline whitespace-nowrap">
+            {pickText(TEXT.link, lang)}
+          </Link>
+        </span>
+      </p>
+      {tool !== "image" && (
+        <p className="flex items-start gap-1.5 text-sm text-slate-500">
+          <Clock className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+          <span>{pickText(TEXT.serverLimit, lang)}</span>
+        </p>
+      )}
+    </>
   );
 }
