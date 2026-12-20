@@ -127,9 +127,4 @@ describe('POST /videos/process 指定 targetSizeKB', () => {
     expect(res.status).toBe(400);
     expect(res.body.message).toBe('指定目標檔案大小時，輸出格式只支援 MP4');
   });
-
-  it('處理完應刪除上傳的暫存檔', async () => {
-    await post(files.clip, { targetSizeKB: '1000' });
-    expect(fs.readdirSync(dirs.uploadDir)).toEqual([]);
-  });
 });

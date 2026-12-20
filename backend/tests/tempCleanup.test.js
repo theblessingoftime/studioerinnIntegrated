@@ -42,6 +42,15 @@ describe('uploads/ 暫存檔清理', () => {
     expect(await waitUntilUploadsEmpty()).toEqual([]);
   });
 
+  it('影片壓到指定大小後應刪除暫存檔', async () => {
+    const res = await request(app)
+      .post('/videos/process')
+      .attach('video', files.clip)
+      .field('targetSizeKB', '1000');
+    expect(res.status).toBe(201);
+    expect(await waitUntilUploadsEmpty()).toEqual([]);
+  });
+
   it('驗證失敗（不支援的格式）也應刪除暫存檔', async () => {
     const res = await request(app)
       .post('/videos/process')
