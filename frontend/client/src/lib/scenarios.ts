@@ -14,6 +14,7 @@
 
 import { TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
+import type { QualityLevelKey } from "@/lib/qualityLevels";
 
 export type ToolKey = "image" | "music" | "video";
 
@@ -24,7 +25,8 @@ export type ScenarioGuide = { label: LocalizedText; path: string };
 
 export type ImagePreset = {
   outputFormat: "webp" | "jpeg" | "png";
-  quality: number;
+  // 只能填頁面上的 4 個等級（lib/qualityLevels.ts）；PNG 是無損，用不到，填 standard
+  qualityLevel: QualityLevelKey;
   maxWidth: string;
   // 壓到多少 KB 以下（5000 = 5MB）；0 = 不指定，照 quality 壓縮。有指定時格式必須是 jpeg
   targetSizeKB: number;
@@ -39,8 +41,11 @@ export type MusicPreset = {
 
 export type VideoPreset = {
   outputFormat: "mp4" | "webm" | "mov" | "avi" | "wmv";
-  quality: number;
+  // 只能填頁面上的 4 個等級（lib/qualityLevels.ts）；有指定目標大小時用不到，填 standard
+  qualityLevel: QualityLevelKey;
   maxWidth: string;
+  // 壓到多少 KB 以下（19000 = 19MB）；0 = 不指定，照 quality 壓縮。有指定時格式必須是 mp4
+  targetSizeKB: number;
 };
 
 export type Scenario<P> = {
@@ -227,7 +232,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "外交部領事事務局規定：JPG 或 JPEG、檔案不大於 5MB、高度至少 531 像素、寬度至少 413 像素。",
       en: "Taiwan's Bureau of Consular Affairs requires JPG/JPEG, no larger than 5MB, at least 531 px tall and 413 px wide.",
     },
-    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "", targetSizeKB: 5000 },
+    preset: { outputFormat: "jpeg", qualityLevel: "high", maxWidth: "", targetSizeKB: 5000 },
     notes: [
       {
         zh: "不要設定最大寬度：縮到 413 × 531 像素以下會被退件。處理完成後，列表會顯示輸出的尺寸，送件前可以再確認一次。",
@@ -249,7 +254,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "健保署規定：上傳 2 年內的正面半身照片，檔案大小不超過 5M。",
       en: "Taiwan's National Health Insurance Administration requires a front-facing, upper-body photo taken within the last 2 years, no larger than 5MB.",
     },
-    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "", targetSizeKB: 5000 },
+    preset: { outputFormat: "jpeg", qualityLevel: "high", maxWidth: "", targetSizeKB: 5000 },
     notes: [NOTE_ID_PRIVACY],
     sources: [SOURCE_NHI_CARD],
   },
@@ -261,7 +266,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "銀行開戶、App 註冊等身分驗證，常要上傳身分證或駕照的照片，而且會限制檔案大小，各網站規定不同。轉成 JPEG 並把寬度縮到 2000 像素，通常就能符合，文字也還看得清楚。",
       en: "Banks and apps often ask for a photo of your ID, such as an ID card or driver's license, and cap the file size — every site has its own limit. A JPEG at 2000 px wide usually fits while keeping the text sharp.",
     },
-    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "2000", targetSizeKB: 0 },
+    preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "2000", targetSizeKB: 0 },
     notes: [NOTE_ID_PRIVACY],
     sources: [],
   },
@@ -273,7 +278,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "很多網站和表單不接受 iPhone 的 HEIC 格式，轉成 JPEG 幾乎都能上傳。",
       en: "Many websites and forms don't accept iPhone's HEIC format. JPEG works almost everywhere.",
     },
-    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "", targetSizeKB: 0 },
+    preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -285,7 +290,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "蝦皮會自動把商品圖裁成 1:1 或 3:4，官方也提醒重複裁剪會讓圖片變模糊，建議用像素較高的圖片。所以轉成 JPEG 就好，先不要縮小。",
       en: "Shopee crops product images to 1:1 or 3:4 automatically and warns that repeated cropping can blur them, so it recommends higher-resolution images. Convert to JPEG without shrinking.",
     },
-    preset: { outputFormat: "jpeg", quality: 90, maxWidth: "", targetSizeKB: 0 },
+    preset: { outputFormat: "jpeg", qualityLevel: "high", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [SOURCE_SHOPEE_IMAGE],
   },
@@ -297,7 +302,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "WebP 在相同畫質下通常比 JPEG 小，網頁載入更快。寬度 1600 像素對大多數版面已經足夠。",
       en: "WebP is usually smaller than JPEG at similar quality, so pages load faster. 1600 px wide is enough for most layouts.",
     },
-    preset: { outputFormat: "webp", quality: 75, maxWidth: "1600", targetSizeKB: 0 },
+    preset: { outputFormat: "webp", qualityLevel: "standard", maxWidth: "1600", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -309,7 +314,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "Gmail 附件總共上限 25MB。手機原圖動輒好幾 MB，縮到寬 1600 像素就能一次寄更多張。",
       en: "Gmail attachments are limited to 25MB in total. Phone photos are often several MB each; shrinking to 1600 px wide lets you send more at once.",
     },
-    preset: { outputFormat: "jpeg", quality: 75, maxWidth: "1600", targetSizeKB: 0 },
+    preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "1600", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -321,7 +326,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "Discord 免費帳號的上傳上限是 20MB。轉成 JPEG 通常就能順利上傳。",
       en: "Discord's free upload limit is 20MB. Converting to JPEG usually gets you under it.",
     },
-    preset: { outputFormat: "jpeg", quality: 85, maxWidth: "", targetSizeKB: 0 },
+    preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -333,7 +338,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "JPEG 不支援透明背景，要保留透明請用 PNG（或 WebP）。",
       en: "JPEG doesn't support transparency. Use PNG (or WebP) to keep it.",
     },
-    preset: { outputFormat: "png", quality: 80, maxWidth: "", targetSizeKB: 0 },
+    preset: { outputFormat: "png", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -439,7 +444,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "很多手機和相機用 HEVC（H.265）錄影，Windows 要另外購買「HEVC 視訊延伸模組」才能播放。轉成 MP4（H.264）後，大部分電腦和手機都能直接播放。",
       en: "Many phones and cameras record in HEVC (H.265), which Windows can't play without the paid HEVC Video Extensions. Converting to MP4 (H.264) makes it playable on most computers and phones.",
     },
-    preset: { outputFormat: "mp4", quality: 80, maxWidth: "" },
+    preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -451,7 +456,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "各警察局的檢舉系統都有檔案格式和大小限制，每個縣市不同。格式不符或檔案太大時，建議轉成 MP4，接受的縣市最多。",
       en: "Taiwan's police reporting systems limit file format and size, and every city is different. If your file is too large or the format isn't accepted, MP4 is the most widely accepted choice.",
     },
-    preset: { outputFormat: "mp4", quality: 90, maxWidth: "" },
+    preset: { outputFormat: "mp4", qualityLevel: "high", maxWidth: "", targetSizeKB: 0 },
     notes: [
       {
         zh: "能直接上傳原始檔，就不要轉檔。系統不接受你的格式、或檔案太大時，才轉成 MP4。",
@@ -481,7 +486,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "Windows 7 以後的電腦，選 MP4 就能播放。非常舊的 Windows Media Player 只支援 WMV、AVI 等格式；AVI 裡的編碼不一定有安裝，所以建議選 WMV。",
       en: "On Windows 7 or later, MP4 works. Very old versions of Windows Media Player only support formats like WMV and AVI; AVI may need extra codecs, so WMV is the safer choice.",
     },
-    preset: { outputFormat: "wmv", quality: 80, maxWidth: "" },
+    preset: { outputFormat: "wmv", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [SOURCE_MS_WMP],
   },
@@ -493,7 +498,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "你沒辦法確定對方用什麼手機或播放器。MP4（H.264）是最多裝置能直接播放的格式。",
       en: "You can't know which phone or player the other person uses. MP4 (H.264) plays on the widest range of devices.",
     },
-    preset: { outputFormat: "mp4", quality: 80, maxWidth: "" },
+    preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -505,7 +510,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "轉成 MP4 後，Windows 和大部分剪輯軟體都能直接開啟。",
       en: "After converting to MP4, Windows and most editing software can open it directly.",
     },
-    preset: { outputFormat: "mp4", quality: 80, maxWidth: "" },
+    preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -517,7 +522,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "轉成 MP4、720p，檔案小比較容易傳送成功。LINE 聊天室傳影片會再壓縮；想保留畫質，可以改用「檔案」方式傳送。",
       en: "MP4 at 720p keeps the file small so it sends reliably. LINE compresses videos sent in chat; to keep full quality, send it as a file instead.",
     },
-    preset: { outputFormat: "mp4", quality: 80, maxWidth: "1280" },
+    preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "1280", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -526,10 +531,10 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
     region: "TW",
     title: { zh: "蝦皮商品影片", en: "Shopee product videos" },
     description: {
-      zh: "蝦皮規定：只接受 MP4、最大 30MB、解析度不超過 1280 × 1280、長度 10～60 秒。橫式影片選 720p 就符合解析度限制。",
-      en: "Shopee requires MP4 only, up to 30MB, no larger than 1280 × 1280, and 10–60 seconds long. For landscape videos, 720p meets the resolution limit.",
+      zh: "蝦皮規定：只接受 MP4、最大 30MB、解析度不超過 1280 × 1280、長度 10～60 秒。套用後會壓到 29MB 以內，橫式影片也會縮到 720p。",
+      en: "Shopee requires MP4 only, up to 30MB, no larger than 1280 × 1280, and 10–60 seconds long. Applying this keeps the file under 29MB and scales landscape videos to 720p.",
     },
-    preset: { outputFormat: "mp4", quality: 80, maxWidth: "1280" },
+    preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "1280", targetSizeKB: 29000 },
     notes: [
       {
         zh: "直式影片（例如 1080 × 1920）目前無法縮到 1280 × 1280 以內。",
@@ -547,10 +552,10 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
     region: "global",
     title: { zh: "Discord 分享影片片段", en: "Sharing clips on Discord" },
     description: {
-      zh: "Discord 免費帳號上傳上限是 20MB。MP4、720p 通常能讓短片段控制在上限內。",
-      en: "Discord's free upload limit is 20MB. MP4 at 720p usually keeps short clips under it.",
+      zh: "Discord 免費帳號上傳上限是 20MB。套用後會壓到 19MB 以內，需要縮小解析度時會自動調整。",
+      en: "Discord's free upload limit is 20MB. Applying this keeps the file under 19MB, lowering the resolution only if needed.",
     },
-    preset: { outputFormat: "mp4", quality: 80, maxWidth: "1280" },
+    preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 19000 },
     notes: [],
     sources: [],
   },
@@ -562,7 +567,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "Gmail 附件總共上限 25MB，影片很容易超過。480p 檔案最小；還是太大的話，建議改用雲端硬碟分享連結。",
       en: "Gmail attachments are limited to 25MB in total, which videos easily exceed. 480p gives the smallest file; if it's still too big, share a cloud drive link instead.",
     },
-    preset: { outputFormat: "mp4", quality: 70, maxWidth: "854" },
+    preset: { outputFormat: "mp4", qualityLevel: "small", maxWidth: "854", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -574,7 +579,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       zh: "WebM 是網頁常用的影片格式，檔案小。本工具的 WebM 限制 60 秒內，適合短的背景循環影片。",
       en: "WebM is a common web video format with small files. This tool limits WebM to 60 seconds, which suits short background loops.",
     },
-    preset: { outputFormat: "webm", quality: 80, maxWidth: "" },
+    preset: { outputFormat: "webm", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },

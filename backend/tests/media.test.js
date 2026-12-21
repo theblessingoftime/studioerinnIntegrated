@@ -447,7 +447,7 @@ describe('GET 前端頁面（SPA fallback）', () => {
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/text\/html/);
       // 後端有把這一頁的標題填進 index.html（資料來自 seo-pages.json）
-      expect(res.text).toContain('<title>線上影片轉檔與壓縮');
+      expect(res.text).toContain('<title>線上影片壓縮與轉檔');
       // 不存在的頁面一樣由 fallback 接住、回 HTML（不是 API 的 JSON 404），
       // 但狀態碼要是 404 並加上 noindex，避免 Google 把它當成正常頁面（軟 404）
       expect(nested.status).toBe(404);

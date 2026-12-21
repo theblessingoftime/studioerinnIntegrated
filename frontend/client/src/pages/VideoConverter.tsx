@@ -5,12 +5,12 @@ import { Footer } from "@/components/Footer";
 import { Video, Upload, Download, X, Settings2, AlertCircle, ChevronRight, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import {
   convertMedia,
   fetchResourceInfo,
   formatFileSize,
+  formatSizeChange,
   getMediaErrorMessage,
   readVideoDuration,
   triggerDownload,
@@ -22,11 +22,15 @@ import { ScenarioJumpLink, ScenarioPresets, describeVideoPreset, getWorkspaceId 
 import { UploadDropzone } from "@/components/UploadDropzone";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
+import { QualityLevelPicker } from "@/components/QualityLevelPicker";
+import { SizeGrowthNote } from "@/components/SizeGrowthNote";
 import { videoScenarios } from "@/lib/scenarios";
 import { getFailReason, trackEvent } from "@/lib/analytics";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { MAX_WIDTH_ERROR, parseMaxWidth } from "@/lib/maxWidth";
 import { isBlank, parsePlainNumber } from "@/lib/numberInput";
+import { splitTargetSize } from "@/lib/targetSize";
+import { DEFAULT_QUALITY_LEVEL, getVideoQuality, type QualityLevelKey } from "@/lib/qualityLevels";
 
 type OutputFormat = "mp4" | "webm" | "mov" | "avi" | "wmv";
 
@@ -55,6 +59,11 @@ const TEXT = {
   ],
   targetError: { zh: "請輸入 0.5 到 200 之間的數字，例如 20", en: "Enter a number between 0.5 and 200, such as 20" },
   autoQuality: { zh: "自動", en: "Auto" },
+  qualityLabel: { zh: "壓縮品質", en: "Quality" },
+  qualityHint: {
+    zh: "不確定就選「標準」。畫質越好，檔案越大；其他細節會依影片內容自動調整。",
+    en: "If you're not sure, choose Standard. Better quality means a larger file; everything else adjusts to the video.",
+  },
 };
 
 // 沒填回傳 0（代表不使用），填了但不在範圍內回傳 null
@@ -207,6 +216,14 @@ function getOutputFilename(file: VideoFile): string | null {
   return `${baseName}.${file.format}`;
 }
 
+// 輸出比原檔大時用橘色（跟圖片頁一樣）
+function sizeChangeClass(file: VideoFile) {
+  if (file.outputSize && file.outputSize > file.originalSize) {
+    return "text-amber-600";
+  }
+  return "text-emerald-600";
+}
+
 // 轉檔結果的說明：指定目標大小時顯示解析度的變化，其他情況顯示品質參數
 function ResultNote({ file, lang }: { file: VideoFile; lang: string }) {
   if (file.status !== "done") {
@@ -226,7 +243,7 @@ export default function VideoConverter() {
   const { t, lang } = useLanguage();
   const [files, setFiles] = useState<VideoFile[]>([]);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("mp4");
-  const [quality, setQuality] = useState(80);
+  const [qualityLevel, setQualityLevel] = useState<QualityLevelKey>(DEFAULT_QUALITY_LEVEL);
   const [maxWidth, setMaxWidth] = useState("");
   const maxWidthPx = parseMaxWidth(maxWidth);
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
@@ -338,7 +355,7 @@ export default function VideoConverter() {
     try {
       const result = await convertMedia("/videos/process", "video", fileData.file, {
         format: effectiveFormat,
-        quality,
+        quality: getVideoQuality(effectiveFormat, qualityLevel),
         maxWidth: maxWidthPx || undefined,
         targetSizeKB: targetSizeKB || undefined,
       });
@@ -413,11 +430,6 @@ export default function VideoConverter() {
   let downloadAllLabel = t(`全部下載（${downloadItems.length}）`, `Download All (${downloadItems.length})`);
   if (isPackaging) {
     downloadAllLabel = t("打包中…", "Packaging…");
-  }
-
-  let qualityLabel = `${quality}%`;
-  if (usesTargetSize) {
-    qualityLabel = pickText(TEXT.autoQuality, lang);
   }
 
   // 長度限制直接寫在選項上，選之前就看得到
@@ -533,11 +545,7 @@ export default function VideoConverter() {
                       </p>
 
                       <div>
-                        <div className="flex justify-between items-center mb-1.5">
-                          <label className="block text-sm font-medium text-slate-700">{t("壓縮品質", "Quality")}</label>
-                          <span className="text-sm text-indigo-600 font-medium">{quality}%</span>
-                        </div>
-                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} aria-label={t("壓縮品質", "Quality")} className="py-2" />
+                        <QualityLevelPicker value={qualityLevel} onChange={setQualityLevel} label={TEXT.qualityLabel} />
                         <p className="text-xs text-slate-500 mt-1.5">
                           {t(
                             "這個格式沒有「固定畫質」模式，只能靠位元率控制，而位元率會直接依下面的解析度換算，兩者請一起設定。",
@@ -579,17 +587,14 @@ export default function VideoConverter() {
                     // CRF 模式（MP4/WebM/MOV）：品質、最大寬度互不影響，各自獨立設定即可
                     <>
                       <div>
-                        <div className="flex justify-between items-center mb-1.5">
-                          <label className="block text-sm font-medium text-slate-700">{t("壓縮品質", "Quality")}</label>
-                          <span className="text-sm text-indigo-600 font-medium">{qualityLabel}</span>
-                        </div>
-                        <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={1} max={100} step={1} disabled={usesTargetSize} aria-label={t("壓縮品質", "Quality")} className="py-2" />
-                        <p className="text-xs text-slate-400 mt-1.5">
-                          {t(
-                            "數值越高畫質越好，檔案也越大。其他細節會依影片內容自動調整，不用另外設定。",
-                            "Higher means better quality and a larger file. Everything else adjusts automatically to the video."
-                          )}
-                        </p>
+                        <QualityLevelPicker
+                          value={qualityLevel}
+                          onChange={setQualityLevel}
+                          label={TEXT.qualityLabel}
+                          disabled={usesTargetSize}
+                          disabledNote={TEXT.autoQuality}
+                        />
+                        <p className="text-xs text-slate-400 mt-1.5">{pickText(TEXT.qualityHint, lang)}</p>
                       </div>
 
                       <div>
@@ -689,11 +694,24 @@ export default function VideoConverter() {
                             {file.outputSize && (
                               <>
                                 <span className="text-slate-300">→</span>
-                                <span className="text-indigo-600 font-medium">{formatFileSize(file.outputSize)}</span>
+                                <span className="text-indigo-600 font-medium">
+                                  {formatFileSize(file.outputSize)}
+                                  <span className={`${sizeChangeClass(file)} ml-1`}>({formatSizeChange(file.originalSize, file.outputSize)})</span>
+                                </span>
                               </>
                             )}
                           </div>
                           <ResultNote file={file} lang={lang} />
+                          {file.status === "done" && (
+                            <SizeGrowthNote
+                              tool="video"
+                              format={file.format}
+                              originalSize={file.originalSize}
+                              outputSize={file.outputSize}
+                              usedTargetSize={Boolean(file.outputWidth)}
+                              lang={lang}
+                            />
+                          )}
                           {file.status === "error" && file.errorMessage && (
                             <p className="text-xs text-red-500 mt-1">{file.errorMessage}</p>
                           )}
@@ -764,12 +782,14 @@ export default function VideoConverter() {
           <ScenarioPresets
             tool="video"
             scenarios={videoScenarios}
-            currentPreset={{ outputFormat, quality, maxWidth }}
+            currentPreset={{ outputFormat: effectiveFormat, qualityLevel, maxWidth, targetSizeKB: targetSizeKB || 0 }}
             describePreset={(preset, lang) => describeVideoPreset(preset, lang)}
             onApply={(preset) => {
               setOutputFormat(preset.outputFormat);
-              setQuality(preset.quality);
+              setQualityLevel(preset.qualityLevel);
               setMaxWidth(preset.maxWidth);
+              // 沒有指定大小的情境也要清空，否則會沿用使用者之前填的數字，輸出變成 MP4
+              setTargetSize(splitTargetSize(preset.targetSizeKB).value);
             }}
           />
 

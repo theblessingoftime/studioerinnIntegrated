@@ -67,7 +67,17 @@ studioerinn/
 ├── deploy/                  # AWS 部署：步驟（README.md）、compose.aws.yml、IAM 政策範本
 │   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
-│   └── client/src/lib/      # 網站內容的資料檔（見「要改網站內容時」）；localImage.ts 在瀏覽器處理圖片
+│   └── client/src/
+│       ├── pages/           # 每一頁一個元件（ImageCompress、MusicConverter、VideoConverter…）
+│       ├── components/      # 共用元件（上傳框、情境卡片、品質選擇器…）
+│       ├── hooks/           # 共用的頁面邏輯：useProcessAll（全部處理）、useDownloadAll／useImageDownloadAll（全部下載）
+│       └── lib/             # 網站內容的資料檔（見「要改網站內容時」）與工具函式：
+│           ├── localImage.ts    # 在瀏覽器處理圖片（canvas）
+│           ├── mediaApi.ts      # 呼叫後端轉檔 API、把錯誤代碼換成中文訊息、檔案大小格式化
+│           ├── numberInput.ts   # 檢查數字輸入框：只接受 20、0.5 這種寫法，全形數字會先轉成半形
+│           ├── qualityLevels.ts # 品質的 4 個等級，換算成送給後端的 quality（見「品質選項怎麼換算」）
+│           ├── sizeGrowth.ts    # 轉完比原檔大時的提示文字
+│           └── analytics.ts     # GA4 事件（見「流量統計事件」）
 └── backend/
     ├── package.json         # 後端套件與 scripts
     ├── .env                 # 後端環境變數（不進版控）
@@ -124,6 +134,34 @@ App 內建的瀏覽器（Threads、Instagram…）不能下載瀏覽器產生的
 
 品質範圍、縮小方式、像素上限這些規則，前端 `localImage.ts` 和後端 `imageService.js` 要一致，改其中一邊時要一起改。
 音樂與影片仍然由後端處理。
+
+### 品質選項怎麼換算
+
+圖片和影片頁的品質是 4 個等級（高畫質／標準／較小／最小），預設「標準」。
+後端 API 不變，仍然收 1～100 的 `quality`，由前端 `lib/qualityLevels.ts` 換算：
+
+| 等級 | 圖片（JPEG／WebP 品質） | MP4／MOV（H.264 CRF） | WebM（VP9 CRF） | AVI／WMV（quality） |
+|---|---|---|---|---|
+| 高畫質 | 90 | 19 | 24 | 90 |
+| 標準 | 80 | 23（ffmpeg 預設值） | 31（Google 建議的 1080p 值） | 50 |
+| 較小 | 60 | 26 | 33 | 20 |
+| 最小 | 40 | 28 | 35 | 1 |
+
+影片的 CRF 是後端 `videoService.js` 的公式算出來的；`backend/tests/qualityLevels.test.js` 鎖住這張表，
+任何一邊改了數字或公式，測試就會失敗。
+
+### 流量統計事件（GA4）
+
+只在 `studioerinn.com` 上送出（`lib/analytics.ts`），不送檔名或檔案內容：
+
+| 事件 | 什麼時候送 | 參數 |
+|---|---|---|
+| `page_view` | 換頁（GA4 加強型評估自動送） | — |
+| `scenario_apply` | 按下情境卡片的「套用」 | `tool`、`scenario_id` |
+| `convert_start` | 開始處理一個檔案 | `tool`、`output_format` |
+| `convert_success` | 一個檔案處理成功 | `tool`、`output_format` |
+| `convert_fail` | 一個檔案處理失敗 | `tool`、`output_format`、`fail_reason`（程式代碼，例如 `http_413`） |
+| `upload_needed` | 圖片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 ### 要改網站內容時
 
@@ -367,7 +405,7 @@ curl -X POST http://localhost:3001/audio/process \
 |---|---|---|---|
 | `video` | file | ✅ | 上傳的影片（支援 MP4 / MOV / WebM / AVI / MKV / WMV，限 200MB） |
 | `format` | string | ❌ | 輸出格式，預設 `mp4`，可選 `webm` / `mov` / `avi` / `wmv` |
-| `quality` | number | ❌ | 壓縮品質 1-100，預設 `80` |
+| `quality` | number | ❌ | 壓縮品質 1-100，預設 `80`。網站上的 4 個等級會換算成這個數字（見「品質選項怎麼換算」） |
 | `maxWidth` | number | ❌ | 最大寬度（px），原影片較窄時不會放大 |
 | `targetSizeKB` | number | ❌ | 壓到多少 KB 以下（500～200000，1 KB = 1000 bytes），只支援 `mp4`。有填時忽略 `quality` |
 

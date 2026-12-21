@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/21",
+    category: "improvement",
+    version: "aws-v6.8.0",
+    title: { zh: "品質改成 4 個選項，檔案變大時會告訴你原因", en: "Quality is now 4 simple choices, with a note when files get bigger" },
+    description: {
+      zh: "圖片和影片的品質不用再拉滑桿猜數字，改成「高畫質、標準、較小、最小」四個選項，不確定就選標準。轉完的檔案比原檔大時，會說明原因和改善方法，例如照片轉 PNG 通常會變大。影片頁的 Discord、蝦皮情境，套用後會直接壓到平台的大小限制以內。",
+      en: "Image and video quality is no longer a slider with numbers to guess. Choose High, Standard, Smaller, or Smallest — Standard if you're not sure. If a converted file is larger than the original, you'll see why and what to try instead, such as photos getting bigger as PNG. On the video tool, the Discord and Shopee scenarios now compress videos under each platform's size limit.",
+    },
+  },
+  {
     date: "2026/12/20",
     category: "feature",
     version: "aws-v6.7.0",

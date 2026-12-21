@@ -23,6 +23,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { trackEvent } from "@/lib/analytics";
 import { getHomeRegion, pickText, regionInfo, type LocalizedText, type RegionCode } from "@/lib/i18n";
 import { formatTargetSize } from "@/lib/targetSize";
+import { QUALITY_LEVEL_LABELS, type QualityLevelKey } from "@/lib/qualityLevels";
 import type { ImagePreset, MusicPreset, Scenario, ToolKey, VideoPreset } from "@/lib/scenarios";
 
 type PresetValues = Record<string, string | number>;
@@ -261,7 +262,12 @@ export function ScenarioPresets<P extends PresetValues>({
   );
 }
 
-// ── 卡片上那一行設定摘要，例如「JPEG · 品質 90 · 原始尺寸」 ──
+// ── 卡片上那一行設定摘要，例如「JPEG · 品質：高畫質 · 原始尺寸」 ──
+
+function describeQualityLevel(level: QualityLevelKey, lang: string) {
+  const label = QUALITY_LEVEL_LABELS[level];
+  return pickText({ zh: `品質：${label.zh}`, en: `Quality: ${label.en}` }, lang);
+}
 
 export function describeImagePreset(preset: ImagePreset, lang: string) {
   const parts = [preset.outputFormat.toUpperCase()];
@@ -271,7 +277,7 @@ export function describeImagePreset(preset: ImagePreset, lang: string) {
   } else if (preset.outputFormat === "png") {
     parts.push(pickText({ zh: "無損", en: "Lossless" }, lang));
   } else {
-    parts.push(pickText({ zh: `品質 ${preset.quality}`, en: `Quality ${preset.quality}` }, lang));
+    parts.push(describeQualityLevel(preset.qualityLevel, lang));
   }
   if (preset.maxWidth === "") {
     parts.push(pickText({ zh: "原始尺寸", en: "Original size" }, lang));
@@ -306,11 +312,16 @@ const VIDEO_WIDTH_LABELS: Record<string, string> = {
 };
 
 export function describeVideoPreset(preset: VideoPreset, lang: string) {
-  const parts = [
-    preset.outputFormat.toUpperCase(),
-    pickText({ zh: `品質 ${preset.quality}`, en: `Quality ${preset.quality}` }, lang),
-  ];
-  if (preset.maxWidth === "") {
+  const parts = [preset.outputFormat.toUpperCase()];
+  if (preset.targetSizeKB > 0) {
+    const size = formatTargetSize(preset.targetSizeKB);
+    parts.push(pickText({ zh: `${size} 以下`, en: `Under ${size}` }, lang));
+  } else {
+    parts.push(describeQualityLevel(preset.qualityLevel, lang));
+  }
+  if (preset.maxWidth === "" && preset.targetSizeKB > 0) {
+    parts.push(pickText({ zh: "解析度自動", en: "Auto resolution" }, lang));
+  } else if (preset.maxWidth === "") {
     parts.push(pickText({ zh: "原始解析度", en: "Original resolution" }, lang));
   } else if (VIDEO_WIDTH_LABELS[preset.maxWidth]) {
     parts.push(VIDEO_WIDTH_LABELS[preset.maxWidth]);

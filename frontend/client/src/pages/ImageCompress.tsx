@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { convertMedia, formatFileSize, formatSizeChange, getMediaErrorMessage, triggerDownload } from "@/lib/mediaApi";
 import { useImageDownloadAll, type ImageDownloadItem } from "@/hooks/useImageDownloadAll";
@@ -25,6 +24,8 @@ import { ManualSaveDialog } from "@/components/ManualSaveDialog";
 import { UploadDropzone } from "@/components/UploadDropzone";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
+import { QualityLevelPicker } from "@/components/QualityLevelPicker";
+import { SizeGrowthNote } from "@/components/SizeGrowthNote";
 import { imageScenarios } from "@/lib/scenarios";
 import { getFailReason, trackEvent } from "@/lib/analytics";
 import { canShareFiles, isInAppBrowser, shareImages } from "@/lib/saveImage";
@@ -32,6 +33,7 @@ import { pickText, type LocalizedText } from "@/lib/i18n";
 import { LocalImageError, canEncodeWebp, processImageLocally, type LocalImageErrorCode } from "@/lib/localImage";
 import { MAX_WIDTH_ERROR, parseMaxWidth } from "@/lib/maxWidth";
 import { TARGET_SIZE_ERROR, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
+import { DEFAULT_QUALITY_LEVEL, getImageQuality, type QualityLevelKey } from "@/lib/qualityLevels";
 
 type OutputFormat = "webp" | "jpeg" | "png";
 
@@ -44,6 +46,7 @@ const TEXT = {
     en: "If a site says \"under 5MB\", enter 5 MB and the image is compressed to fit. Quality is chosen for you and the output is always JPEG. For very small targets, the dimensions are reduced too.",
   },
   autoQuality: { zh: "自動", en: "Auto" },
+  qualityLabel: { zh: "圖片品質", en: "Quality" },
   lossless: { zh: "無損", en: "Lossless" },
   jpegHint: {
     zh: "幾乎所有網站和表單都能用。透明背景會變成白色。",
@@ -194,7 +197,8 @@ function sizeChangeClass(img: ImageFile) {
 export default function ImageCompress() {
   const { t, lang } = useLanguage();
   const [images, setImages] = useState<ImageFile[]>([]);
-  const [quality, setQuality] = useState(80);
+  const [qualityLevel, setQualityLevel] = useState<QualityLevelKey>(DEFAULT_QUALITY_LEVEL);
+  const quality = getImageQuality(qualityLevel);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("jpeg");
   const [maxWidth, setMaxWidth] = useState("");
   const [targetSize, setTargetSize] = useState("");
@@ -446,14 +450,12 @@ export default function ImageCompress() {
     downloadAllLabel = t("打包中…", "Packaging…");
   }
 
-  let qualityLabel = `${quality}%`;
-  let qualityClass = "";
+  // 有填目標大小時品質由程式決定；PNG 是無損，沒有品質可選
+  let qualityDisabledNote: LocalizedText | undefined = undefined;
   if (usesTargetSize) {
-    qualityLabel = pickText(TEXT.autoQuality, lang);
-    qualityClass = "opacity-50";
+    qualityDisabledNote = TEXT.autoQuality;
   } else if (effectiveFormat === "png") {
-    qualityLabel = pickText(TEXT.lossless, lang);
-    qualityClass = "opacity-50";
+    qualityDisabledNote = TEXT.lossless;
   }
 
   let formatHint: LocalizedText = TEXT.jpegHint;
@@ -535,13 +537,13 @@ export default function ImageCompress() {
                     </p>
                   </div>
 
-                  <div className={qualityClass}>
-                    <div className="flex justify-between items-center mb-1.5">
-                      <label className="block text-sm font-medium text-slate-700">{t("圖片品質", "Quality")}</label>
-                      <span className="text-sm text-indigo-600 font-medium">{qualityLabel}</span>
-                    </div>
-                    <Slider value={[quality]} onValueChange={(v) => setQuality(v[0])} min={10} max={100} step={1} disabled={usesTargetSize || effectiveFormat === "png"} aria-label={t("圖片品質", "Quality")} className="py-2" />
-                  </div>
+                  <QualityLevelPicker
+                    value={qualityLevel}
+                    onChange={setQualityLevel}
+                    label={TEXT.qualityLabel}
+                    disabled={qualityDisabledNote !== undefined}
+                    disabledNote={qualityDisabledNote}
+                  />
 
                   <div>
                     <label htmlFor="output-format" className="block text-sm font-medium text-slate-700 mb-1.5">{t("輸出格式", "Output Format")}</label>
@@ -680,6 +682,16 @@ export default function ImageCompress() {
                             )}
                           </div>
                           <OutputDetail img={img} lang={lang} />
+                          {img.status === "done" && (
+                            <SizeGrowthNote
+                              tool="image"
+                              format={img.format}
+                              originalSize={img.originalSize}
+                              outputSize={img.compressedSize}
+                              usedTargetSize={Boolean(img.qualityUsed)}
+                              lang={lang}
+                            />
+                          )}
                           {img.status === "error" && img.errorMessage && (
                             <p className="text-xs text-red-500 mt-1">{img.errorMessage}</p>
                           )}
@@ -762,11 +774,11 @@ export default function ImageCompress() {
           <ScenarioPresets
             tool="image"
             scenarios={imageScenarios}
-            currentPreset={{ outputFormat: effectiveFormat, quality, maxWidth, targetSizeKB: targetSizeKB || 0 }}
+            currentPreset={{ outputFormat: effectiveFormat, qualityLevel, maxWidth, targetSizeKB: targetSizeKB || 0 }}
             describePreset={(preset, lang) => describeImagePreset(preset, lang)}
             onApply={(preset) => {
               setOutputFormat(preset.outputFormat);
-              setQuality(preset.quality);
+              setQualityLevel(preset.qualityLevel);
               setMaxWidth(preset.maxWidth);
               const target = splitTargetSize(preset.targetSizeKB);
               setTargetSize(target.value);

@@ -329,6 +329,8 @@ module.exports = {
   getVideoInfo,
   getDisplaySize,
   getMinTargetKB,
+  qualityToCrf,
+  qualityToVideoBitrateKbps,
   convertVideo,
   convertVideoToTargetSize,
   isTargetSizeError,

@@ -45,8 +45,8 @@ export const seoPages: PageMeta[] = [
   {
     path: "/compress",
     title: {
-      zh: "線上圖片壓縮・HEIC 轉 JPG／WebP｜StudioErinn",
-      en: "Online Image Compressor & HEIC to JPG/WebP | StudioErinn",
+      zh: "線上圖片壓縮・照片縮小・HEIC 轉 JPG｜StudioErinn",
+      en: "Online Image Compressor: Shrink Photos & HEIC to JPG | StudioErinn",
     },
     description: {
       zh: "免費線上壓縮圖片，可以指定壓到 5MB、600KB 以下，也支援 JPG、PNG、WebP、HEIC 互轉，iPhone 照片直接轉成 JPG。照片在你的裝置上處理，不用上傳，也不用註冊。",
@@ -56,8 +56,8 @@ export const seoPages: PageMeta[] = [
   {
     path: "/music",
     title: {
-      zh: "線上音樂格式轉換・MP3／AAC／FLAC／WAV｜StudioErinn",
-      en: "Online Audio Converter: MP3, AAC, FLAC, WAV | StudioErinn",
+      zh: "線上 MP3 轉檔・M4A 轉 MP3・音樂格式轉換｜StudioErinn",
+      en: "Online MP3 Converter: M4A to MP3 & Audio Formats | StudioErinn",
     },
     description: {
       zh: "免費線上音樂轉檔，支援 MP3、AAC、ALAC、WAV、FLAC 互轉，可選 96～320 kbps 音質。不用註冊，單檔最大 300MB。",
@@ -67,8 +67,8 @@ export const seoPages: PageMeta[] = [
   {
     path: "/video",
     title: {
-      zh: "線上影片轉檔與壓縮・MP4／WebM／MOV｜StudioErinn",
-      en: "Online Video Converter & Compressor: MP4, WebM, MOV | StudioErinn",
+      zh: "線上影片壓縮與轉檔・MOV 轉 MP4｜StudioErinn",
+      en: "Online Video Compressor & Converter: MOV to MP4 | StudioErinn",
     },
     description: {
       zh: "免費線上壓縮影片，可以指定壓到 20MB 這類大小以內，也能轉成 MP4、WebM、MOV、AVI、WMV，並選擇 1080p、720p 等解析度。不用註冊，單檔最大 200MB。",
