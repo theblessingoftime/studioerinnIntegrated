@@ -90,6 +90,13 @@ async function decodeImage(file: Blob): Promise<HTMLImageElement> {
 
 // 手機的 canvas 有面積上限。超過時不會報錯，只會畫出一張空白圖，
 // 所以先在右下角畫一個點再讀回來，確認這塊畫布真的能用
+//
+// 為什麼是「大於 128」而不是「等於 255」：
+// Safari 的私密瀏覽（進階指紋保護）讀回畫布時會加一點雜訊，255 可能變成 254，
+// 用「等於」會把正常的圖誤判成太大（2026/12/21 實測）。畫布真的不能用時讀回來是 0，
+// 雜訊只差幾個數字，所以用中間值 128 區分就夠了
+const USABLE_ALPHA_THRESHOLD = 128;
+
 function createCanvas({ width, height }: Size) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -102,7 +109,7 @@ function createCanvas({ width, height }: Size) {
   try {
     context.fillStyle = "#000000";
     context.fillRect(width - 1, height - 1, 1, 1);
-    usable = context.getImageData(width - 1, height - 1, 1, 1).data[3] === 255;
+    usable = context.getImageData(width - 1, height - 1, 1, 1).data[3] > USABLE_ALPHA_THRESHOLD;
     context.clearRect(width - 1, height - 1, 1, 1);
   } catch {
     usable = false;

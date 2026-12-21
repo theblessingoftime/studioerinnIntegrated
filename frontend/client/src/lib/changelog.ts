@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/21",
     category: "improvement",
+    version: "aws-v6.8.1",
+    title: { zh: "修正 Safari 私密瀏覽時，部分圖片被誤判為太大", en: "Fixed some images being flagged as too large in Safari Private Browsing" },
+    description: {
+      zh: "在 iPhone 或 Mac 的 Safari 私密瀏覽中，一般大小的圖片有時會顯示「這張圖片太大，要上傳才能處理」。現在可以直接在裝置上處理了。",
+      en: "In Safari Private Browsing on iPhone or Mac, normal-sized images were sometimes reported as too large and needing an upload. They are now processed on your device as expected.",
+    },
+  },
+  {
+    date: "2026/12/21",
+    category: "improvement",
     version: "aws-v6.8.0",
     title: { zh: "品質改成 4 個選項，檔案變大時會告訴你原因", en: "Quality is now 4 simple choices, with a note when files get bigger" },
     description: {
