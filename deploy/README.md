@@ -225,7 +225,7 @@ sudo cp -p /etc/nginx/sites-available/studioerinn.bak-YYYYMMDD /etc/nginx/sites-
 
 | 版本 | 修改 | 指令（ubuntu，先照上面備份） | 確認 |
 |---|---|---|---|
-| aws-v6.9.0 | `gzip_types` 加 `application/wasm`：瀏覽器解碼 HEIC 用的 wasm 從 1.4MB 壓到約 490KB。不改網站一樣能用，只是下載比較大 | `sudo sed -i 's#image/svg+xml;#image/svg+xml application/wasm;#' /etc/nginx/sites-available/studioerinn` | `grep gzip_types /etc/nginx/sites-available/studioerinn` 要看到 `application/wasm`，再 `sudo nginx -t && sudo systemctl reload nginx` |
+| aws-v6.9.0 | `gzip_types` 加 `application/wasm`：瀏覽器解碼 HEIC 用的 wasm 從 1.4MB 壓到約 570KB（實測 569KB；Nginx 預設壓縮等級 1）。不改網站一樣能用，只是下載比較大 | `sudo sed -i 's#image/svg+xml;#image/svg+xml application/wasm;#' /etc/nginx/sites-available/studioerinn` | `grep gzip_types /etc/nginx/sites-available/studioerinn` 要看到 `application/wasm`，再 `sudo nginx -t && sudo systemctl reload nginx`；上線後 Chrome Network 的 `libheif-…wasm` 傳輸量約 570KB |
 
 ## 5. 用 GitHub Actions 自動建置與推送
 

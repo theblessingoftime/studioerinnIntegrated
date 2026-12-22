@@ -134,7 +134,7 @@ studioerinn/
 App 內建的瀏覽器（Threads、Instagram…）不能下載瀏覽器產生的檔案，改用系統的分享選單存圖（`lib/saveImage.ts`）。
 
 HEIC（iPhone 照片）：Safari 的 `<img>` 打得開；其他瀏覽器改用 libheif-js 解碼（`lib/heicDecoder.ts`，v6.9.0 起）。
-解碼程式只有遇到 HEIC 才下載（JS 約 90KB、wasm 約 1.4MB，Nginx 開 gzip 後合計約 520KB），
+解碼程式只有遇到 HEIC 才下載（JS 約 90KB、wasm 約 1.4MB，Nginx 開 gzip 後合計約 600KB），
 HEIC 超過 3,000 萬像素時不解碼（跟後端 `MAX_HEIC_PIXELS` 相同）。執行 WebAssembly 需要 CSP 的 `'wasm-unsafe-eval'`（見「安全性設計」）。
 
 PNG：瀏覽器內建只能輸出無損 PNG。「高畫質（無損）」維持無損；其他等級用 upng-js 減色（`lib/pngQuantize.ts`，v6.9.0 起），
@@ -599,7 +599,7 @@ docker compose --profile nginx down
 | `/downloads/` 的 `limit_conn` | 每 IP 同時 4 個下載 | 第 5 個回 429 |
 | `error_page` | 413 / 429 / 502～504 回傳 JSON | 跟後端相同的 `{ status, message }`，前端才能顯示中文錯誤訊息 |
 | `server_tokens off` | — | 回應標頭不顯示 Nginx 版本 |
-| `gzip` | JS、CSS、JSON、SVG、WebAssembly | 實測首頁 JS 從 354KB 降到 126KB；HEIC 解碼用的 wasm 從 1.4MB 降到約 490KB（v6.9.0 加 `application/wasm`） |
+| `gzip` | JS、CSS、JSON、SVG、WebAssembly | 實測首頁 JS 從 354KB 降到 126KB；HEIC 解碼用的 wasm 從 1.4MB 降到約 570KB（v6.9.0 加 `application/wasm`，2026/12/22 線上實測 569KB） |
 
 ## 安全性設計
 
