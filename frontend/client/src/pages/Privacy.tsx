@@ -12,8 +12,8 @@ const GA_OPT_OUT_URL = "https://tools.google.com/dlpage/gaoptout";
 const FILES_TEXT = {
   heading: { zh: "一、你的檔案", en: "1. Your files" },
   images: {
-    zh: "圖片：直接在你的瀏覽器裡處理，不會上傳到我們的伺服器。少數瀏覽器處理不了的情況（例如在 Chrome 開 HEIC 照片），會先詢問你；你按下「上傳處理」後，那張圖片才會上傳。",
-    en: "Images are processed in your browser and are not uploaded to our server. If your browser can't process one (such as a HEIC photo in Chrome), we ask you first, and it is uploaded only after you choose to upload it.",
+    zh: "圖片：直接在你的瀏覽器裡處理，不會上傳到我們的伺服器，iPhone 的 HEIC 照片也一樣。少數裝置處理不了的情況（例如圖片太大、瀏覽器太舊），會先詢問你；你按下「上傳處理」後，那張圖片才會上傳。",
+    en: "Images are processed in your browser and are not uploaded to our server, including iPhone HEIC photos. If your device can't process one (for example, the image is too large or the browser is outdated), we ask you first, and it is uploaded only after you choose to upload it.",
   },
   uploads: {
     zh: "音樂、影片，以及你同意上傳的圖片：在我們位於 AWS 東京區域的主機上處理。原始檔案在轉檔結束後就會刪除；轉換後的檔案會留著讓你下載，超過 60 分鐘時自動刪除（系統每 30 分鐘檢查一次，因此最長約保留 90 分鐘）。檔案只用來完成你要求的轉檔，不會另作他用，也不會提供給第三方。",
@@ -61,7 +61,7 @@ export default function Privacy() {
 
         <article className="prose prose-slate max-w-none">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("隱私權政策", "Privacy Policy")}</h1>
-          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 20 日", "Last updated: December 20, 2026")}</p>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 22 日", "Last updated: December 22, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>

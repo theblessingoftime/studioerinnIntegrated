@@ -12,10 +12,20 @@ type QualityLevelPickerProps = {
   // 停用時（例如有填目標檔案大小）改顯示的文字，例如「自動」
   disabled?: boolean;
   disabledNote?: LocalizedText;
+  // 某些格式要換掉個別等級的文字，例如 PNG 的「高畫質（無損）」
+  labelOverrides?: Partial<Record<QualityLevelKey, LocalizedText>>;
 };
 
+function getLevelLabel(key: QualityLevelKey, labelOverrides: QualityLevelPickerProps["labelOverrides"]) {
+  if (labelOverrides && labelOverrides[key]) {
+    return labelOverrides[key];
+  }
+  return QUALITY_LEVEL_LABELS[key];
+}
+
 function getButtonClass(isSelected: boolean, disabled: boolean) {
-  const base = "h-9 rounded-md border text-sm font-medium transition-colors";
+  // min-h-9：手機上較長的文字（例如 PNG 的「高畫質（無損）」）可以換成兩行，不會擠出按鈕
+  const base = "min-h-9 px-1 py-1 leading-tight rounded-md border text-sm font-medium transition-colors";
   if (disabled) {
     return `${base} border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed`;
   }
@@ -25,7 +35,7 @@ function getButtonClass(isSelected: boolean, disabled: boolean) {
   return `${base} border-slate-200 bg-white text-slate-700 hover:bg-slate-50`;
 }
 
-export function QualityLevelPicker({ value, onChange, label, disabled = false, disabledNote }: QualityLevelPickerProps) {
+export function QualityLevelPicker({ value, onChange, label, disabled = false, disabledNote, labelOverrides }: QualityLevelPickerProps) {
   const { lang } = useLanguage();
   const labelText = pickText(label, lang);
 
@@ -53,7 +63,7 @@ export function QualityLevelPicker({ value, onChange, label, disabled = false, d
               onClick={() => onChange(key)}
               className={getButtonClass(isSelected, disabled)}
             >
-              {pickText(QUALITY_LEVEL_LABELS[key], lang)}
+              {pickText(getLevelLabel(key, labelOverrides), lang)}
             </button>
           );
         })}

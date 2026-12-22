@@ -1,15 +1,21 @@
 // 在瀏覽器裡處理圖片：壓縮、縮小、轉檔、壓到指定大小。圖片不會離開使用者的裝置。
 //
 // 做法：用 <img> 解碼 → 畫到 <canvas> → canvas.toBlob() 輸出成 JPEG／WebP／PNG。
+// - HEIC：Safari 的 <img> 打得開；其他瀏覽器改用 libheif-js 解碼（lib/heicDecoder.ts，v6.9.0 起）
+// - PNG 減色：canvas 只能輸出無損 PNG，要減色時改用 upng-js（lib/pngQuantize.ts，v6.9.0 起）
 // 規則跟後端 imageService.js 一致（品質範圍、縮小方式、透明補白），同一張圖走哪一邊結果都差不多。
 //
 // 瀏覽器處理不了時丟出 LocalImageError，由頁面問使用者要不要改成上傳處理。
 // ⚠️ 不能在這裡偷偷改用伺服器：使用者以為照片沒有離開裝置，這是承諾。
 
+import { HeicDecodeError, decodeHeic } from "@/lib/heicDecoder";
+import { encodeQuantizedPng } from "@/lib/pngQuantize";
+
 export type LocalImageFormat = "jpeg" | "webp" | "png";
 
 export type LocalImageErrorCode =
-  | "HEIC_UNSUPPORTED" // 是 HEIC，但這個瀏覽器打不開（Chrome、Firefox；Safari 可以）
+  | "HEIC_UNSUPPORTED" // 是 HEIC，<img> 打不開、libheif-js 也解碼失敗（舊瀏覽器、記憶體不夠）
+  | "HEIC_PIXEL_LIMIT" // HEIC 超過 3,000 萬像素，瀏覽器和後端都不處理
   | "DECODE_FAILED" // 檔案壞掉，或不是圖片；上傳也沒有用
   | "PIXEL_LIMIT" // 超過 5,000 萬像素，後端也不收
   | "TOO_LARGE" // 超過這台裝置的畫布上限
@@ -33,6 +39,8 @@ export interface LocalImageOptions {
   maxWidth: number;
   // 0 代表不指定；有值時輸出固定是 JPEG，quality 由程式決定
   targetSizeKB: number;
+  // 只有 PNG 用：減到幾種顏色，0 代表無損（見 lib/qualityLevels.ts 的 getPngColors）
+  pngColors: number;
 }
 
 export interface LocalImageResult {
@@ -58,6 +66,12 @@ interface Size {
   height: number;
 }
 
+// 解碼後的圖片：<img>（瀏覽器自己解碼）或 <canvas>（libheif-js 解碼的 HEIC）
+interface DecodedImage extends Size {
+  source: CanvasImageSource;
+  release: () => void;
+}
+
 // HEIC 檔案開頭的特徵碼，跟後端 imageService.js 的 HEIC_BRANDS 相同。
 // 看內容而不看副檔名：有些 App 會把 HEIC 存成 .jpg
 const HEIC_BRANDS = ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"];
@@ -67,25 +81,45 @@ async function isHeic(file: Blob) {
   return header.startsWith("ftyp") && HEIC_BRANDS.includes(header.slice(4));
 }
 
+// <img> 打不開的 HEIC，改用 libheif-js 解碼成像素，再放到畫布上
+async function decodeHeicToCanvas(file: Blob): Promise<DecodedImage> {
+  let pixels: ImageData;
+  try {
+    pixels = await decodeHeic(file);
+  } catch (err) {
+    if (err instanceof HeicDecodeError && err.code === "TOO_MANY_PIXELS") {
+      throw new LocalImageError("HEIC_PIXEL_LIMIT");
+    }
+    throw new LocalImageError("HEIC_UNSUPPORTED");
+  }
+  const { canvas, context } = createCanvas({ width: pixels.width, height: pixels.height });
+  context.putImageData(pixels, 0, 0);
+  return { source: canvas, width: canvas.width, height: canvas.height, release: () => releaseCanvas(canvas) };
+}
+
 // 瀏覽器會自動依 EXIF 轉正，naturalWidth／naturalHeight 也是轉正後的尺寸
-async function decodeImage(file: Blob): Promise<HTMLImageElement> {
+async function decodeImage(file: Blob): Promise<DecodedImage> {
   const url = URL.createObjectURL(file);
   const image = new Image();
   image.src = url;
+  let decoded = true;
   try {
     await image.decode();
   } catch {
-    if (await isHeic(file)) {
-      throw new LocalImageError("HEIC_UNSUPPORTED");
-    }
-    throw new LocalImageError("DECODE_FAILED");
+    decoded = false;
   } finally {
     URL.revokeObjectURL(url);
+  }
+  if (!decoded) {
+    if (await isHeic(file)) {
+      return decodeHeicToCanvas(file);
+    }
+    throw new LocalImageError("DECODE_FAILED");
   }
   if (image.naturalWidth === 0 || image.naturalHeight === 0) {
     throw new LocalImageError("DECODE_FAILED");
   }
-  return image;
+  return { source: image, width: image.naturalWidth, height: image.naturalHeight, release: () => {} };
 }
 
 // 手機的 canvas 有面積上限。超過時不會報錯，只會畫出一張空白圖，
@@ -217,14 +251,14 @@ async function findBestQuality(canvas: HTMLCanvasElement, limitBytes: number) {
   return { best, smallest };
 }
 
-async function compressToTarget(image: HTMLImageElement, file: File, options: LocalImageOptions): Promise<LocalImageResult> {
+async function compressToTarget(image: DecodedImage, file: File, options: LocalImageOptions): Promise<LocalImageResult> {
   const targetBytes = options.targetSizeKB * BYTES_PER_KB;
-  const original = { width: image.naturalWidth, height: image.naturalHeight };
+  const original = { width: image.width, height: image.height };
   let widthLimit = TARGET_MAX_EDGE;
   if (options.maxWidth > 0 && options.maxWidth < TARGET_MAX_EDGE) {
     widthLimit = options.maxWidth;
   }
-  let canvas = drawResized(image, original, fitInside(original, widthLimit, TARGET_MAX_EDGE), "#ffffff");
+  let canvas = drawResized(image.source, original, fitInside(original, widthLimit, TARGET_MAX_EDGE), "#ffffff");
 
   try {
     let best: { blob: Blob; quality: number } | null = null;
@@ -267,9 +301,31 @@ export function canEncodeWebp(): boolean {
   return canvas.toDataURL("image/webp").startsWith("data:image/webp");
 }
 
+// PNG：先用瀏覽器輸出無損版；要減色時再做一份減色版，取比較小的
+// （顏色本來就很少的圖，無損版可能已經比減色版小）
+async function encodePng(canvas: HTMLCanvasElement, colors: number): Promise<Blob> {
+  const lossless = await encodeCanvas(canvas, "png", 100);
+  if (colors <= 0) {
+    return lossless;
+  }
+  const quantized = await encodeQuantizedPng(canvas, colors);
+  if (quantized.size < lossless.size) {
+    return quantized;
+  }
+  return lossless;
+}
+
 export async function processImageLocally(file: File, options: LocalImageOptions): Promise<LocalImageResult> {
   const image = await decodeImage(file);
-  const original = { width: image.naturalWidth, height: image.naturalHeight };
+  try {
+    return await processDecoded(image, file, options);
+  } finally {
+    image.release();
+  }
+}
+
+async function processDecoded(image: DecodedImage, file: File, options: LocalImageOptions): Promise<LocalImageResult> {
+  const original = { width: image.width, height: image.height };
   if (original.width * original.height > MAX_INPUT_PIXELS) {
     throw new LocalImageError("PIXEL_LIMIT");
   }
@@ -282,8 +338,12 @@ export async function processImageLocally(file: File, options: LocalImageOptions
   if (options.format === "jpeg") {
     background = "#ffffff";
   }
-  const canvas = drawResized(image, original, fitInside(original, options.maxWidth, 0), background);
+  const canvas = drawResized(image.source, original, fitInside(original, options.maxWidth, 0), background);
   try {
+    if (options.format === "png") {
+      const pngBlob = await encodePng(canvas, options.pngColors);
+      return { blob: pngBlob, format: "png", width: canvas.width, height: canvas.height, qualityUsed: null };
+    }
     const blob = await encodeCanvas(canvas, options.format, options.quality);
     // JPEG 重新壓縮有時反而變大（iPhone 實測 5.06 MB 變成 5.30 MB）。
     // 畫質不可能比原圖好，變大沒有意義，所以改找「不超過原檔大小」的品質

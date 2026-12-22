@@ -19,9 +19,10 @@ type GrowthInput = {
 };
 
 const HINTS = {
+  // v6.9.0 起 PNG 有減色等級：截圖、圖示改選「標準」就會變小；照片顏色太多，減色後通常還是比 JPEG 大
   imagePng: {
-    zh: "比原檔大：PNG 是無損格式，照片轉成 PNG 通常會變大。只是想縮小檔案，請改選 JPEG 或 WebP。",
-    en: "Larger than the original: PNG is lossless, so photos usually get bigger. To shrink the file, choose JPEG or WebP.",
+    zh: "比原檔大：PNG 的檔案通常比較大。截圖、圖示可以把品質改成「標準」或更低；照片請改選 JPEG 或 WebP。",
+    en: "Larger than the original: PNG files are usually larger. For screenshots and icons, choose Standard or lower; for photos, choose JPEG or WebP.",
   },
   videoOldFormat: {
     zh: "比原檔大：AVI、WMV 的壓縮效率比 MP4 差，檔案通常會變大。只是想縮小檔案，請改選 MP4。",

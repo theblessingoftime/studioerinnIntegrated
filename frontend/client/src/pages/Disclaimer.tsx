@@ -1,11 +1,23 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { pickText, type LocalizedText } from "@/lib/i18n";
 import { Link } from "wouter";
 import { ChevronRight } from "lucide-react";
 
+// 第三方元件授權（v6.9.0）：瀏覽器解碼 HEIC 用的 libheif-js 是 LGPL-3.0，
+// 授權要求讓使用者看得到授權與原始碼位置，全文在 client/public/licenses/
+const LICENSE_TEXT = {
+  heading: { zh: "第三方元件授權", en: "Third-party Licenses" },
+  body: {
+    zh: "圖片工具在瀏覽器裡打開 HEIC 照片時，會使用開放原始碼元件 libheif-js（包含 libheif 與 libde265），以 LGPL-3.0 授權。授權全文與原始碼位置：",
+    en: "When the image tool opens HEIC photos in your browser, it uses the open-source component libheif-js (including libheif and libde265), licensed under LGPL-3.0. License text and source code locations:",
+  },
+  link: { zh: "libheif-js 授權說明", en: "libheif-js license" },
+} satisfies Record<string, LocalizedText>;
+
 export default function Disclaimer() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -20,7 +32,7 @@ export default function Disclaimer() {
 
         <article className="prose prose-slate max-w-none">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("免責聲明", "Disclaimer")}</h1>
-          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 14 日", "Last updated: December 14, 2026")}</p>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 22 日", "Last updated: December 22, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
@@ -58,6 +70,13 @@ export default function Disclaimer() {
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("資料遺失與損害", "Data Loss & Damages")}</h2>
             <p>
               {t("使用者需自行承擔使用本網站工具的風險。對於因使用或無法使用本網站服務而導致的任何直接、間接、附帶、特殊或後果性損害（包括但不限於資料遺失、業務中斷），本網站概不負責。在處理重要檔案之前，請務必自行備份。", "Users assume all risks associated with the use of tools on this website. This website shall not be liable for any direct, indirect, incidental, special, or consequential damages (including but not limited to data loss or business interruption) resulting from the use or inability to use the services. Always back up your important files before processing them.")}
+            </p>
+
+            <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{pickText(LICENSE_TEXT.heading, lang)}</h2>
+            <p>
+              {pickText(LICENSE_TEXT.body, lang)}
+              {/* 一般連結，不是站內頁面：/licenses/ 是靜態文字檔 */}
+              <a href="/licenses/libheif-js.txt" className="text-indigo-600 hover:underline">{pickText(LICENSE_TEXT.link, lang)}</a>
             </p>
           </div>
         </article>

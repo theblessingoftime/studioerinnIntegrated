@@ -14,6 +14,8 @@
 - helmet — 安全性 HTTP 標頭
 - express-rate-limit — 限制每個 IP 的轉檔次數
 - Vite + React — 前端介面
+- libheif-js（LGPL-3.0）— 前端在瀏覽器解碼 HEIC（遇到 HEIC 才載入，見「圖片在哪裡處理」與「第三方授權」）
+- upng-js（MIT）— 前端把 PNG 減色（遇到要減色的 PNG 才載入）
 
 ## 安裝
 
@@ -73,6 +75,8 @@ studioerinn/
 │       ├── hooks/           # 共用的頁面邏輯：useProcessAll（全部處理）、useDownloadAll／useImageDownloadAll（全部下載）
 │       └── lib/             # 網站內容的資料檔（見「要改網站內容時」）與工具函式：
 │           ├── localImage.ts    # 在瀏覽器處理圖片（canvas）
+│           ├── heicDecoder.ts   # 在瀏覽器解碼 HEIC（libheif-js，WebAssembly）
+│           ├── pngQuantize.ts   # PNG 減色（upng-js）
 │           ├── mediaApi.ts      # 呼叫後端轉檔 API、把錯誤代碼換成中文訊息、檔案大小格式化
 │           ├── numberInput.ts   # 檢查數字輸入框：只接受 20、0.5 這種寫法，全形數字會先轉成半形
 │           ├── qualityLevels.ts # 品質的 4 個等級，換算成送給後端的 quality（見「品質選項怎麼換算」）
@@ -129,7 +133,14 @@ studioerinn/
 「全部下載」的 ZIP 也在瀏覽器打包（`lib/zip.ts`）。
 App 內建的瀏覽器（Threads、Instagram…）不能下載瀏覽器產生的檔案，改用系統的分享選單存圖（`lib/saveImage.ts`）。
 
-瀏覽器處理不了時（Chrome 打不開 HEIC、Safari 不能輸出 WebP、圖片超過裝置的畫布上限），
+HEIC（iPhone 照片）：Safari 的 `<img>` 打得開；其他瀏覽器改用 libheif-js 解碼（`lib/heicDecoder.ts`，v6.9.0 起）。
+解碼程式只有遇到 HEIC 才下載（JS 約 90KB、wasm 約 1.4MB，Nginx 開 gzip 後合計約 520KB），
+HEIC 超過 3,000 萬像素時不解碼（跟後端 `MAX_HEIC_PIXELS` 相同）。執行 WebAssembly 需要 CSP 的 `'wasm-unsafe-eval'`（見「安全性設計」）。
+
+PNG：瀏覽器內建只能輸出無損 PNG。「高畫質（無損）」維持無損；其他等級用 upng-js 減色（`lib/pngQuantize.ts`，v6.9.0 起），
+截圖實測小 66～73%（2026/12/22）。減色版比無損版大時，自動用無損版。
+
+瀏覽器處理不了時（HEIC 解碼失敗、Safari 不能輸出 WebP、圖片超過裝置的畫布上限），
 列表會顯示原因與「上傳處理」按鈕，**使用者按下去才會呼叫 `POST /images/process`**，不能自動改用伺服器。
 
 品質範圍、縮小方式、像素上限這些規則，前端 `localImage.ts` 和後端 `imageService.js` 要一致，改其中一邊時要一起改。
@@ -146,6 +157,10 @@ App 內建的瀏覽器（Threads、Instagram…）不能下載瀏覽器產生的
 | 標準 | 80 | 23（ffmpeg 預設值） | 31（Google 建議的 1080p 值） | 50 |
 | 較小 | 60 | 26 | 33 | 20 |
 | 最小 | 40 | 28 | 35 | 1 |
+
+PNG 在瀏覽器處理時沒有「品質」，改成顏色數量（`getPngColors`）：高畫質＝無損（畫面顯示「高畫質（無損）」）、標準 256 色、較小 128 色、最小 64 色。
+需要上傳處理時，後端也一樣：`format=png` 且 `quality` 90 以上輸出無損 PNG，其他交給 sharp 減色（`services/imageService.js` 的 `getOutputOptions`，`tests/imageService.test.js` 鎖住）。
+⚠️ sharp 只要收到 `quality` 就會自動減色，所以無損時不能傳 `quality`。
 
 影片的 CRF 是後端 `videoService.js` 的公式算出來的；`backend/tests/qualityLevels.test.js` 鎖住這張表，
 任何一邊改了數字或公式，測試就會失敗。
@@ -279,7 +294,7 @@ curl http://localhost:3001/health
 |---|---|---|---|
 | `image` | file | ✅ | 上傳的圖片（支援 JPG / PNG / WebP / HEIC / HEIF，限 20MB） |
 | `format` | string | ❌ | 輸出格式，預設 `webp`，可選 `jpeg` / `png` |
-| `quality` | number | ❌ | 壓縮品質 1-100，預設 `80` |
+| `quality` | number | ❌ | 壓縮品質 1-100，預設 `80`。`png` 時 90 以上輸出無損，其他會減色 |
 | `maxWidth` | number | ❌ | 最大寬度（px），原圖較小時不會放大 |
 | `targetSizeKB` | number | ❌ | 目標檔案大小（KB，20～20000 的整數，1 KB = 1000 bytes）。有填時輸出固定為 JPEG，忽略 `quality` |
 
@@ -584,11 +599,13 @@ docker compose --profile nginx down
 | `/downloads/` 的 `limit_conn` | 每 IP 同時 4 個下載 | 第 5 個回 429 |
 | `error_page` | 413 / 429 / 502～504 回傳 JSON | 跟後端相同的 `{ status, message }`，前端才能顯示中文錯誤訊息 |
 | `server_tokens off` | — | 回應標頭不顯示 Nginx 版本 |
-| `gzip` | JS、CSS、JSON、SVG | 實測首頁 JS 從 354KB 降到 126KB |
+| `gzip` | JS、CSS、JSON、SVG、WebAssembly | 實測首頁 JS 從 354KB 降到 126KB；HEIC 解碼用的 wasm 從 1.4MB 降到約 490KB（v6.9.0 加 `application/wasm`） |
 
 ## 安全性設計
 
-- **CSP**：腳本只允許自己網站與 Google Analytics（`script-src 'self' https://*.googletagmanager.com`），不開放行內腳本；樣式額外允許 Google Fonts 與前端套件動態插入的行內樣式
+- **CSP**：腳本只允許自己網站與 Google Analytics（`script-src 'self' 'wasm-unsafe-eval' https://*.googletagmanager.com`），不開放行內腳本；樣式額外允許 Google Fonts 與前端套件動態插入的行內樣式。
+  `'wasm-unsafe-eval'`（v6.9.0）只開放 WebAssembly 編譯，給瀏覽器解碼 HEIC 用，不會開放 JavaScript 的 `eval()`（`'unsafe-eval'` 沒有開）。
+  `tests/media.test.js` 一字不差鎖住 `script-src`，並反向檢查 `'unsafe-eval'`、`'unsafe-inline'` 不能出現在腳本來源
 - **檔案內容檢查**：圖片看檔頭特徵碼、音樂與影片用 ffprobe，不相信副檔名和 mimetype；
   sharp 在程式層級停用 JPEG / PNG / WebP 以外的解析器（`sharp.block`）
 - **影音編碼白名單**：ffmpeg 與 ffprobe 只能啟動常見的解碼器（`utils/mediaWhitelist.js`），
@@ -596,6 +613,16 @@ docker compose --profile nginx down
 - **下載網址**：檔名含 16 bytes 亂數，知道網址才能下載，無法猜到別人的檔案；全部下載的下載票同樣是 16 bytes 亂數
 - **全部下載**：檔名白名單防路徑穿越、ZIP 內檔名過濾防 Zip Slip（見上方 API 說明）
 - **防濫用**：單檔上限、每 IP 每小時次數、全站同時轉檔數、斷線即停止 ffmpeg、圖片炸彈防護
+
+## 第三方授權
+
+前端的 libheif-js（包含 libheif、libde265）是 **LGPL-3.0**。網站會把它傳到使用者的瀏覽器執行，所以：
+
+- 保持獨立檔案、遇到 HEIC 才動態載入，沒有修改它的程式（使用者可以換掉這個元件）
+- 授權全文與原始碼位置放在 `frontend/client/public/licenses/libheif-js.txt`（網址 `/licenses/libheif-js.txt`），免責聲明頁有連結
+- 升級 libheif-js 時，要同步更新這個檔案裡的版本號
+
+其他前端套件（upng-js、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
 
 ## 部署到正式環境時
 

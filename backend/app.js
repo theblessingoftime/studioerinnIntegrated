@@ -40,7 +40,11 @@ app.use(
         // Google Analytics 4（前端 lib/analytics.ts）：放行的網域照 Google 官方的 CSP 說明。
         // scriptSrc 只多放行 gtag.js 的來源，仍然不開 'unsafe-inline'（初始化程式寫在自己的 JS 檔裡）。
         // 用 *. 萬用字元：GA4 會依使用者所在地區改用不同的子網域送資料（例如歐盟用 region1.google-analytics.com）
-        scriptSrc: ["'self'", 'https://*.googletagmanager.com'],
+        // 'wasm-unsafe-eval'（v6.9.0）：圖片頁在瀏覽器解碼 HEIC 用的 libheif-js 是 WebAssembly，
+        // 有 CSP 的網站要明確允許才能編譯 WebAssembly。它只開放 WebAssembly，不會開放 JavaScript 的 eval()
+        // （那是 'unsafe-eval'，沒有開）；WebAssembly 檔案本身仍受 'self' 限制，只能載入自己網站的檔案。
+        // tests/media.test.js 鎖住這一行，並檢查 'unsafe-eval'、'unsafe-inline' 不能出現在 script-src
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'", 'https://*.googletagmanager.com'],
         // Google Fonts：CSS 從 fonts.googleapis.com 載入，字型檔從 fonts.gstatic.com 載入。
         // 'unsafe-inline' 只開給「樣式」：前端套件（通知元件等）執行時會動態插入 <style>，
         // 不開的話每頁都會被擋。樣式不能執行程式，風險遠低於腳本；

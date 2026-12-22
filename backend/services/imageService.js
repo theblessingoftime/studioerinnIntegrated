@@ -211,6 +211,18 @@ function convertImageToTargetSize(options) {
   return runImageTask(options, convertWithTargetSize);
 }
 
+// PNG 的「高畫質」要無損（v6.9.0）：sharp 只要收到 quality 就會自動減色（palette），
+// 沒有無損選項；前端畫面寫「高畫質（無損）」，上傳處理時也要做到。
+// 90 是前端「高畫質」送出的值（frontend/client/src/lib/qualityLevels.ts）；其他等級照舊交給 sharp 減色
+const PNG_LOSSLESS_MIN_QUALITY = 90;
+
+function getOutputOptions(format, quality) {
+  if (format === 'png' && quality >= PNG_LOSSLESS_MIN_QUALITY) {
+    return { palette: false };
+  }
+  return { quality };
+}
+
 async function convertWithQuality({ inputPath, inputType, outputPath, format, quality, maxWidth }) {
   let pipeline = await openImage(inputPath, inputType);
 
@@ -219,7 +231,7 @@ async function convertWithQuality({ inputPath, inputType, outputPath, format, qu
     pipeline = pipeline.resize({ width: maxWidth, withoutEnlargement: true });
   }
 
-  await pipeline.toFormat(format, { quality }).toFile(outputPath);
+  await pipeline.toFormat(format, getOutputOptions(format, quality)).toFile(outputPath);
 }
 
 function encodeJpeg(image, quality) {

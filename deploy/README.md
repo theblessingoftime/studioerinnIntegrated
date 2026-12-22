@@ -221,6 +221,12 @@ sudo cp -p /etc/nginx/sites-available/studioerinn.bak-YYYYMMDD /etc/nginx/sites-
 要放在 http 層級的設定（例如 `server_tokens off;`、`limit_req_zone`）寫在檔案最上方、任何 `server {` 之外，
 才會同時套用到 Certbot 新增的轉址區塊。
 
+### 已做過的主機修改（範本也同步了）
+
+| 版本 | 修改 | 指令（ubuntu，先照上面備份） | 確認 |
+|---|---|---|---|
+| aws-v6.9.0 | `gzip_types` 加 `application/wasm`：瀏覽器解碼 HEIC 用的 wasm 從 1.4MB 壓到約 490KB。不改網站一樣能用，只是下載比較大 | `sudo sed -i 's#image/svg+xml;#image/svg+xml application/wasm;#' /etc/nginx/sites-available/studioerinn` | `grep gzip_types /etc/nginx/sites-available/studioerinn` 要看到 `application/wasm`，再 `sudo nginx -t && sudo systemctl reload nginx` |
+
 ## 5. 用 GitHub Actions 自動建置與推送
 
 課程是在本機 build、push（第 1 步）。這裡把第 1 步交給 GitHub Actions：推送 `aws-v*` 的 git tag，就會自動測試、建置、推送到 ECR。

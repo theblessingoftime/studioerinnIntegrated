@@ -38,6 +38,26 @@ export function getImageQuality(level: QualityLevelKey): number {
   return IMAGE_QUALITY[level];
 }
 
+// PNG 沒有「品質」，能調的是顏色數量（v6.9.0 起）：
+// - 高畫質：無損，顏色完全不變（0 代表不減色）
+// - 其他等級：減到 256／128／64 色。截圖、圖示、插畫通常看不出差別，檔案約小 70%
+//   照片顏色太多，減色會出現色塊，所以畫面上仍建議照片選 JPEG
+const PNG_COLORS: Record<QualityLevelKey, number> = {
+  high: 0,
+  standard: 256,
+  small: 128,
+  smallest: 64,
+};
+
+export function getPngColors(level: QualityLevelKey): number {
+  return PNG_COLORS[level];
+}
+
+// PNG 的「高畫質」是無損，畫面上要寫清楚；JPEG、WebP 的高畫質仍有壓縮，不能寫無損
+export const PNG_LEVEL_LABELS: Partial<Record<QualityLevelKey, LocalizedText>> = {
+  high: { zh: "高畫質（無損）", en: "High (lossless)" },
+};
+
 // ── 影片 ──────────────────────────────────────────────────
 // 同一個等級，不同格式要送不同的 quality，才會得到差不多的畫質：
 // - MP4／MOV（H.264）：後端 CRF = 28 − quality ÷ 10 → 19／23／26／28。23 是 ffmpeg 的預設值

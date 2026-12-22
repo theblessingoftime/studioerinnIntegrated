@@ -25,7 +25,7 @@ export type ScenarioGuide = { label: LocalizedText; path: string };
 
 export type ImagePreset = {
   outputFormat: "webp" | "jpeg" | "png";
-  // 只能填頁面上的 4 個等級（lib/qualityLevels.ts）；PNG 是無損，用不到，填 standard
+  // 只能填頁面上的 4 個等級（lib/qualityLevels.ts）。PNG 的 high 是無損，其他等級會減色（v6.9.0 起）
   qualityLevel: QualityLevelKey;
   maxWidth: string;
   // 壓到多少 KB 以下（5000 = 5MB）；0 = 不指定，照 quality 壓縮。有指定時格式必須是 jpeg
@@ -217,8 +217,8 @@ const SOURCE_FREEWAY_REPORT: ScenarioSource = {
 
 // 證件類情境共用的提醒（圖片在瀏覽器處理，見 lib/localImage.ts）
 const NOTE_ID_PRIVACY: LocalizedText = {
-  zh: "照片直接在你的裝置上處理，不會上傳到我們的伺服器。如果瀏覽器打不開這張照片（例如在 Chrome 開 HEIC），會先問你要不要上傳，你可以選擇不要。",
-  en: "Photos are processed on your device and not uploaded to our server. If your browser can't open a photo (such as HEIC in Chrome), we ask before uploading, and you can say no.",
+  zh: "照片直接在你的裝置上處理，不會上傳到我們的伺服器，iPhone 的 HEIC 照片也一樣。如果這台裝置打不開這張照片（例如圖片太大、瀏覽器太舊），會先問你要不要上傳，你可以選擇不要。",
+  en: "Photos are processed on your device and not uploaded to our server, including iPhone HEIC photos. If your device can't open a photo (for example, it's too large or the browser is outdated), we ask before uploading, and you can say no.",
 };
 
 // ── 圖片 ─────────────────────────────────────────────────
@@ -338,7 +338,8 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       zh: "JPEG 不支援透明背景，要保留透明請用 PNG（或 WebP）。",
       en: "JPEG doesn't support transparency. Use PNG (or WebP) to keep it.",
     },
-    preset: { outputFormat: "png", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
+    // Logo 通常會再拿去印刷或放大，預設無損，跟 v6.9.0 以前一樣；想縮小檔案可以自己改成「標準」
+    preset: { outputFormat: "png", qualityLevel: "high", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
   },
@@ -644,8 +645,8 @@ export const faqItems: FaqItem[] = [
         en: "Normally, no. Photos are processed on your phone or computer and never reach our server.",
       },
       {
-        zh: "有些情況瀏覽器處理不了，例如在 Chrome 開 iPhone 的 HEIC 照片，這時會先問你要不要上傳。同意上傳的話，原始檔轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。",
-        en: "Some photos can't be processed by the browser, such as iPhone HEIC photos in Chrome. We ask before uploading those. If you agree, the original is deleted right after conversion and the converted file within about 90 minutes.",
+        zh: "少數情況這台裝置處理不了，例如圖片太大、瀏覽器太舊，這時會先問你要不要上傳。同意上傳的話，原始檔轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。",
+        en: "Occasionally your device can't process a photo, for example when it's too large or the browser is outdated. We ask before uploading those. If you agree, the original is deleted right after conversion and the converted file within about 90 minutes.",
       },
     ],
   },

@@ -92,6 +92,45 @@ describe('imageService.convertImage（HEIC）', () => {
   });
 });
 
+// v6.9.0：前端畫面寫「高畫質（無損）」，上傳處理時也要真的無損。
+// 用調色盤（palette）判斷：sharp 減色後輸出的 PNG 會是調色盤格式，無損的不會
+describe('imageService.convertImage（PNG 的高畫質是無損）', () => {
+  const sharp = require('sharp');
+  let tmpDir;
+  let inputPath;
+
+  beforeAll(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'png-lossless-'));
+    inputPath = path.join(tmpDir, 'gradient.png');
+    // 漸層有幾千種顏色，減色後一定看得出差別
+    const width = 64;
+    const height = 64;
+    const pixels = Buffer.alloc(width * height * 3);
+    for (let i = 0; i < width * height; i += 1) {
+      pixels[i * 3] = i % 256;
+      pixels[i * 3 + 1] = Math.floor(i / 16) % 256;
+      pixels[i * 3 + 2] = 128;
+    }
+    await sharp(pixels, { raw: { width, height, channels: 3 } }).png().toFile(inputPath);
+  });
+
+  afterAll(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it.each([
+    [90, false],
+    [100, false],
+    [80, true],
+    [40, true],
+  ])('quality %d 時，是否減色應為 %s', async (quality, expectPalette) => {
+    const outputPath = path.join(tmpDir, `out-${quality}.png`);
+    await imageService.convertImage({ inputPath, inputType: 'png', outputPath, format: 'png', quality, maxWidth: 0 });
+    const metadata = await sharp(outputPath).metadata();
+    expect(Boolean(metadata.isPalette)).toBe(expectPalette);
+  });
+});
+
 describe('imageService.detectImageType（看檔案內容判斷格式）', () => {
   it('應認得真正的 HEIC', () => {
     expect(imageService.detectImageType(heicFile.filepath)).toBe('heic');

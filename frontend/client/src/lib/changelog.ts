@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/22",
+    category: "improvement",
+    version: "aws-v6.9.0",
+    title: { zh: "iPhone 的 HEIC 照片在 Chrome 也不用上傳；PNG 可以真的壓小", en: "HEIC photos no longer need uploading in Chrome; PNG files can now get smaller" },
+    description: {
+      zh: "以前只有 Safari 能在裝置上打開 HEIC 照片，現在 Chrome、Edge、Firefox 也可以，照片不會傳到我們的伺服器。PNG 除了「高畫質（無損）」，現在也能選「標準」「較小」「最小」，減少顏色數量，截圖、圖示的檔案通常可以小一半以上。",
+      en: "HEIC photos used to open on your device only in Safari. Now Chrome, Edge, and Firefox can open them too, without uploading to our server. PNG now offers Standard, Smaller, and Smallest in addition to High (lossless). They reduce the number of colors, which usually cuts screenshots and icons to less than half the size.",
+    },
+  },
+  {
     date: "2026/12/21",
     category: "improvement",
     version: "aws-v6.8.1",

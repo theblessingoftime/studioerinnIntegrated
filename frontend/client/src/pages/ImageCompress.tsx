@@ -33,7 +33,7 @@ import { pickText, type LocalizedText } from "@/lib/i18n";
 import { LocalImageError, canEncodeWebp, processImageLocally, type LocalImageErrorCode } from "@/lib/localImage";
 import { MAX_WIDTH_ERROR, parseMaxWidth } from "@/lib/maxWidth";
 import { TARGET_SIZE_ERROR, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
-import { DEFAULT_QUALITY_LEVEL, getImageQuality, type QualityLevelKey } from "@/lib/qualityLevels";
+import { DEFAULT_QUALITY_LEVEL, PNG_LEVEL_LABELS, getImageQuality, getPngColors, type QualityLevelKey } from "@/lib/qualityLevels";
 
 type OutputFormat = "webp" | "jpeg" | "png";
 
@@ -47,7 +47,6 @@ const TEXT = {
   },
   autoQuality: { zh: "自動", en: "Auto" },
   qualityLabel: { zh: "圖片品質", en: "Quality" },
-  lossless: { zh: "無損", en: "Lossless" },
   jpegHint: {
     zh: "幾乎所有網站和表單都能用。透明背景會變成白色。",
     en: "Works on almost every site and form. Transparent areas become white.",
@@ -58,8 +57,8 @@ const TEXT = {
     en: "This browser can't create WebP files, so they need to be uploaded. Choose JPEG to keep photos on your device.",
   },
   pngHint: {
-    zh: "可以保留透明背景，但檔案通常比較大。想縮小檔案請選 JPEG。",
-    en: "Keeps transparency, but files are usually larger. Choose JPEG to shrink a file.",
+    zh: "可以保留透明背景。「高畫質（無損）」完全不改顏色，檔案較大；其他等級會減少顏色，截圖、圖示通常看不出差別，檔案小很多。照片想縮小請選 JPEG。",
+    en: "Keeps transparency. High (lossless) keeps every color but files are larger; other levels reduce colors, which is usually unnoticeable for screenshots and icons and makes files much smaller. For photos, choose JPEG.",
   },
   inAppHint: {
     zh: "按「下載」後，在跳出的選單選「儲存影像」，就會存到手機的照片。",
@@ -70,6 +69,10 @@ const TEXT = {
   afterUpload: {
     zh: "同意的話按「上傳處理」，原始檔轉完就會刪除。",
     en: "If that's OK, click Upload. The original is deleted right after conversion.",
+  },
+  heicPixelLimit: {
+    zh: "這張 HEIC 照片解析度太大（超過 3,000 萬像素），無法處理。請先在手機上轉成 JPG，或換一張較小的照片",
+    en: "This HEIC photo is too large (over 30 megapixels) to process. Convert it to JPG on your phone first, or use a smaller photo.",
   },
   pixelLimit: {
     zh: "圖片解析度太大（超過 5,000 萬像素），請換一張較小的圖片",
@@ -89,8 +92,8 @@ const TEXT = {
 // 瀏覽器處理不了、但上傳到伺服器可以處理的原因。不在這份清單裡的錯誤，上傳也沒有用
 const UPLOAD_REASONS: Partial<Record<LocalImageErrorCode, LocalizedText>> = {
   HEIC_UNSUPPORTED: {
-    zh: "這個瀏覽器打不開 HEIC 照片，要上傳到伺服器才能處理。用 Safari 開這個網站就不用上傳。",
-    en: "This browser can't open HEIC photos, so it needs to be uploaded to our server. In Safari, no upload is needed.",
+    zh: "這台裝置沒辦法在瀏覽器裡打開這張 HEIC 照片（可能是瀏覽器太舊或記憶體不夠），要上傳到伺服器才能處理。",
+    en: "This device couldn't open this HEIC photo in the browser (the browser may be outdated or out of memory), so it needs to be uploaded to our server.",
   },
   TOO_LARGE: {
     zh: "這張圖片太大，這台裝置處理不了，要上傳到伺服器才能處理。",
@@ -294,6 +297,7 @@ export default function ImageCompress() {
           quality,
           maxWidth: maxWidthPx,
           targetSizeKB,
+          pngColors: getPngColors(qualityLevel),
         });
         const url = URL.createObjectURL(result.blob);
         updateImage(id, {
@@ -321,6 +325,10 @@ export default function ImageCompress() {
           return;
         }
         trackEvent("convert_fail", { tool: "image", output_format: effectiveFormat, fail_reason: code || "unknown" });
+        if (code === "HEIC_PIXEL_LIMIT") {
+          failImage(id, pickText(TEXT.heicPixelLimit, lang));
+          return;
+        }
         if (code === "PIXEL_LIMIT") {
           failImage(id, pickText(TEXT.pixelLimit, lang));
           return;
@@ -337,7 +345,7 @@ export default function ImageCompress() {
         failImage(id, pickText(TEXT.localFailed, lang));
       }
     },
-    [images, quality, effectiveFormat, maxWidthPx, targetSizeKB, settingsError, lang, updateImage, failImage]
+    [images, quality, qualityLevel, effectiveFormat, maxWidthPx, targetSizeKB, settingsError, lang, updateImage, failImage]
   );
 
   // 上傳到伺服器處理。只有使用者自己按下「上傳處理」才會執行
@@ -450,12 +458,15 @@ export default function ImageCompress() {
     downloadAllLabel = t("打包中…", "Packaging…");
   }
 
-  // 有填目標大小時品質由程式決定；PNG 是無損，沒有品質可選
+  // 有填目標大小時品質由程式決定。
+  // PNG 從 v6.9.0 起也能選等級（高畫質＝無損，其他等級減色），見 lib/qualityLevels.ts
   let qualityDisabledNote: LocalizedText | undefined = undefined;
   if (usesTargetSize) {
     qualityDisabledNote = TEXT.autoQuality;
-  } else if (effectiveFormat === "png") {
-    qualityDisabledNote = TEXT.lossless;
+  }
+  let qualityLabelOverrides: typeof PNG_LEVEL_LABELS | undefined = undefined;
+  if (effectiveFormat === "png") {
+    qualityLabelOverrides = PNG_LEVEL_LABELS;
   }
 
   let formatHint: LocalizedText = TEXT.jpegHint;
@@ -543,6 +554,7 @@ export default function ImageCompress() {
                     label={TEXT.qualityLabel}
                     disabled={qualityDisabledNote !== undefined}
                     disabledNote={qualityDisabledNote}
+                    labelOverrides={qualityLabelOverrides}
                   />
 
                   <div>

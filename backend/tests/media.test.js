@@ -40,8 +40,23 @@ describe('安全性標頭（helmet）', () => {
     const csp = res.headers['content-security-policy'];
     expect(csp).toBeDefined();
     const scriptSrc = csp.split(';').find((directive) => directive.startsWith('script-src '));
-    expect(scriptSrc).toBe("script-src 'self' https://*.googletagmanager.com");
+    // v6.9.0 起多一項 'wasm-unsafe-eval'：瀏覽器解碼 HEIC（libheif-js）需要，見 app.js 的說明
+    expect(scriptSrc).toBe("script-src 'self' 'wasm-unsafe-eval' https://*.googletagmanager.com");
     expect(csp).toContain("object-src 'none'");
+  });
+
+  // 反向檢查（v6.9.0 新增）：'wasm-unsafe-eval' 跟 'unsafe-eval' 名字很像，
+  // 以後就算有人連上面那行一起改，這裡也會擋下真正危險的兩項。
+  // 用空白切成一項一項比對，'wasm-unsafe-eval' 不會被誤判成 'unsafe-eval'。
+  // style-src 有 'unsafe-inline' 是刻意的（見 app.js），所以 'unsafe-inline' 只檢查 script-src
+  it("CSP 不能有 'unsafe-eval'，script-src 也不能有 'unsafe-inline'", async () => {
+    const res = await request(app).get('/health');
+    const directives = res.headers['content-security-policy'].split(';').map((directive) => directive.trim());
+    const allSources = directives.flatMap((directive) => directive.split(' '));
+    expect(allSources).not.toContain("'unsafe-eval'");
+    const scriptSources = directives.find((directive) => directive.startsWith('script-src ')).split(' ');
+    expect(scriptSources).not.toContain("'unsafe-eval'");
+    expect(scriptSources).not.toContain("'unsafe-inline'");
   });
 
   it('img-src 與 connect-src 只多放行 Google Analytics 送統計資料的網域', async () => {
