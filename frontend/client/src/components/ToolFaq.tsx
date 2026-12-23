@@ -1,7 +1,8 @@
 // 工具頁最下方的「常見問題」。內容在 lib/scenarios.ts 的 faqItems，用 tools 欄位決定出現在哪些頁面。
 // 跟情境卡片一樣用 <details> 收合：收起來時文字仍在網頁裡，Google 讀得到。
 // 文字用 pickText（lib/i18n.ts），之後加語言只要補資料。
-import { ChevronDown, ExternalLink, HelpCircle } from "lucide-react";
+import { ArrowRight, ChevronDown, ExternalLink, HelpCircle } from "lucide-react";
+import { Link } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { pickText } from "@/lib/i18n";
 import { getFaqForTool, type FaqGuide, type ToolKey } from "@/lib/scenarios";
@@ -73,6 +74,17 @@ export function ToolFaq({ tool }: { tool: ToolKey }) {
                 <p key={paragraph.zh}>{pickText(paragraph, lang)}</p>
               ))}
               {item.guide && <Guide guide={item.guide} lang={lang} />}
+              {item.article && (
+                <p>
+                  <Link
+                    href={item.article.path}
+                    className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline"
+                  >
+                    {pickText(item.article.label, lang)}
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </Link>
+                </p>
+              )}
             </div>
           </details>
         ))}

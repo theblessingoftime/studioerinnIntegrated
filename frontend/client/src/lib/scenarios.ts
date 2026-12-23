@@ -12,7 +12,7 @@
 // - 音訊 quality 1-100 對應 64k～320k（後端 qualityToBitrate）：100 → 320k、50 → 192k、25 → 128k
 // - maxWidth 空字串 = 不縮放；影片的 "1920" / "1280" / "854" 對應 1080p / 720p / 480p
 
-import { HEIC_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
+import { HEIC_GUIDE_PATH, PHOTO_TOO_LARGE_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
@@ -67,6 +67,8 @@ export type FaqItem = {
   answer: LocalizedText[];
   // 需要逐項對照時使用，顯示在 answer 下面
   guide?: FaqGuide;
+  // 站內的詳細說明（部落格文章），顯示在最下面（aws-v6.10.2 起）
+  article?: ScenarioGuide;
 };
 
 export type FaqGuide = {
@@ -654,14 +656,18 @@ export const faqItems: FaqItem[] = [
     question: { zh: "怎麼把照片壓到 5MB 或 600KB 以下？", en: "How do I get a photo under 5MB or 600KB?" },
     answer: [
       {
-        zh: "在「目標檔案大小」填入網站規定的上限，例如 5 MB 或 600 KB，再按「處理」。網站會自動找出不超過這個大小的最高畫質，輸出成 JPEG。",
-        en: "Enter the site's limit under Target File Size, such as 5 MB or 600 KB, then click Process. The tool finds the highest quality that fits and saves it as a JPEG.",
+        zh: "在「目標檔案大小」填入網站規定的上限，例如 5 MB 或 600 KB，上傳照片後按「全部處理」。網站會自動找出不超過這個大小的最高畫質，輸出成 JPEG。",
+        en: "Enter the site's limit under Target File Size, such as 5 MB or 600 KB, then add your photos and click Process All. The tool finds the highest quality that fits and saves it as a JPEG.",
       },
       {
         zh: "目標設得很小時，只降低畫質還不夠，網站會等比例縮小圖片的寬和高。列表會顯示輸出的尺寸；如果網站有最低像素規定，請先確認再上傳。",
         en: "For very small targets, lowering quality isn't enough, so the width and height are scaled down too. The output dimensions are shown in the list — check them if the site has a minimum pixel requirement.",
       },
     ],
+    article: {
+      path: PHOTO_TOO_LARGE_GUIDE_PATH,
+      label: { zh: "照片太大無法上傳：常見平台上限與壓不下去的原因", en: "Photo too large to upload: platform limits and common problems" },
+    },
   },
   {
     id: "is-id-upload-safe",

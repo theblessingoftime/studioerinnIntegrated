@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/23",
     category: "improvement",
+    version: "aws-v6.10.2",
+    title: { zh: "圖片工具的常見問題連到「照片太大無法上傳」指南", en: "Image tool FAQ now links to the \"photo too large\" guide" },
+    description: {
+      zh: "圖片工具常見問題「怎麼把照片壓到 5MB 或 600KB 以下？」補上操作順序，並加上連結，可以直接看完整的指南。",
+      en: "The image tool FAQ \"How do I get a photo under 5MB or 600KB?\" now explains the steps in order and links to the full guide.",
+    },
+  },
+  {
+    date: "2026/12/23",
+    category: "improvement",
     version: "aws-v6.10.1",
     title: { zh: "常見情境補上官方來源，並標明哪些是本站建議", en: "Common scenarios now cite official sources and mark our suggestions" },
     description: {
