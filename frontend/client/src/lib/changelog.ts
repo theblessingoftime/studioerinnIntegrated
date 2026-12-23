@@ -25,6 +25,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/23",
+    category: "improvement",
+    version: "aws-v6.10.1",
+    title: { zh: "常見情境補上官方來源，並標明哪些是本站建議", en: "Common scenarios now cite official sources and mark our suggestions" },
+    description: {
+      zh: "圖片、音樂、影片工具的常見情境，補上 Gmail、Discord、Apple、Google、Microsoft、MDN 等官方說明的連結。卡片裡的格式和數字如果是本站的建議、不是平台規定，「注意事項與來源」裡會寫清楚。查不到官方說明的說法已經拿掉。",
+      en: "Common scenarios in the image, audio and video tools now link to official help pages from Gmail, Discord, Apple, Google, Microsoft and MDN. When a format or number is our suggestion rather than a platform rule, the Notes & sources section says so. Claims we couldn't confirm from an official source have been removed.",
+    },
+  },
+  {
+    date: "2026/12/23",
     category: "feature",
     version: "aws-v6.10.0",
     title: { zh: "新增兩篇工具指南：照片太大無法上傳、iPhone 照片 HEIC 轉 JPG", en: "Two new guides: photos too large to upload, and iPhone HEIC to JPG" },

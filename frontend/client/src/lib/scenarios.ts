@@ -205,6 +205,74 @@ const SOURCE_FREEWAY_REPORT: ScenarioSource = {
   url: "https://wos.hpb.gov.tw/RV",
 };
 
+// ── 以下來源為 aws-v6.10.1 補上（2026/12/23 查證）────────────────
+
+const SOURCE_GMAIL: ScenarioSource = {
+  label: { zh: "Google：在 Gmail 郵件中附加檔案（附件大小上限）", en: "Google: Send attachments with your Gmail message" },
+  url: "https://support.google.com/mail/answer/6584",
+};
+
+const SOURCE_DISCORD: ScenarioSource = {
+  label: { zh: "Discord：檔案附件常見問題（免費帳號上傳上限）", en: "Discord: File Attachments FAQ" },
+  url: "https://support.discord.com/hc/en-us/articles/25444343291031",
+};
+
+const SOURCE_APPLE_HEIF: ScenarioSource = {
+  label: { zh: "Apple：在 Apple 裝置上使用 HEIF 或 HEVC 媒體", en: "Apple: Using HEIF or HEVC media on Apple devices" },
+  url: "https://support.apple.com/116944",
+};
+
+const SOURCE_LINE_OA_IMAGE: ScenarioSource = {
+  label: { zh: "LINE 官方帳號：多頁訊息上傳圖片之尺寸", en: "LINE Official Account: image sizes for rich card messages" },
+  url: "https://help2.line.me/official_account_tw/android/categoryId/20006390/pc?lang=zh-Hant&contentId=200001327",
+};
+
+const SOURCE_GOOGLE_WEBP: ScenarioSource = {
+  label: { zh: "Google：WebP 圖片格式", en: "Google: WebP image format" },
+  url: "https://developers.google.com/speed/webp",
+};
+
+const SOURCE_MDN_IMAGE_TYPES: ScenarioSource = {
+  label: { zh: "MDN：圖片檔案類型與格式指南", en: "MDN: Image file type and format guide" },
+  url: "https://developer.mozilla.org/docs/Web/Media/Guides/Formats/Image_types",
+};
+
+const SOURCE_MDN_CONTAINERS: ScenarioSource = {
+  label: { zh: "MDN：媒體容器格式（檔案類型）", en: "MDN: Media container formats" },
+  url: "https://developer.mozilla.org/zh-TW/docs/Web/Media/Guides/Formats/Containers",
+};
+
+const SOURCE_MDN_CODECS: ScenarioSource = {
+  label: { zh: "MDN：影片編碼的選擇", en: "MDN: Codec selection" },
+  url: "https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API/Codec_selection",
+};
+
+const SOURCE_XIPH_FLAC: ScenarioSource = {
+  label: { zh: "Xiph.Org：FLAC 說明", en: "Xiph.Org: FLAC" },
+  url: "https://wiki.xiph.org/FLAC",
+};
+
+const SOURCE_APPLE_PODCASTS: ScenarioSource = {
+  label: { zh: "Apple Podcasts：音訊規定", en: "Apple Podcasts: Audio requirements" },
+  url: "https://podcasters.apple.com/support/audio-requirements",
+};
+
+const SOURCE_MS_HEVC: ScenarioSource = {
+  label: { zh: "Microsoft：相片 App 無法檢視這種檔案類型（Windows 10）", en: "Microsoft: Photos app can't view this file type (Windows 10)" },
+  url: "https://support.microsoft.com/help/4494024",
+};
+
+// 卡片的格式和數字（例如寬度 1600 像素、192kbps）是本站的建議，不是官方規定，要讓讀者分得清楚
+const NOTE_SUGGESTED_SETTINGS: LocalizedText = {
+  zh: "套用的格式和數字是本站的建議設定，不是平台規定；平台的限制以下方官方來源為準。",
+  en: "The format and numbers applied here are our suggestions, not platform rules. For platform limits, see the official sources below.",
+};
+
+const NOTE_SUGGESTED_ONLY: LocalizedText = {
+  zh: "這是本站的建議設定，不是官方規定。",
+  en: "These are our suggested settings, not official rules.",
+};
+
 // 證件類情境共用的提醒（圖片在瀏覽器處理，見 lib/localImage.ts）
 const NOTE_ID_PRIVACY: LocalizedText = {
   zh: "照片直接在你的裝置上處理，不會上傳到我們的伺服器，iPhone 的 HEIC 照片也一樣。如果這台裝置打不開這張照片（例如圖片太大、瀏覽器太舊），會先問你要不要上傳，你可以選擇不要。",
@@ -223,7 +291,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       en: "Banks and apps often ask for a photo of your ID, such as an ID card or driver's license, and cap the file size — every site has its own limit. A JPEG at 2000 px wide usually fits while keeping the text sharp.",
     },
     preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "2000", targetSizeKB: 0 },
-    notes: [NOTE_ID_PRIVACY],
+    notes: [NOTE_ID_PRIVACY, NOTE_SUGGESTED_ONLY],
     sources: [],
   },
   {
@@ -231,12 +299,12 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
     region: "global",
     title: { zh: "iPhone 照片（HEIC）上傳表單", en: "iPhone photos (HEIC) for web forms" },
     description: {
-      zh: "很多網站和表單不接受 iPhone 的 HEIC 格式，轉成 JPEG 幾乎都能上傳。",
-      en: "Many websites and forms don't accept iPhone's HEIC format. JPEG works almost everywhere.",
+      zh: "有些網站和表單不接受 iPhone 的 HEIC 格式，例如 LINE 官方帳號的多頁訊息只收 JPG、JPEG、PNG。轉成 JPEG 就能符合這類規定。",
+      en: "Some websites and forms don't accept iPhone's HEIC format. LINE Official Account rich card messages, for example, take only JPG, JPEG and PNG. Converting to JPEG meets rules like these.",
     },
     preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_APPLE_HEIF, SOURCE_LINE_OA_IMAGE],
     guide: {
       path: HEIC_GUIDE_PATH,
       label: { zh: "網站不收、Windows 打不開的解法", en: "Fixes for upload and Windows problems" },
@@ -259,12 +327,12 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
     region: "global",
     title: { zh: "網站、部落格用圖", en: "Images for websites and blogs" },
     description: {
-      zh: "WebP 在相同畫質下通常比 JPEG 小，網頁載入更快。寬度 1600 像素對大多數版面已經足夠。",
-      en: "WebP is usually smaller than JPEG at similar quality, so pages load faster. 1600 px wide is enough for most layouts.",
+      zh: "Google 的說明是，有損 WebP 在相同畫質下比 JPEG 小 25～34%，網頁載入更快。寬度 1600 像素對大多數版面已經足夠。",
+      en: "Google says lossy WebP is 25–34% smaller than JPEG at equivalent quality, so pages load faster. 1600 px wide is enough for most layouts.",
     },
     preset: { outputFormat: "webp", qualityLevel: "standard", maxWidth: "1600", targetSizeKB: 0 },
-    notes: [],
-    sources: [],
+    notes: [NOTE_SUGGESTED_SETTINGS],
+    sources: [SOURCE_GOOGLE_WEBP],
   },
   {
     id: "email-photo",
@@ -275,8 +343,8 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       en: "Gmail attachments are limited to 25MB in total. Phone photos are often several MB each; shrinking to 1600 px wide lets you send more at once.",
     },
     preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "1600", targetSizeKB: 0 },
-    notes: [],
-    sources: [],
+    notes: [NOTE_SUGGESTED_SETTINGS],
+    sources: [SOURCE_GMAIL],
   },
   {
     id: "discord-image",
@@ -287,8 +355,8 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
       en: "Discord's free upload limit is 20MB. Converting to JPEG usually gets you under it.",
     },
     preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
-    notes: [],
-    sources: [],
+    notes: [NOTE_SUGGESTED_SETTINGS],
+    sources: [SOURCE_DISCORD],
   },
   {
     id: "transparent-logo",
@@ -301,7 +369,7 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
     // Logo 通常會再拿去印刷或放大，預設無損，跟 v6.9.0 以前一樣；想縮小檔案可以自己改成「標準」
     preset: { outputFormat: "png", qualityLevel: "high", maxWidth: "", targetSizeKB: 0 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_MDN_IMAGE_TYPES, SOURCE_GOOGLE_WEBP],
   },
 ];
 
@@ -337,12 +405,12 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
     region: "global",
     title: { zh: "車用音響、舊型播放器", en: "Car stereos and older players" },
     description: {
-      zh: "MP3 是最多裝置能播的音樂格式。選 320kbps 音質最好。",
-      en: "MP3 is the most widely supported audio format. 320kbps gives the best quality.",
+      zh: "MDN 的說明是，MP3 在全世界的數位音樂裝置上非常普遍。車用音響、舊型播放器建議先轉成 MP3；選 320kbps 是 MP3 最高的音質。",
+      en: "MDN notes that MP3 files are hugely popular with digital music devices worldwide. For car stereos and older players, try MP3 first; 320kbps is MP3's highest quality.",
     },
     preset: { outputFormat: "mp3", quality: 100 },
-    notes: [],
-    sources: [],
+    notes: [NOTE_SUGGESTED_SETTINGS],
+    sources: [SOURCE_MDN_CONTAINERS],
   },
   {
     id: "audio-editing",
@@ -353,7 +421,7 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
       en: "WAV is uncompressed, so editing software handles it reliably and repeated saves don't degrade quality.",
     },
     preset: { outputFormat: "wav", quality: 75 },
-    notes: [],
+    notes: [NOTE_SUGGESTED_ONLY],
     sources: [],
   },
   {
@@ -361,24 +429,24 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
     region: "global",
     title: { zh: "收藏、備份", en: "Archiving and backups" },
     description: {
-      zh: "FLAC 是無損壓縮：音質跟原始檔一樣，檔案大約只有 WAV 的一半到七成。",
-      en: "FLAC is lossless: same quality as the source, at roughly half to 70% of the WAV size.",
+      zh: "FLAC 是無損壓縮：音質跟原始檔一樣，檔案比 WAV 小。",
+      en: "FLAC is lossless: it sounds identical to the original, in a smaller file than WAV.",
     },
     preset: { outputFormat: "flac", quality: 75 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_XIPH_FLAC],
   },
   {
     id: "podcast",
     region: "global",
     title: { zh: "Podcast、有聲書", en: "Podcasts and audiobooks" },
     description: {
-      zh: "以人聲為主的內容，AAC 128kbps 就很清楚，檔案也小。",
-      en: "For mostly spoken content, AAC at 128kbps sounds clear and keeps files small.",
+      zh: "Apple Podcasts 的 RSS 摘要接受 MP3 或 AAC。以人聲為主的內容，AAC 128kbps 就很清楚，檔案也小。",
+      en: "Apple Podcasts accepts MP3 or AAC for RSS feeds. For voice-focused content, AAC at 128kbps sounds clear and keeps files small.",
     },
     preset: { outputFormat: "aac", quality: 25 },
-    notes: [],
-    sources: [],
+    notes: [NOTE_SUGGESTED_SETTINGS],
+    sources: [SOURCE_APPLE_PODCASTS],
   },
   {
     id: "share-audio",
@@ -389,8 +457,8 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
       en: "MP3 at 192kbps balances quality and size, and almost every phone and computer can play it. Discord's free upload limit is 20MB.",
     },
     preset: { outputFormat: "mp3", quality: 50 },
-    notes: [],
-    sources: [],
+    notes: [NOTE_SUGGESTED_SETTINGS],
+    sources: [SOURCE_DISCORD],
   },
 ];
 
@@ -402,12 +470,12 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
     region: "global",
     title: { zh: "行車紀錄器、運動相機、手機的影片在電腦打不開", en: "Dashcam, action-cam or phone videos won't play on a PC" },
     description: {
-      zh: "很多手機和相機用 HEVC（H.265）錄影，Windows 要另外購買「HEVC 視訊延伸模組」才能播放。轉成 MP4（H.264）後，大部分電腦和手機都能直接播放。",
-      en: "Many phones and cameras record in HEVC (H.265), which Windows can't play without the paid HEVC Video Extensions. Converting to MP4 (H.264) makes it playable on most computers and phones.",
+      zh: "很多手機和相機用 HEVC（H.265）錄影。Microsoft 的說明寫，Windows 10 要從 Microsoft Store 另外安裝 HEVC 視訊延伸模組（US$0.99）才能播放。轉成 MP4（H.264）後，大部分電腦和手機都能直接播放。",
+      en: "Many phones and cameras record in HEVC (H.265). Microsoft says Windows 10 needs the HEVC Video Extensions (US$0.99) from the Microsoft Store to play it. Converted to MP4 (H.264), it plays on most computers and phones.",
     },
     preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_MS_HEVC, SOURCE_MDN_CODECS, SOURCE_APPLE_HEIF],
   },
   {
     id: "dashcam-traffic-report",
@@ -456,35 +524,35 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
     region: "global",
     title: { zh: "影片要傳給別人，怕對方打不開", en: "Sending a video to someone else" },
     description: {
-      zh: "你沒辦法確定對方用什麼手機或播放器。MP4（H.264）是最多裝置能直接播放的格式。",
-      en: "You can't know which phone or player the other person uses. MP4 (H.264) plays on the widest range of devices.",
+      zh: "你沒辦法確定對方用什麼手機或播放器。MDN 的說明是，H.264 是瀏覽器、作業系統和各種裝置支援最廣的編碼之一，也是 MP4 最常用的編碼。",
+      en: "You can't know what phone or player the other person uses. MDN notes that H.264 is one of the most widely supported codecs across browsers, operating systems and devices, and the most common codec in MP4 files.",
     },
     preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_MDN_CODECS],
   },
   {
     id: "iphone-mov",
     region: "global",
     title: { zh: "iPhone 的 MOV 給 Windows 或剪輯軟體用", en: "iPhone MOV files for Windows or editing software" },
     description: {
-      zh: "轉成 MP4 後，Windows 和大部分剪輯軟體都能直接開啟。",
-      en: "After converting to MP4, Windows and most editing software can open it directly.",
+      zh: "轉成 MP4（H.264），比較不會遇到打不開的問題：MDN 的說明是，要給其他軟體播放的影片，通常會選 H.264 來確保相容性。",
+      en: "Converting to MP4 (H.264) avoids most playback problems: MDN notes that video meant for playback in other software typically uses H.264 for compatibility.",
     },
     preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_MDN_CODECS],
   },
   {
     id: "line-video",
     region: "global",
     title: { zh: "用 LINE 傳影片", en: "Sending videos on LINE" },
     description: {
-      zh: "轉成 MP4、720p，檔案小比較容易傳送成功。LINE 聊天室傳影片會再壓縮；想保留畫質，可以改用「檔案」方式傳送。",
-      en: "MP4 at 720p keeps the file small so it sends reliably. LINE compresses videos sent in chat; to keep full quality, send it as a file instead.",
+      zh: "轉成 MP4、720p，檔案比較小，比較容易傳送成功。",
+      en: "MP4 at 720p keeps the file small, so it sends more reliably.",
     },
     preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "1280", targetSizeKB: 0 },
-    notes: [],
+    notes: [NOTE_SUGGESTED_ONLY],
     sources: [],
   },
   {
@@ -518,7 +586,7 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
     },
     preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 19000 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_DISCORD],
   },
   {
     id: "email-video",
@@ -529,20 +597,20 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       en: "Gmail attachments are limited to 25MB in total, which videos easily exceed. 480p gives the smallest file; if it's still too big, share a cloud drive link instead.",
     },
     preset: { outputFormat: "mp4", qualityLevel: "small", maxWidth: "854", targetSizeKB: 0 },
-    notes: [],
-    sources: [],
+    notes: [NOTE_SUGGESTED_SETTINGS],
+    sources: [SOURCE_GMAIL],
   },
   {
     id: "web-background-video",
     region: "global",
     title: { zh: "網頁背景影片", en: "Website background videos" },
     description: {
-      zh: "WebM 是網頁常用的影片格式，檔案小。本工具的 WebM 限制 60 秒內，適合短的背景循環影片。",
-      en: "WebM is a common web video format with small files. This tool limits WebM to 60 seconds, which suits short background loops.",
+      zh: "WebM 是網頁常用的影片格式：MDN 的說明是，WebM 裡的 VP9 在現代瀏覽器支援很廣，壓縮效率也比 H.264 好。本工具的 WebM 限制 60 秒內，適合短的背景循環影片。",
+      en: "WebM is a common video format for the web. MDN notes that VP9 in WebM is widely supported in modern browsers and compresses better than H.264. Our WebM output is limited to 60 seconds, which suits short background loops.",
     },
     preset: { outputFormat: "webm", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
-    sources: [],
+    sources: [SOURCE_MDN_CODECS],
   },
 ];
 
