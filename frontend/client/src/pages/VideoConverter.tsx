@@ -25,7 +25,7 @@ import { ToolFaq } from "@/components/ToolFaq";
 import { QualityLevelPicker } from "@/components/QualityLevelPicker";
 import { SizeGrowthNote } from "@/components/SizeGrowthNote";
 import { videoScenarios } from "@/lib/scenarios";
-import { getFailReason, trackEvent } from "@/lib/analytics";
+import { getFailReason, trackDownloadClick, trackEvent } from "@/lib/analytics";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { MAX_WIDTH_ERROR, parseMaxWidth } from "@/lib/maxWidth";
 import { isBlank, parsePlainNumber } from "@/lib/numberInput";
@@ -656,7 +656,10 @@ export default function VideoConverter() {
                         <Settings2 className="w-4 h-4 mr-2" />
                         {t("全部處理", "Process All")}
                       </Button>
-                      <Button size="sm" onClick={() => downloadAll(downloadItems)} disabled={downloadItems.length === 0 || isPackaging}>
+                      <Button size="sm" onClick={() => {
+                        trackDownloadClick("video", "all");
+                        downloadAll(downloadItems);
+                      }} disabled={downloadItems.length === 0 || isPackaging}>
                         <Download className="w-4 h-4 mr-2" />
                         {downloadAllLabel}
                       </Button>
@@ -756,7 +759,10 @@ export default function VideoConverter() {
                                   className="h-16 w-28 rounded-md bg-black shrink-0"
                                 />
                               )}
-                              <Button size="sm" onClick={() => downloadFile(file.id)} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
+                              <Button size="sm" onClick={() => {
+                                trackDownloadClick("video", "single");
+                                downloadFile(file.id);
+                              }} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
                                 <Download className="w-4 h-4 mr-1.5" />
                                 {t("下載", "Download")}
                               </Button>

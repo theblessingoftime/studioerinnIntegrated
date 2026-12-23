@@ -61,7 +61,7 @@ export default function Privacy() {
 
         <article className="prose prose-slate max-w-none">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("隱私權政策", "Privacy Policy")}</h1>
-          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 22 日", "Last updated: December 22, 2026")}</p>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 23 日", "Last updated: December 23, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
@@ -84,7 +84,7 @@ export default function Privacy() {
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("四、網站流量統計（Google Analytics）", "4. Traffic statistics (Google Analytics)")}</h2>
             <p>
-              {t("我們使用 Google Analytics 4 了解有多少人使用網站、哪些工具最常被使用，作為改善網站的依據。它會收集你瀏覽的頁面、停留時間、從哪個網站連過來、裝置與瀏覽器類型、由 IP 位址推算出的大概地區（國家、城市），以及你在工具頁的操作（套用了哪個常見情境、轉成哪種格式、處理成功或失敗；不包含檔名與檔案內容）。依 Google 的說明，Google Analytics 4 不會記錄或儲存個別的 IP 位址。", "We use Google Analytics 4 to understand how many people use the site and which tools are used most, so we can improve it. It collects the pages you view, time spent, the site that referred you, your device and browser type, an approximate location (country, city) derived from your IP address, and how you use the tools (which common scenario you applied and which format you converted to, and whether it succeeded — never file names or file contents). According to Google, Google Analytics 4 does not log or store individual IP addresses.")}
+              {t("我們使用 Google Analytics 4 了解有多少人使用網站、哪些工具最常被使用，作為改善網站的依據。它會收集你瀏覽的頁面、停留時間、從哪個網站連過來、裝置與瀏覽器類型、由 IP 位址推算出的大概地區（國家、城市），以及你在工具頁的操作（套用了哪個常見情境、轉成哪種格式、處理成功或失敗、有沒有按下載按鈕；不包含檔名與檔案內容）。依 Google 的說明，Google Analytics 4 不會記錄或儲存個別的 IP 位址。", "We use Google Analytics 4 to understand how many people use the site and which tools are used most, so we can improve it. It collects the pages you view, time spent, the site that referred you, your device and browser type, an approximate location (country, city) derived from your IP address, and how you use the tools (which common scenario you applied, which format you converted to, whether it succeeded, and whether you clicked a download button — never file names or file contents). According to Google, Google Analytics 4 does not log or store individual IP addresses.")}
             </p>
             <p>
               {t("我們看到的是匿名的統計數字，無法得知你是誰。你的檔案和轉檔結果不會傳給 Google。統計資料在 Google Analytics 保存 14 個月，我們沒有開啟廣告個人化相關功能（Google 信號）。", "We only see anonymous statistics and cannot tell who you are. Your files and conversion results are never sent to Google. Statistics are kept in Google Analytics for 14 months, and we have not enabled advertising-related features (Google signals).")}

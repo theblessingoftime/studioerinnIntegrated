@@ -14,7 +14,7 @@ import { UploadDropzone } from "@/components/UploadDropzone";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { musicScenarios } from "@/lib/scenarios";
-import { getFailReason, trackEvent } from "@/lib/analytics";
+import { getFailReason, trackDownloadClick, trackEvent } from "@/lib/analytics";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 
 type OutputFormat = "mp3" | "aac" | "alac" | "wav" | "flac";
@@ -304,7 +304,10 @@ export default function MusicConverter() {
                         <Settings2 className="w-4 h-4 mr-2" />
                         {t("全部處理", "Process All")}
                       </Button>
-                      <Button size="sm" onClick={() => downloadAll(downloadItems)} disabled={downloadItems.length === 0 || isPackaging}>
+                      <Button size="sm" onClick={() => {
+                        trackDownloadClick("music", "all");
+                        downloadAll(downloadItems);
+                      }} disabled={downloadItems.length === 0 || isPackaging}>
                         <Download className="w-4 h-4 mr-2" />
                         {downloadAllLabel}
                       </Button>
@@ -395,7 +398,10 @@ export default function MusicConverter() {
                                   {t("ALAC 瀏覽器無法線上試聽，請下載後用 Apple Music／QuickTime 開啟", "ALAC can't be previewed in-browser — download and open with Apple Music/QuickTime")}
                                 </span>
                               )}
-                              <Button size="sm" onClick={() => downloadFile(file.id)} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
+                              <Button size="sm" onClick={() => {
+                                trackDownloadClick("music", "single");
+                                downloadFile(file.id);
+                              }} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
                                 <Download className="w-4 h-4 mr-1.5" />
                                 {t("下載", "Download")}
                               </Button>

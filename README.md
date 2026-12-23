@@ -172,11 +172,15 @@ PNG 在瀏覽器處理時沒有「品質」，改成顏色數量（`getPngColors
 | 事件 | 什麼時候送 | 參數 |
 |---|---|---|
 | `page_view` | 換頁（GA4 加強型評估自動送） | — |
-| `scenario_apply` | 按下情境卡片的「套用」 | `tool`、`scenario_id` |
+| `scenario_apply` | 套用情境卡片的設定 | `tool`、`scenario_id`、`source`（`card` 按「套用」／`link` 從文章連結點進來） |
+| `download_click` | 按下下載按鈕（不代表檔案已存好） | `tool`、`method`（`single` 單檔／`all` 全部下載／`share` App 內建瀏覽器的分享選單） |
 | `convert_start` | 開始處理一個檔案 | `tool`、`output_format` |
 | `convert_success` | 一個檔案處理成功 | `tool`、`output_format` |
 | `convert_fail` | 一個檔案處理失敗 | `tool`、`output_format`、`fail_reason`（程式代碼，例如 `http_413`） |
 | `upload_needed` | 圖片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
+
+從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
+`/compress?target=500KB` 填入目標檔案大小。參數不合格就忽略；SEO 只看網址路徑，不受影響。
 
 ### 要改網站內容時
 

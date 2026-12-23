@@ -51,7 +51,11 @@ export function initAnalytics() {
 // 自訂事件：記錄「使用者做了什麼」，例如套用了哪個情境、轉成哪種格式。
 //
 // 目前用到的事件（名稱固定，改名會讓 GA4 的舊數據接不起來）：
-// - scenario_apply：按下情境卡片的「套用」，參數 tool、scenario_id
+// - scenario_apply：套用情境卡片的設定，參數 tool、scenario_id、source
+//   source：card = 按卡片的「套用」；link = 從文章連結點進來（網址帶 ?scenario=，aws-v6.10.0 起）
+// - download_click：按下下載按鈕，參數 tool、method（aws-v6.10.0 起）
+//   method：single = 單檔「下載」；all = 「全部下載」；share = App 內建瀏覽器改用分享選單儲存圖片
+//   記的是「按下按鈕」，不代表檔案真的存好了（瀏覽器下載成功與否網頁收不到）
 // - convert_start：開始處理一個檔案，參數 tool、output_format
 // - convert_success：一個檔案轉檔成功，參數 tool、output_format
 // - convert_fail：一個檔案處理失敗，參數 tool、output_format、fail_reason
@@ -81,4 +85,10 @@ export function getFailReason(err: unknown): string {
     return "network";
   }
   return `http_${err.status}`;
+}
+
+export type DownloadMethod = "single" | "all" | "share";
+
+export function trackDownloadClick(tool: "image" | "music" | "video", method: DownloadMethod) {
+  trackEvent("download_click", { tool, method });
 }

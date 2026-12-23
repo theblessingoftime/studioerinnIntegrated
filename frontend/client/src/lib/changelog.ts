@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/23",
+    category: "feature",
+    version: "aws-v6.10.0",
+    title: { zh: "新增兩篇工具指南：照片太大無法上傳、iPhone 照片 HEIC 轉 JPG", en: "Two new guides: photos too large to upload, and iPhone HEIC to JPG" },
+    description: {
+      zh: "部落格新增兩篇工具指南，整理 Gmail、Discord、LINE 官方帳號的上傳限制並附上官方來源。按文章裡的連結就會打開圖片工具並填好設定，例如直接壓到 500KB 以下，或把 HEIC 轉成 JPG。圖片工具拿掉了護照與健保卡照片的情境。",
+      en: "Two new guides on the blog cover upload limits on Gmail, Discord and LINE Official Accounts, with official sources. Links in each guide open the image tool with the settings filled in — for example, compressing to under 500KB or converting HEIC to JPG. The passport and NHI card photo scenarios have been removed from the image tool.",
+    },
+  },
+  {
     date: "2026/12/22",
     category: "improvement",
     version: "aws-v6.9.0",

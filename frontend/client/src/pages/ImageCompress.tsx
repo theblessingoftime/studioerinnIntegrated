@@ -13,7 +13,7 @@ import {
   FileImage,
   Trash2,
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { convertMedia, formatFileSize, formatSizeChange, getMediaErrorMessage, triggerDownload } from "@/lib/mediaApi";
@@ -27,7 +27,8 @@ import { ToolFaq } from "@/components/ToolFaq";
 import { QualityLevelPicker } from "@/components/QualityLevelPicker";
 import { SizeGrowthNote } from "@/components/SizeGrowthNote";
 import { imageScenarios } from "@/lib/scenarios";
-import { getFailReason, trackEvent } from "@/lib/analytics";
+import { getFailReason, trackDownloadClick, trackEvent } from "@/lib/analytics";
+import { readScenarioId, readTargetSize } from "@/lib/toolLinks";
 import { canShareFiles, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { LocalImageError, canEncodeWebp, processImageLocally, type LocalImageErrorCode } from "@/lib/localImage";
@@ -206,6 +207,11 @@ export default function ImageCompress() {
   const [maxWidth, setMaxWidth] = useState("");
   const [targetSize, setTargetSize] = useState("");
   const [targetUnit, setTargetUnit] = useState<TargetSizeUnit>("MB");
+  // 從文章點進來時網址帶的設定（lib/toolLinks.ts）
+  const search = useSearch();
+  const [linkedScenarioId] = useState(() => readScenarioId(search));
+  // 開發模式的 StrictMode 會讓 effect 跑兩次，用 ref 擋住，提示才不會跳兩次
+  const targetLinkHandled = useRef(false);
 
   // 有填目標檔案大小時（不管有沒有填對），品質和格式就不能選
   const targetSizeKB = parseTargetSizeKB(targetSize, targetUnit);
@@ -229,6 +235,24 @@ export default function ImageCompress() {
   const [showShareHint] = useState(() => isInAppBrowser() && canShareFiles());
   // App 內建瀏覽器不能用分享選單時，要請使用者長按儲存的那張圖
   const [manualSaveUrl, setManualSaveUrl] = useState<string | null>(null);
+
+  // 網址帶 ?target=500KB：進頁面時填入目標檔案大小，只做一次，之後使用者可以自己改
+  useEffect(() => {
+    if (targetLinkHandled.current) {
+      return;
+    }
+    targetLinkHandled.current = true;
+    const target = readTargetSize(search);
+    if (!target) {
+      return;
+    }
+    setTargetSize(target.value);
+    setTargetUnit(target.unit);
+    toast.success(
+      pickText({ zh: `已填入目標檔案大小 ${target.value} ${target.unit}`, en: `Target file size set to ${target.value} ${target.unit}` }, lang)
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 離開頁面時釋放圖片占用的記憶體
   const imagesRef = useRef(images);
@@ -420,6 +444,17 @@ export default function ImageCompress() {
 
   // 檔名用「轉檔當時」的格式（img.format），不是畫面上目前選的格式：
   // 之前用 outputFormat，轉完 WebP 再把選單改成 PNG，下載下來的 WebP 檔會被取名成 .png
+  // 單張的「下載」按鈕。「全部下載」只有一張時也會呼叫 downloadImage，所以事件不記在 downloadImage 裡
+  const handleDownloadClick = (id: string) => {
+    const imgData = images.find((i) => i.id === id);
+    if (imgData && isInApp && imgData.resultBlob) {
+      trackDownloadClick("image", "share");
+    } else {
+      trackDownloadClick("image", "single");
+    }
+    downloadImage(id);
+  };
+
   const downloadImage = async (id: string) => {
     const imgData = images.find((i) => i.id === id);
     if (!imgData || imgData.status !== "done" || !imgData.downloadUrl) return;
@@ -446,6 +481,12 @@ export default function ImageCompress() {
     }
   });
   const saveAll = () => {
+    // App 內建瀏覽器會改用分享選單（hooks/useImageDownloadAll.ts）
+    if (isInApp) {
+      trackDownloadClick("image", "share");
+    } else {
+      trackDownloadClick("image", "all");
+    }
     // 只有一張就跟單張下載一樣，不用打包
     if (downloadItems.length === 1) {
       downloadImage(downloadItems[0].id);
@@ -761,7 +802,7 @@ export default function ImageCompress() {
                             </>
                           )}
                           {img.status === "done" && (
-                            <Button size="sm" onClick={() => downloadImage(img.id)} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
+                            <Button size="sm" onClick={() => handleDownloadClick(img.id)} className="shrink-0 bg-indigo-600 hover:bg-indigo-700 shadow-sm">
                               <Download className="w-4 h-4 mr-1.5" />
                               {t("下載", "Download")}
                             </Button>
@@ -788,6 +829,7 @@ export default function ImageCompress() {
             scenarios={imageScenarios}
             currentPreset={{ outputFormat: effectiveFormat, qualityLevel, maxWidth, targetSizeKB: targetSizeKB || 0 }}
             describePreset={(preset, lang) => describeImagePreset(preset, lang)}
+            linkedScenarioId={linkedScenarioId}
             onApply={(preset) => {
               setOutputFormat(preset.outputFormat);
               setQualityLevel(preset.qualityLevel);

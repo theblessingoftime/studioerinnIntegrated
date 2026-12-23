@@ -12,7 +12,7 @@
 // - 音訊 quality 1-100 對應 64k～320k（後端 qualityToBitrate）：100 → 320k、50 → 192k、25 → 128k
 // - maxWidth 空字串 = 不縮放；影片的 "1920" / "1280" / "854" 對應 1080p / 720p / 480p
 
-import { TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
+import { HEIC_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
@@ -170,16 +170,6 @@ const BITRATE_GUIDE: FaqGuide = {
 
 // ── 官方來源 ─────────────────────────────────────────────
 
-const SOURCE_BOCA_PASSPORT: ScenarioSource = {
-  label: { zh: "外交部領事事務局：晶片護照照片規格", en: "Bureau of Consular Affairs: passport photo requirements" },
-  url: "https://www.boca.gov.tw/cp-16-4123-c2932-1.html",
-};
-
-const SOURCE_NHI_CARD: ScenarioSource = {
-  label: { zh: "衛生福利部：網路申辦健保卡", en: "Ministry of Health and Welfare: apply for an NHI card online" },
-  url: "https://mohw.gov.tw/cp-2638-22562-1.html",
-};
-
 const SOURCE_SHOPEE_IMAGE: ScenarioSource = {
   label: { zh: "蝦皮賣家幫助中心：3:4 比例商品圖片", en: "Shopee Seller Center: 3:4 product images" },
   url: "https://seller.shopee.tw/edu/article/17316",
@@ -225,40 +215,6 @@ const NOTE_ID_PRIVACY: LocalizedText = {
 
 export const imageScenarios: Scenario<ImagePreset>[] = [
   {
-    id: "passport-photo",
-    region: "TW",
-    title: { zh: "護照線上申辦的照片", en: "Taiwan passport photo (online application)" },
-    description: {
-      zh: "外交部領事事務局規定：JPG 或 JPEG、檔案不大於 5MB、高度至少 531 像素、寬度至少 413 像素。",
-      en: "Taiwan's Bureau of Consular Affairs requires JPG/JPEG, no larger than 5MB, at least 531 px tall and 413 px wide.",
-    },
-    preset: { outputFormat: "jpeg", qualityLevel: "high", maxWidth: "", targetSizeKB: 5000 },
-    notes: [
-      {
-        zh: "不要設定最大寬度：縮到 413 × 531 像素以下會被退件。處理完成後，列表會顯示輸出的尺寸，送件前可以再確認一次。",
-        en: "Don't set a max width: anything below 413 × 531 px will be rejected. The output dimensions are shown in the list once it's done, so you can double-check before submitting.",
-      },
-      {
-        zh: "工具只處理格式和檔案大小，不會裁切照片，也不會檢查臉部比例。領事局建議到相館拍攝護照專用照片，手機自拍容易有鏡像或變形。",
-        en: "This tool only handles format and file size. It won't crop the photo or check head size. The bureau recommends a photo studio, since phone selfies are often mirrored or distorted.",
-      },
-      NOTE_ID_PRIVACY,
-    ],
-    sources: [SOURCE_BOCA_PASSPORT],
-  },
-  {
-    id: "nhi-card-photo",
-    region: "TW",
-    title: { zh: "健保卡線上申請的照片", en: "Taiwan NHI card photo (online application)" },
-    description: {
-      zh: "健保署規定：上傳 2 年內的正面半身照片，檔案大小不超過 5M。",
-      en: "Taiwan's National Health Insurance Administration requires a front-facing, upper-body photo taken within the last 2 years, no larger than 5MB.",
-    },
-    preset: { outputFormat: "jpeg", qualityLevel: "high", maxWidth: "", targetSizeKB: 5000 },
-    notes: [NOTE_ID_PRIVACY],
-    sources: [SOURCE_NHI_CARD],
-  },
-  {
     id: "id-document-upload",
     region: "global",
     title: { zh: "證件照片上傳（身分驗證）", en: "ID photos for online identity checks" },
@@ -281,6 +237,10 @@ export const imageScenarios: Scenario<ImagePreset>[] = [
     preset: { outputFormat: "jpeg", qualityLevel: "standard", maxWidth: "", targetSizeKB: 0 },
     notes: [],
     sources: [],
+    guide: {
+      path: HEIC_GUIDE_PATH,
+      label: { zh: "網站不收、Windows 打不開的解法", en: "Fixes for upload and Windows problems" },
+    },
   },
   {
     id: "shopee-product-photo",
@@ -638,7 +598,7 @@ export const faqItems: FaqItem[] = [
   {
     id: "is-id-upload-safe",
     tools: ["image"],
-    question: { zh: "證件照會被上傳嗎？", en: "Are my ID photos uploaded?" },
+    question: { zh: "照片會被上傳嗎？", en: "Are my photos uploaded?" },
     answer: [
       {
         zh: "一般不會。照片直接在你的手機或電腦上處理，不會傳到我們的伺服器。",

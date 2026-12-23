@@ -14,7 +14,7 @@
 // - 哪一組排前面由語言決定（lib/i18n.ts 的 getHomeRegion），例如中文介面台灣組在前
 //
 // 文字一律用 pickText(LocalizedText, lang)，不用 t(中文, 英文)，之後加日文、韓文只要補資料。
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ExternalLink, MapPin, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -35,6 +35,8 @@ type ScenarioPresetsProps<P extends PresetValues> = {
   currentPreset: P;
   describePreset: (preset: P, lang: string) => string;
   onApply: (preset: P) => void;
+  // 從文章點進來時網址帶的情境 id（lib/toolLinks.ts）：進頁面就套用這張卡片
+  linkedScenarioId?: string | null;
 };
 
 type ScenarioGroup<P> = {
@@ -128,22 +130,45 @@ export function ScenarioPresets<P extends PresetValues>({
   currentPreset,
   describePreset,
   onApply,
+  linkedScenarioId,
 }: ScenarioPresetsProps<P>) {
   const { lang } = useLanguage();
   const [appliedId, setAppliedId] = useState<string | null>(null);
+  // 網址的情境只套用一次：開發模式的 StrictMode 會讓 effect 跑兩次，不擋的話事件會送兩次
+  const linkHandled = useRef(false);
   const headingId = getHeadingId(tool);
   const groups = groupByRegion(scenarios, lang);
   // 只有一組（例如音樂頁全是通用情境）時不顯示組標題，畫面比較乾淨
   const showGroupTitles = groups.length > 1;
 
-  const handleApply = (scenario: Scenario<P>) => {
+  // source：card = 按卡片的「套用」；link = 從文章的連結點進來（網址帶 ?scenario=）
+  const applyScenario = (scenario: Scenario<P>, source: "card" | "link") => {
     onApply(scenario.preset);
     setAppliedId(scenario.id);
-    trackEvent("scenario_apply", { tool, scenario_id: scenario.id });
+    trackEvent("scenario_apply", { tool, scenario_id: scenario.id, source });
     const title = pickText(scenario.title, lang);
     toast.success(pickText({ zh: `已套用「${title}」的設定`, en: `Applied settings: ${title}` }, lang));
+  };
+
+  const handleApply = (scenario: Scenario<P>) => {
+    applyScenario(scenario, "card");
     scrollToWorkspace(tool);
   };
+
+  // 從文章點進來：上傳框本來就在畫面上方，所以不捲動
+  useEffect(() => {
+    if (linkHandled.current || !linkedScenarioId) {
+      return;
+    }
+    linkHandled.current = true;
+    const scenario = scenarios.find((item) => item.id === linkedScenarioId);
+    if (!scenario) {
+      return;
+    }
+    applyScenario(scenario, "link");
+    // 只在進頁面時看一次網址，之後使用者改設定不會再被覆蓋
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedScenarioId]);
 
   const renderCard = (scenario: Scenario<P>) => {
     const isActive = appliedId === scenario.id && isSamePreset(scenario.preset, currentPreset);

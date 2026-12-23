@@ -104,7 +104,7 @@ async function postProcess(req, res, next) {
         mediaType: 'image',
       });
       // 品質和尺寸是程式決定的，要告訴使用者實際用了多少
-      // （例如護照照片不能小於 413×531，使用者要看得到有沒有被縮太小）
+      // （有些網站規定最低像素，使用者要看得到有沒有被縮太小）
       if (targetInfo) {
         result.quality_used = targetInfo.quality;
         result.output_width = targetInfo.width;

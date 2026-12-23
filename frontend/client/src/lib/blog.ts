@@ -51,9 +51,363 @@ export const blogCategories: Record<BlogCategory, { label: LocalizedText; classN
 };
 
 export const TRAFFIC_REPORT_GUIDE_PATH = "/blog/traffic-report-video-limits";
+export const PHOTO_TOO_LARGE_GUIDE_PATH = "/blog/photo-too-large-to-upload";
+export const HEIC_GUIDE_PATH = "/blog/heic-to-jpg-iphone-photos";
+
+// 文章裡「一鍵帶入設定」的連結：工具頁會讀網址參數（lib/toolLinks.ts）
+// ⚠️ scenario 的值要跟 scenarios.ts 的情境 id 一樣，改 id 時這裡要一起改
+const COMPRESS_PATH = "/compress";
+
+// 文章引用的官方來源（2026/12/23 查證）
+const SOURCE_URL_GMAIL = "https://support.google.com/mail/answer/6584";
+const SOURCE_URL_DISCORD = "https://support.discord.com/hc/en-us/articles/25444343291031";
+const SOURCE_URL_LINE_OA_IMAGE =
+  "https://help2.line.me/official_account_tw/android/categoryId/20006390/pc?lang=zh-Hant&contentId=200001327";
+const HEIC_TO_JPG_LINK = `${COMPRESS_PATH}?scenario=heic-to-jpeg`;
 
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "heic-to-jpg-iphone-photos",
+    category: "guide",
+    date: "2026/12/23",
+    title: {
+      zh: "iPhone 照片是 HEIC？網站不收、Windows 打不開的解法",
+      en: "iPhone Photos in HEIC? What to Do When Websites or Windows Won't Take Them",
+    },
+    seoTitle: {
+      zh: "iPhone 照片 HEIC 轉 JPG｜網站不收、Windows 打不開解法｜StudioErinn",
+      en: "iPhone HEIC to JPG: Fix Upload and Windows Problems | StudioErinn",
+    },
+    summary: {
+      zh: "iPhone 拍的照片常是 HEIC 格式，有些網站不收，Windows 也可能打不開。一鍵轉成 JPG，照片在你的裝置上處理；也教你以後直接拍成 JPG。",
+      en: "iPhone photos are often saved as HEIC, which some websites reject and Windows may not open. Convert them to JPG in one click, right on your device, and learn how to shoot JPG from now on.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "用 iPhone 拍的照片，副檔名常常是 .heic。有些網站上傳時不接受這種格式，傳到 Windows 電腦也可能打不開。轉成 JPG 的話，幾乎哪裡都能用。",
+          en: "Photos taken on an iPhone often have the .heic extension. Some websites won't accept this format, and Windows computers may not open it. JPG works almost everywhere.",
+        },
+      },
+      { type: "heading", text: { zh: "為什麼 iPhone 照片是 HEIC", en: "Why iPhone photos are HEIC" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "從 iOS 11 開始，iPhone 可以用 HEIF 格式拍照，副檔名是 .heic。Apple 說明這種格式比 JPEG 壓得更小，畫質一樣、占用的空間更少。iPhone「設定 → 相機 → 格式」選「高效率」時，照片就會存成這種格式。",
+          en: "Since iOS 11, iPhones can take photos in the HEIF format, saved with the .heic extension. Apple says it compresses better than JPEG, using less space at the same visual quality. When Settings → Camera → Formats is set to High Efficiency, photos are saved this way.",
+        },
+      },
+      { type: "heading", text: { zh: "常見的兩種狀況", en: "Two common problems" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "網站不收：", en: "Websites won't accept it: " },
+            text: {
+              zh: "有些上傳系統只收 JPG、PNG。例如 LINE 官方帳號的多頁訊息，上傳圖片只接受 JPG、JPEG、PNG，不收 HEIC。",
+              en: "Some upload forms only take JPG or PNG. For example, rich card messages on LINE Official Accounts accept only JPG, JPEG and PNG images, not HEIC.",
+            },
+          },
+          {
+            lead: { zh: "Windows 打不開：", en: "Windows won't open it: " },
+            text: {
+              zh: "Windows 的「相片」App 要另外從 Microsoft Store 安裝延伸模組，才看得到 HEIC 照片。Microsoft 的 Windows 10 說明頁寫要裝兩個：HEIF Image Extensions（免費）和 HEVC Video Extensions（US$0.99），只看照片也兩個都要。",
+              en: "The Windows Photos app needs extensions from the Microsoft Store to show HEIC photos. Microsoft's Windows 10 help page says you need both HEIF Image Extensions (free) and HEVC Video Extensions (US$0.99), even if you only view photos.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "一鍵轉成 JPG", en: "Convert to JPG in one click" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "點下面的連結，會打開圖片工具，並套用「iPhone 照片（HEIC）上傳表單」的設定（輸出 JPEG）。選好照片再按「處理」就好，可以一次選很多張。",
+          en: "The link below opens the image tool with the \"iPhone photos (HEIC) for web forms\" settings applied, which save as JPEG. Choose your photos and click Process. You can pick many at once.",
+        },
+      },
+      { type: "link", path: HEIC_TO_JPG_LINK, text: { zh: "一鍵把 HEIC 轉成 JPG", en: "Convert HEIC to JPG" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "照片在你的裝置上處理，HEIC 照片也一樣，不會上傳到我們的伺服器。",
+              en: "Photos, including HEIC photos, are processed on your device and not uploaded to our server.",
+            },
+          },
+          {
+            text: {
+              zh: "超過 3,000 萬像素的 HEIC 照片目前處理不了。",
+              en: "HEIC photos over 30 megapixels can't be processed yet.",
+            },
+          },
+          {
+            text: {
+              zh: "網站也限制檔案大小的話，可以再填「目標檔案大小」，做法請看下面的連結。",
+              en: "If the site also limits file size, fill in Target File Size too. The guide below explains how.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: PHOTO_TOO_LARGE_GUIDE_PATH, text: { zh: "照片太大無法上傳的解法", en: "What to do when a photo is too large" } },
+      { type: "heading", text: { zh: "以後直接拍成 JPG", en: "Shoot JPG from now on" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "到 iPhone 的「設定 → 相機 → 格式」，選「最相容」。iPhone 的說明寫「最相容」會永遠使用 JPEG/H.264，之後新拍的照片就是 JPG。",
+          en: "On your iPhone, go to Settings → Camera → Formats and choose Most Compatible. The iPhone explains that Most Compatible always uses JPEG/H.264, so new photos will be JPG.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "代價是檔案比較大。另外，iPhone 的說明也寫 4K/60 fps、1080p/240 fps 和 HDR 影片需要使用「高效率」。",
+          en: "The trade-off is larger files. The iPhone also notes that 4K/60 fps, 1080p/240 fps and HDR video require High Efficiency.",
+        },
+      },
+      { type: "heading", text: { zh: "傳到電腦或分享時，可能會自動轉檔", en: "Transfers and sharing may convert automatically" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "用 USB 線匯入電腦：", en: "Importing over USB: " },
+            text: {
+              zh: "由「設定 → App → 照片 → 傳到 Mac 或 PC」控制。選「自動」會以相容格式傳送；選「保留原始檔」則不檢查相容性，總是以原始檔格式傳送。",
+              en: "This is controlled by Settings → Apps → Photos → Transfer to Mac or PC. Automatic sends photos in a compatible format; Keep Originals always sends the original format.",
+            },
+          },
+          {
+            lead: { zh: "用 AirDrop、訊息或電子郵件分享：", en: "Sharing by AirDrop, Messages or email: " },
+            text: {
+              zh: "如果對方的裝置不支援，照片可能會自動改用相容的格式。Apple 寫的是「可能」，所以不一定每次都會轉。",
+              en: "If the other device doesn't support HEIF, the photo might be sent in a more compatible format. Apple says \"might\", so it doesn't always happen.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "官方來源", en: "Official sources" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "來源", en: "Source" },
+          { zh: "這篇用到的內容", en: "What we used" },
+        ],
+        rows: [
+          [
+            { text: { zh: "Apple：在 Apple 裝置上使用 HEIF 或 HEVC 媒體", en: "Apple: Using HEIF or HEVC media on Apple devices" }, url: "https://support.apple.com/116944" },
+            { text: { zh: "HEIF 格式、「最相容」設定、匯入與分享時的轉檔", en: "HEIF, the Most Compatible setting, conversion on import and sharing" } },
+          ],
+          [
+            { text: { zh: "Microsoft：相片 App 錯誤「無法檢視這種檔案類型」", en: "Microsoft: Photos app error \"Can't view this file type\"" }, url: "https://support.microsoft.com/help/4494024" },
+            { text: { zh: "Windows 10 需要安裝的兩個延伸模組", en: "The two extensions Windows 10 needs" } },
+          ],
+          [
+            { text: { zh: "LINE 官方帳號：多頁訊息上傳圖片之尺寸", en: "LINE Official Account: image sizes for rich card messages" }, url: SOURCE_URL_LINE_OA_IMAGE },
+            { text: { zh: "只接受 JPG、JPEG、PNG", en: "Only JPG, JPEG and PNG are accepted" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2026 年 12 月 23 日。設定名稱以當時 iPhone 的繁體中文介面為準，其他 iOS 版本可能略有不同。",
+          en: "Last checked: December 23, 2026. Setting names may differ slightly in other iOS versions.",
+        },
+      },
+    ],
+  },
+  {
+    slug: "photo-too-large-to-upload",
+    category: "guide",
+    date: "2026/12/23",
+    title: {
+      zh: "照片太大無法上傳？壓到 100KB、500KB、1MB、5MB 以下的方法",
+      en: "Photo Too Large to Upload? How to Get It Under 100KB, 500KB, 1MB or 5MB",
+    },
+    seoTitle: {
+      zh: "照片太大無法上傳？一鍵壓到 100KB/500KB/1MB/5MB｜StudioErinn",
+      en: "Photo Too Large to Upload? Compress to 100KB–5MB | StudioErinn",
+    },
+    summary: {
+      zh: "網站顯示檔案太大、傳不上去？先確認上限，再一鍵壓到 100KB、500KB、1MB 或 5MB，照片在你的裝置上處理。也整理了壓不下去的常見原因。",
+      en: "Website says your photo is too large? Check the limit, then compress to 100KB, 500KB, 1MB or 5MB in one click, right on your device. Plus common reasons a photo won't shrink.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "報名系統、申請網站常會限制照片的檔案大小，超過就傳不上去。手機照片很容易超過：iPhone 的設定畫面寫，一張照片大約 3 MB（1200 萬像素）到 4.8 MB（2400 萬像素）。",
+          en: "Application and sign-up sites often limit photo file size and reject anything larger. Phone photos go over easily: the iPhone's own settings say a photo is about 3 MB at 12 MP and 4.8 MB at 24 MP.",
+        },
+      },
+      { type: "heading", text: { zh: "先確認網站的上限", en: "First, check the site's limit" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "上限通常寫在上傳按鈕旁邊，或申請說明裡。幾個常見平台的官方規定：",
+          en: "The limit is usually shown next to the upload button or in the instructions. Official limits on a few common platforms:",
+        },
+      },
+      {
+        type: "table",
+        headers: [
+          { zh: "平台", en: "Platform" },
+          { zh: "上限", en: "Limit" },
+        ],
+        rows: [
+          [
+            { text: { zh: "Gmail", en: "Gmail" }, url: SOURCE_URL_GMAIL },
+            { text: { zh: "附件合計 25 MB", en: "25 MB of attachments in total" } },
+          ],
+          [
+            { text: { zh: "Discord（免費帳號）", en: "Discord (free accounts)" }, url: SOURCE_URL_DISCORD },
+            { text: { zh: "單檔 20MB", en: "20MB per file" } },
+          ],
+          [
+            { text: { zh: "LINE 官方帳號：多頁訊息", en: "LINE Official Account: rich card messages" }, url: SOURCE_URL_LINE_OA_IMAGE },
+            { text: { zh: "JPG、JPEG 或 PNG，單檔 10MB 以下", en: "JPG, JPEG or PNG, up to 10MB per file" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "這些上限都比一張手機照片大，一次傳很多張時才容易超過。需要壓到 100KB～1MB 的，通常是報名系統或申請表單，請以該網站的說明為準。",
+          en: "These limits are larger than a single phone photo, so they mostly matter when you send many at once. Limits of 100KB to 1MB usually come from application or sign-up forms, so check that site's instructions.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2026 年 12 月 23 日。規定可能會改，上傳前請以官方網站為準。",
+          en: "Last checked: December 23, 2026. Rules may change, so check the official site before uploading.",
+        },
+      },
+      { type: "heading", text: { zh: "一鍵壓到指定大小", en: "Compress to a size in one click" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "點下面的連結，會打開圖片壓縮工具並填好目標大小。上傳照片後按「處理」就好。",
+          en: "Each link below opens the image compressor with the target size filled in. Add your photos and click Process.",
+        },
+      },
+      { type: "link", path: `${COMPRESS_PATH}?target=100KB`, text: { zh: "壓到 100KB 以下", en: "Compress to under 100KB" } },
+      { type: "link", path: `${COMPRESS_PATH}?target=500KB`, text: { zh: "壓到 500KB 以下", en: "Compress to under 500KB" } },
+      { type: "link", path: `${COMPRESS_PATH}?target=1MB`, text: { zh: "壓到 1MB 以下", en: "Compress to under 1MB" } },
+      { type: "link", path: `${COMPRESS_PATH}?target=5MB`, text: { zh: "壓到 5MB 以下", en: "Compress to under 5MB" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "其他大小可以在「目標檔案大小」自己填，範圍是 20KB 到 20MB。",
+          en: "For other sizes, type your own under Target File Size, anywhere from 20KB to 20MB.",
+        },
+      },
+      { type: "heading", text: { zh: "工具會怎麼壓", en: "How the tool compresses" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "輸出成 JPEG：", en: "Saves as JPEG: " },
+            text: {
+              zh: "指定大小時一律輸出 JPEG，透明的地方會變成白色。",
+              en: "With a target size, the output is always JPEG, and transparent areas turn white.",
+            },
+          },
+          {
+            lead: { zh: "先降畫質：", en: "Lowers quality first: " },
+            text: {
+              zh: "自動找出不超過目標大小的最高畫質。",
+              en: "It finds the highest quality that fits the target.",
+            },
+          },
+          {
+            lead: { zh: "還是太大才縮小：", en: "Then shrinks if needed: " },
+            text: {
+              zh: "畫質降到下限還是太大，才會等比例縮小寬和高。",
+              en: "Only if the lowest quality is still too large does it scale the width and height down.",
+            },
+          },
+          {
+            lead: { zh: "很大的照片會先縮小：", en: "Very large photos are scaled first: " },
+            text: {
+              zh: "長邊超過 5000 像素的照片，會先縮到 5000 像素，避免手機記憶體不夠。",
+              en: "Photos with a long side over 5000 px are scaled to 5000 px first, so phones don't run out of memory.",
+            },
+          },
+          {
+            lead: { zh: "不用上傳：", en: "No upload: " },
+            text: {
+              zh: "照片在你的裝置上處理。少數情況裝置處理不了，會先問你要不要上傳，你可以選擇不要。",
+              en: "Photos are processed on your device. If your device occasionally can't handle one, we ask before uploading, and you can say no.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "壓完要檢查兩件事", en: "Check two things afterwards" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "文字看不看得清楚：", en: "Is the text readable? " },
+            text: {
+              zh: "證明文件、表單的照片，字要能辨識，看不清楚的話對方可能沒辦法受理。",
+              en: "Photos of documents and forms need legible text, or the other side may not be able to accept them.",
+            },
+          },
+          {
+            lead: { zh: "尺寸夠不夠：", en: "Is it big enough? " },
+            text: {
+              zh: "列表會顯示輸出的寬和高。網站有最低像素規定的話，上傳前先確認。",
+              en: "The list shows the output width and height. Check them if the site has a minimum pixel size.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "常見問題", en: "Common questions" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "顯示「壓不到指定的大小」：", en: "\"Can't be compressed to that size\": " },
+            text: {
+              zh: "代表目標太小。工具最多縮小 6 次，長邊小於 200 像素就會停下來。請把目標大小調高，也確認網站寫的是 KB 還是 MB，兩者差 1000 倍。",
+              en: "The target is too small. The tool shrinks the image up to 6 times and stops if the long side would drop below 200 px. Try a larger target, and check whether the site means KB or MB — they differ by 1,000 times.",
+            },
+          },
+          {
+            lead: { zh: "壓完變模糊：", en: "The result looks blurry: " },
+            text: {
+              zh: "目標越小，畫質越低。網站允許的話，選大一點的目標，例如 1MB 而不是 100KB。",
+              en: "Smaller targets mean lower quality. If the site allows it, pick a larger target, such as 1MB instead of 100KB.",
+            },
+          },
+          {
+            lead: { zh: "一次要壓很多張：", en: "Lots of photos: " },
+            text: {
+              zh: "可以一次選多張，全部處理完按「全部下載」，會打包成一個 ZIP 檔。",
+              en: "Select several at once. When they're done, click Download All to get them in one ZIP file.",
+            },
+          },
+          {
+            lead: { zh: "iPhone 的 HEIC 照片：", en: "iPhone HEIC photos: " },
+            text: {
+              zh: "也能直接壓，輸出一樣是 JPEG。",
+              en: "These work too, and the output is JPEG as well.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: COMPRESS_PATH, text: { zh: "前往圖片壓縮工具", en: "Open the image compressor" } },
+    ],
+  },
   {
     slug: "why-i-built-studioerinn",
     category: "story",
