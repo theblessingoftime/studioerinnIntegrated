@@ -24,7 +24,7 @@ import { trackEvent } from "@/lib/analytics";
 import { getHomeRegion, pickText, regionInfo, type LocalizedText, type RegionCode } from "@/lib/i18n";
 import { formatTargetSize } from "@/lib/targetSize";
 import { QUALITY_LEVEL_LABELS, type QualityLevelKey } from "@/lib/qualityLevels";
-import type { ImagePreset, MusicPreset, Scenario, ToolKey, VideoPreset } from "@/lib/scenarios";
+import type { ImagePreset, MusicPreset, PdfPreset, Scenario, ToolKey, VideoPreset } from "@/lib/scenarios";
 
 type PresetValues = Record<string, string | number>;
 
@@ -308,6 +308,28 @@ export function describeImagePreset(preset: ImagePreset, lang: string) {
     parts.push(pickText({ zh: "原始尺寸", en: "Original size" }, lang));
   } else {
     parts.push(pickText({ zh: `寬度 ${preset.maxWidth}px`, en: `${preset.maxWidth}px wide` }, lang));
+  }
+  return parts.join(" · ");
+}
+
+// JPG 轉 PDF（aws-v6.11.0），例如「A4 · 窄邊界 · 品質：標準」
+export function describePdfPreset(preset: PdfPreset, lang: string) {
+  const parts: string[] = [];
+  if (preset.pageSize === "a4") {
+    parts.push("A4");
+  } else {
+    parts.push(pickText({ zh: "跟圖片一樣大", en: "Same as image" }, lang));
+  }
+  if (preset.margin === "narrow") {
+    parts.push(pickText({ zh: "窄邊界", en: "Narrow margin" }, lang));
+  } else {
+    parts.push(pickText({ zh: "無邊界", en: "No margin" }, lang));
+  }
+  if (preset.targetSizeKB > 0) {
+    const size = formatTargetSize(preset.targetSizeKB);
+    parts.push(pickText({ zh: `${size} 以下`, en: `Under ${size}` }, lang));
+  } else {
+    parts.push(describeQualityLevel(preset.qualityLevel, lang));
   }
   return parts.join(" · ");
 }

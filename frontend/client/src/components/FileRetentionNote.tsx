@@ -1,10 +1,11 @@
-// 上傳框下方的「檔案怎麼處理」說明，三個工具頁共用。
+// 上傳框下方的「檔案怎麼處理」說明，各工具頁共用。
 //
 // 為什麼放在上傳框旁邊：有使用者在 Threads 問「檔案會不會留檔」，
 // 這件事原本只寫在關於頁、隱私權政策和常見問題，要上傳的人不會先去翻。
 //
 // ⚠️ 文字要跟後端實際行為一致，改其中一邊時要一起改：
 // - 圖片：在瀏覽器處理（lib/localImage.ts），處理不了時先問使用者才上傳
+// - JPG 轉 PDF：全部在瀏覽器處理，不會上傳（lib/imagesToPdf.ts）
 // - 音樂、影片的原始檔：controller 處理完（成功或失敗）就刪，見 backend/utils/fileCleanup.js 的 cleanupTemp
 // - 轉檔結果：FILE_RETENTION_MINUTES（60）＋ CLEANUP_INTERVAL_MINUTES（30）＝最長約 90 分鐘
 import { Clock, ShieldCheck } from "lucide-react";
@@ -27,6 +28,11 @@ const TEXT = {
     zh: "每小時最多處理 20 次；全站同時處理 2 個檔案，忙碌時請稍後再試。",
     en: "Up to 20 conversions per hour. The site handles 2 files at a time, so please try again if it's busy.",
   },
+  // JPG 轉 PDF：完全不上傳，處理不了的圖片也不會改成上傳（lib/imagesToPdf.ts）
+  pdfNote: {
+    zh: "照片和 PDF 都在你的裝置上處理，完全不會上傳。",
+    en: "Your photos and the PDF are processed on your device and never uploaded.",
+  },
   link: { zh: "檔案怎麼處理", en: "How files are handled" },
 } satisfies Record<string, LocalizedText>;
 
@@ -35,7 +41,11 @@ export function FileRetentionNote({ tool }: { tool: ToolKey }) {
   let note: LocalizedText = TEXT.serverNote;
   if (tool === "image") {
     note = TEXT.imageNote;
+  } else if (tool === "pdf") {
+    note = TEXT.pdfNote;
   }
+  // 只有音樂、影片會用到伺服器
+  const usesServer = tool === "music" || tool === "video";
 
   return (
     <>
@@ -48,7 +58,7 @@ export function FileRetentionNote({ tool }: { tool: ToolKey }) {
           </Link>
         </span>
       </p>
-      {tool !== "image" && (
+      {usesServer && (
         <p className="flex items-start gap-1.5 text-sm text-slate-500">
           <Clock className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
           <span>{pickText(TEXT.serverLimit, lang)}</span>

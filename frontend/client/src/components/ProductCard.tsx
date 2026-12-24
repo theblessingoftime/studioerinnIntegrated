@@ -1,10 +1,11 @@
 import { Link } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Product } from "@/lib/products";
-import { ImageDown, Music, Video, BookOpen, TrendingUp, Box, type LucideIcon } from "lucide-react";
+import { ImageDown, FileText, Music, Video, BookOpen, TrendingUp, Box, type LucideIcon } from "lucide-react";
 
 const iconMap: Record<string, LucideIcon> = {
   ImageDown,
+  FileText,
   Music,
   Video,
   BookOpen,

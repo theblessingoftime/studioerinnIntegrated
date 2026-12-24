@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/24",
+    category: "feature",
+    version: "aws-v6.11.0",
+    title: { zh: "新工具：JPG 轉 PDF", en: "New tool: JPG to PDF" },
+    description: {
+      zh: "把多張 JPG、PNG、HEIC 照片照順序合成一個 PDF：可以調整順序、選 A4 或跟圖片一樣大，也能把整份 PDF 壓到指定大小以下。直拍的照片會自動轉正。照片和 PDF 都在你的裝置上處理，不會上傳。圖片頁的 PNG 減色也改在背景處理，大張圖減色時畫面不會卡住。",
+      en: "Combine JPG, PNG, and HEIC photos into one PDF in the order you choose. Pick A4 or the original image size, and even shrink the whole PDF under a target size. Portrait photos are rotated upright. Your photos and the PDF stay on your device. Reducing PNG colors on the image tool now runs in the background, so the page stays responsive with large images.",
+    },
+  },
+  {
     date: "2026/12/23",
     category: "improvement",
     version: "aws-v6.10.2",

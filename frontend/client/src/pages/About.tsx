@@ -23,7 +23,7 @@ export default function About() {
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
-              {t("愛爾琳冒險者工坊（StudioErinn）是一個免費的線上工具網站，由 Robert Lin 獨立開發與維護。目前提供圖片壓縮、音樂轉檔與影片轉檔，不用註冊就能直接使用。", "StudioErinn is a free online toolkit, independently built and maintained by Robert Lin. It currently offers image compression, music conversion, and video conversion — no sign-up required.")}
+              {t("愛爾琳冒險者工坊（StudioErinn）是一個免費的線上工具網站，由 Robert Lin 獨立開發與維護。目前提供圖片壓縮、JPG 轉 PDF、音樂轉檔與影片轉檔，不用註冊就能直接使用。", "StudioErinn is a free online toolkit, independently built and maintained by Robert Lin. It currently offers image compression, JPG to PDF, music conversion, and video conversion — no sign-up required.")}
             </p>
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("製作原則", "Principles")}</h2>

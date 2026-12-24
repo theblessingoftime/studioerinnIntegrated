@@ -16,7 +16,7 @@ import { HEIC_GUIDE_PATH, PHOTO_TOO_LARGE_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH 
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
-export type ToolKey = "image" | "music" | "video";
+export type ToolKey = "image" | "music" | "video" | "pdf";
 
 export type ScenarioSource = { label: LocalizedText; url: string };
 
@@ -45,6 +45,16 @@ export type VideoPreset = {
   qualityLevel: QualityLevelKey;
   maxWidth: string;
   // 壓到多少 KB 以下（19000 = 19MB）；0 = 不指定，照 quality 壓縮。有指定時格式必須是 mp4
+  targetSizeKB: number;
+};
+
+// JPG 轉 PDF（aws-v6.11.0）
+export type PdfPreset = {
+  pageSize: "a4" | "fit";
+  margin: "none" | "narrow";
+  // 只能填頁面上的 4 個等級（lib/qualityLevels.ts）；有指定目標大小時用不到，填 standard
+  qualityLevel: QualityLevelKey;
+  // 整份 PDF 壓到多少 KB 以下；0 = 不指定
   targetSizeKB: number;
 };
 
@@ -616,6 +626,31 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
   },
 ];
 
+// ── JPG 轉 PDF（aws-v6.11.0）──────────────────────────────
+export const pdfScenarios: Scenario<PdfPreset>[] = [
+  {
+    id: "photo-documents-to-pdf",
+    region: "global",
+    title: { zh: "拍照文件合成 PDF", en: "Turn document photos into one PDF" },
+    description: {
+      zh: "用手機拍下申請表、收據、合約這類多頁文件，照頁序合成一個 A4 PDF，方便寄信或上傳。直拍的照片會自動轉正，每頁留一點邊界，印出來不會切到字。",
+      en: "Photograph a multi-page document such as a form, receipt, or contract, and combine the photos in order into one A4 PDF that's easy to email or upload. Portrait photos are rotated upright, and each page keeps a small margin so nothing is cut off when printed.",
+    },
+    preset: { pageSize: "a4", margin: "narrow", qualityLevel: "standard", targetSizeKB: 0 },
+    notes: [
+      {
+        zh: "這個工具不會自動裁掉背景，也不會把拍歪的文件拉直。拍的時候盡量正對文件、讓文件填滿畫面，效果最好。",
+        en: "This tool doesn't crop the background or straighten skewed pages. For the best result, hold the phone straight above the document and fill the frame.",
+      },
+      {
+        zh: "網站有檔案大小規定時（例如 5MB 以下），在「目標檔案大小」填入上限。",
+        en: "If the site has a file size limit (for example, under 5MB), enter it under Target File Size.",
+      },
+    ],
+    sources: [],
+  },
+];
+
 // ── FAQ ──────────────────────────────────────────────────
 
 export const faqItems: FaqItem[] = [
@@ -692,6 +727,51 @@ export const faqItems: FaqItem[] = [
       {
         zh: "MP4（H.264 編碼）是目前最多裝置能直接播放的格式。很多手機和相機用 HEVC（H.265）錄影，檔案比較小，但 Windows 要另外購買延伸模組才能播放。",
         en: "MP4 (H.264) plays on more devices than any other format. Many phones and cameras record in HEVC (H.265), which makes smaller files but needs a paid extension to play on Windows.",
+      },
+    ],
+  },
+  {
+    id: "pdf-is-upload",
+    tools: ["pdf"],
+    question: { zh: "照片會上傳嗎？", en: "Are my photos uploaded?" },
+    answer: [
+      {
+        zh: "不會。把照片轉成 JPEG、組成 PDF，都在你的手機或電腦上完成，檔案不會傳到我們的伺服器。",
+        en: "No. Converting the photos and building the PDF both happen on your phone or computer. Nothing is sent to our server.",
+      },
+      {
+        zh: "這台裝置處理不了某張圖片時（例如圖片太大），會顯示失敗，不會改成上傳。可以先把那張照片縮小，或換一張。",
+        en: "If your device can't process a photo (for example, it's too large), it is marked as failed. It is never uploaded instead. Try shrinking that photo first, or use a different one.",
+      },
+    ],
+  },
+  {
+    id: "pdf-target-size",
+    tools: ["pdf"],
+    question: { zh: "PDF 太大、上傳不了怎麼辦？", en: "The PDF is too large to upload. What can I do?" },
+    answer: [
+      {
+        zh: "在「目標檔案大小」填入網站規定的上限，例如 2 MB，再按「產生 PDF」。網站會把這個大小平均分給每一頁，自動調整畫質，必要時縮小圖片。",
+        en: "Enter the site's limit under Target File Size, such as 2 MB, then click Create PDF. The size is shared evenly across the pages, and quality (and, if needed, image size) is adjusted for you.",
+      },
+      {
+        zh: "頁數多、目標又小時，每一頁能用的空間很少，字可能看不清楚。這時可以分成兩個 PDF，或確認網站是否允許比較大的檔案。",
+        en: "With many pages and a small target, each page gets very little space and text may become hard to read. Split it into two PDFs, or check whether the site accepts larger files.",
+      },
+    ],
+  },
+  {
+    id: "pdf-order-and-limit",
+    tools: ["pdf"],
+    question: { zh: "可以調整頁面順序嗎？一次最多幾張？", en: "Can I change the page order? How many photos at once?" },
+    answer: [
+      {
+        zh: "可以。用每張圖片旁邊的上、下箭頭調整順序，PDF 會照列表由上到下排列。",
+        en: "Yes. Use the up and down arrows next to each photo. The PDF follows the list from top to bottom.",
+      },
+      {
+        zh: "一次最多 50 張。每一張都要先在你的裝置上處理好再組成 PDF，張數太多時手機的記憶體可能不夠。",
+        en: "Up to 50 photos at a time. Each one is processed on your device before the PDF is built, so too many photos can run a phone out of memory.",
       },
     ],
   },

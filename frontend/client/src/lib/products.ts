@@ -17,7 +17,7 @@ export interface Category {
 }
 
 export const categories: Category[] = [
-  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、音樂與影片轉檔工具", en: "Image compression, audio & video conversion tools" }, productCount: 3 },
+  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、JPG 轉 PDF、音樂與影片轉檔工具", en: "Image compression, JPG to PDF, audio & video conversion tools" }, productCount: 4 },
 ];
 
 export const products: Product[] = [
@@ -28,6 +28,14 @@ export const products: Product[] = [
     tags: [{ zh: "圖片", en: "Image" }, { zh: "壓縮", en: "Compress" }, { zh: "HEIC", en: "HEIC" }],
     category: "media-tools", icon: "ImageDown", url: "/compress",
     features: [{ zh: "格式轉換", en: "Format conversion" }, { zh: "品質調整", en: "Quality control" }, { zh: "HEIC 支援", en: "HEIC support" }],
+  },
+  {
+    id: "jpg-to-pdf", slug: "jpg-to-pdf",
+    title: { zh: "JPG 轉 PDF", en: "JPG to PDF" },
+    description: { zh: "把多張照片照順序合成一個 PDF，可以選 A4，也能壓到指定大小。在你的裝置上處理，不用上傳。", en: "Combine photos into one PDF in the order you choose, on A4 pages or down to a target size. Processed on your device, with no upload." },
+    tags: [{ zh: "PDF", en: "PDF" }, { zh: "圖片", en: "Image" }, { zh: "合併", en: "Merge" }],
+    category: "media-tools", icon: "FileText", url: "/jpg-to-pdf",
+    features: [{ zh: "多張合併", en: "Combine photos" }, { zh: "調整順序", en: "Reorder pages" }, { zh: "壓到指定大小", en: "Target size" }],
   },
   {
     id: "music-converter", slug: "music-converter",

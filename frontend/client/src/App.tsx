@@ -13,6 +13,7 @@ import Changelog from "./pages/Changelog";
 import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
 import ImageCompress from "./pages/ImageCompress";
+import JpgToPdf from "./pages/JpgToPdf";
 import MusicConverter from "./pages/MusicConverter";
 import VideoConverter from "./pages/VideoConverter";
 
@@ -28,6 +29,7 @@ function Router() {
       <Route path="/blog" component={Blog} />
       <Route path="/blog/:slug" component={BlogPost} />
       <Route path="/compress" component={ImageCompress} />
+      <Route path="/jpg-to-pdf" component={JpgToPdf} />
       <Route path="/music" component={MusicConverter} />
       <Route path="/video" component={VideoConverter} />
       <Route path="/404" component={NotFound} />

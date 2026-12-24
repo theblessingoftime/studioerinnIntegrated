@@ -1,4 +1,4 @@
-# StudioErinn 愛爾琳冒險者工坊 — 圖片 / 音樂 / 影片轉檔工具
+# StudioErinn 愛爾琳冒險者工坊 — 圖片 / PDF / 音樂 / 影片轉檔工具
 🔗 **線上網站：<https://studioerinn.com>**
 
 使用者上傳圖片、音樂或影片，選擇要壓縮或轉成指定格式，系統處理後回傳新檔案，並顯示原始大小、處理後大小與節省比例，提供預覽與下載連結。前端與轉檔 API 由同一個 Express 伺服器提供，單一 process、單一 port 即可運作。
@@ -15,7 +15,8 @@
 - express-rate-limit — 限制每個 IP 的轉檔次數
 - Vite + React — 前端介面
 - libheif-js（LGPL-3.0）— 前端在瀏覽器解碼 HEIC（遇到 HEIC 才載入，見「圖片在哪裡處理」與「第三方授權」）
-- upng-js（MIT）— 前端把 PNG 減色（遇到要減色的 PNG 才載入）
+- upng-js（MIT）— 前端把 PNG 減色（遇到要減色的 PNG 才載入，在 Web Worker 執行）
+- pdf-lib（MIT，1.17.1）— 前端把多張圖片組成 PDF（按「產生 PDF」才載入，在 Web Worker 執行）
 
 ## 安裝
 
@@ -70,13 +71,18 @@ studioerinn/
 │   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
 │   └── client/src/
-│       ├── pages/           # 每一頁一個元件（ImageCompress、MusicConverter、VideoConverter…）
+│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、MusicConverter、VideoConverter…）
+│       ├── workers/         # Web Worker：PNG 減色、組合 PDF（在背景執行緒跑，畫面不會卡住）
 │       ├── components/      # 共用元件（上傳框、情境卡片、品質選擇器…）
 │       ├── hooks/           # 共用的頁面邏輯：useProcessAll（全部處理）、useDownloadAll／useImageDownloadAll（全部下載）
 │       └── lib/             # 網站內容的資料檔（見「要改網站內容時」）與工具函式：
 │           ├── localImage.ts    # 在瀏覽器處理圖片（canvas）
 │           ├── heicDecoder.ts   # 在瀏覽器解碼 HEIC（libheif-js，WebAssembly）
-│           ├── pngQuantize.ts   # PNG 減色（upng-js）
+│           ├── pngQuantize.ts   # PNG 減色（upng-js，交給 workers/pngQuantize.worker.ts）
+│           ├── imagesToPdf.ts   # JPG 轉 PDF 的主流程（每張轉 JPEG → 組 PDF → 壓到指定大小）
+│           ├── pdfLayout.ts     # PDF 每一頁的紙張大小與圖片位置（A4／跟圖片一樣大、邊界）
+│           ├── pdfAssemble.ts   # 用 pdf-lib 把 JPEG 組成 PDF（Worker 與主執行緒共用）
+│           ├── workerTask.ts    # 把一件工作交給 Web Worker、做完就關掉
 │           ├── mediaApi.ts      # 呼叫後端轉檔 API、把錯誤代碼換成中文訊息、檔案大小格式化
 │           ├── numberInput.ts   # 檢查數字輸入框：只接受 20、0.5 這種寫法，全形數字會先轉成半形
 │           ├── qualityLevels.ts # 品質的 4 個等級，換算成送給後端的 quality（見「品質選項怎麼換算」）
@@ -139,11 +145,25 @@ HEIC 超過 3,000 萬像素時不解碼（跟後端 `MAX_HEIC_PIXELS` 相同）�
 
 PNG：瀏覽器內建只能輸出無損 PNG。「高畫質（無損）」維持無損；其他等級用 upng-js 減色（`lib/pngQuantize.ts`，v6.9.0 起），
 截圖實測小 66～73%（2026/12/22）。減色版比無損版大時，自動用無損版。
+v6.11.0 起減色在 Web Worker 執行（`workers/pngQuantize.worker.ts`）；開不了 Worker 的瀏覽器改回主執行緒，結果相同。
 
 瀏覽器處理不了時（HEIC 解碼失敗、Safari 不能輸出 WebP、圖片超過裝置的畫布上限），
 列表會顯示原因與「上傳處理」按鈕，**使用者按下去才會呼叫 `POST /images/process`**，不能自動改用伺服器。
 
 品質範圍、縮小方式、像素上限這些規則，前端 `localImage.ts` 和後端 `imageService.js` 要一致，改其中一邊時要一起改。
+
+### JPG 轉 PDF（v6.11.0）
+
+`/jpg-to-pdf` **完全在瀏覽器處理，沒有後端 API**，處理不了的圖片只顯示失敗，不會詢問上傳。流程（`lib/imagesToPdf.ts`）：
+
+1. 每張圖片走圖片頁同一套程式（`localImage.ts`）轉成 JPEG：直拍照片依 EXIF 轉正（PDF 閱讀器不看 EXIF）、HEIC／PNG／WebP 都轉成 JPEG、透明補白色
+2. 交給 Web Worker（`workers/pdf.worker.ts`）用 pdf-lib 組成 PDF；JPEG 原封不動放進去，不會再壓縮一次
+3. 有填整份 PDF 的目標大小時，把目標平均分給每一頁（先扣掉 PDF 本身約 2KB＋每頁 600 bytes 的估計值），沿用「壓到指定大小」；組完還超過就把每頁額度降一點重做，最多 3 次；平均每頁不到 15KB 時直接請使用者調高目標
+
+紙張：A4（橫的圖用橫式，其他用直式，圖片等比例放進頁面並置中）或「跟圖片一樣大」（1 像素 = 0.75 pt，即 96 dpi）；邊界：無或窄（10 mm）。
+一次最多 50 張（每張轉好的 JPEG 都要留在記憶體裡）。
+下載：iPhone／iPad 與 App 內建瀏覽器改用系統的分享選單（iPhone 的 Safari 用一般下載會先打開 PDF 預覽，2026/12/24 實測）；
+分享選單只有 https 網站才有，用 `http://192.168…` 在區域網路測試時會退回一般下載，並顯示「按分享 → 儲存到檔案」的提示。只「寫」PDF、不讀使用者的 PDF，所以用不到 pdf-lib 的 PDF 解析功能。
 音樂與影片仍然由後端處理。
 
 ### 品質選項怎麼換算
@@ -177,6 +197,7 @@ PNG 在瀏覽器處理時沒有「品質」，改成顏色數量（`getPngColors
 | `convert_start` | 開始處理一個檔案 | `tool`、`output_format` |
 | `convert_success` | 一個檔案處理成功 | `tool`、`output_format` |
 | `convert_fail` | 一個檔案處理失敗 | `tool`、`output_format`、`fail_reason`（程式代碼，例如 `http_413`） |
+| （JPG 轉 PDF） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每張各一次 | `tool` = `pdf`、`output_format` = `pdf`、另有 `page_count` |
 | `upload_needed` | 圖片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
@@ -626,7 +647,7 @@ docker compose --profile nginx down
 - 授權全文與原始碼位置放在 `frontend/client/public/licenses/libheif-js.txt`（網址 `/licenses/libheif-js.txt`），免責聲明頁有連結
 - 升級 libheif-js 時，要同步更新這個檔案裡的版本號
 
-其他前端套件（upng-js、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
+其他前端套件（upng-js、pdf-lib、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
 
 ## 部署到正式環境時
 

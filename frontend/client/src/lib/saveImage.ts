@@ -21,6 +21,26 @@ export function isInAppBrowser(userAgent: string = navigator.userAgent): boolean
   return userAgent.includes("; wv)");
 }
 
+// iPhone、iPad（包含 Safari 與 iPhone 上的 Chrome）。aws-v6.11.0 給 JPG 轉 PDF 用：
+// iPhone 的 Safari 用 <a download> 下載 PDF 時，會先打開 PDF 預覽，要再按分享 →「儲存到檔案」才存得下來
+// （2026/12/24 Robert 實測），所以改成直接打開分享選單。
+// iPad 的 Safari 預設會假裝成 Mac（userAgent 寫 Macintosh），用「有觸控螢幕」分辨
+export function isAppleMobile(userAgent: string = navigator.userAgent, maxTouchPoints: number = navigator.maxTouchPoints): boolean {
+  if (/iPhone|iPad|iPod/.test(userAgent)) {
+    return true;
+  }
+  return userAgent.includes("Macintosh") && maxTouchPoints > 1;
+}
+
+// 這個瀏覽器能不能用分享選單分享這些檔案。
+// 只有 https 的網站才有分享選單：用 http://192.168… 在區域網路測試時一定是 false
+export function canShareThese(files: File[]): boolean {
+  if (!navigator.canShare) {
+    return false;
+  }
+  return navigator.canShare({ files });
+}
+
 // 這個瀏覽器有沒有「分享檔案」的選單（Android 的 App 內建瀏覽器通常沒有）
 export function canShareFiles(): boolean {
   if (!navigator.canShare) {

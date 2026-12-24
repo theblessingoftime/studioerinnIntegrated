@@ -54,6 +54,19 @@ export const seoPages: PageMeta[] = [
     },
   },
   {
+    // aws-v6.11.0。標題是暫定版，等 Robert 和市場調查定稿後再換
+    // 用「JPG 轉 PDF」不用「圖片轉 PDF」：Google 搜尋趨勢熱度 346 對 51（2026/12/23 查）
+    path: "/jpg-to-pdf",
+    title: {
+      zh: "JPG 轉 PDF・多張照片合併成一個 PDF（免上傳）｜StudioErinn",
+      en: "JPG to PDF: Combine Photos into One PDF (No Upload) | StudioErinn",
+    },
+    description: {
+      zh: "免費把 JPG、PNG、HEIC 照片照順序合併成一個 PDF，可以選 A4 或原圖大小，也能把整份 PDF 壓到 2MB 這類指定大小以下。照片在你的裝置上處理，不用上傳、不用註冊，也沒有浮水印。",
+      en: "Combine JPG, PNG, and HEIC photos into one PDF for free, in the order you choose. Pick A4 or the original image size, and even shrink the whole PDF under a target such as 2MB. Photos are processed on your device: no upload, no sign-up, no watermark.",
+    },
+  },
+  {
     path: "/music",
     title: {
       zh: "線上 MP3 轉檔・M4A 轉 MP3・音樂格式轉換｜StudioErinn",

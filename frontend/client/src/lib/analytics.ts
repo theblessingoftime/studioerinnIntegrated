@@ -61,6 +61,8 @@ export function initAnalytics() {
 // - convert_fail：一個檔案處理失敗，參數 tool、output_format、fail_reason
 // - upload_needed：圖片在瀏覽器處理不了、詢問要不要上傳，參數 tool、fail_reason
 //   開始 → 成功／失敗，兩者相比就知道有多少人完成。fail_reason 是程式的代碼（例如 http_413），不是錯誤訊息
+// - JPG 轉 PDF（aws-v6.11.0 起，tool = pdf）：一份 PDF 算一次轉檔（不是每張圖片各一次），
+//   output_format 固定是 pdf，另外多一個參數 page_count（頁數）
 //
 // ⚠️ 參數只能放「選項」這類匿名資料，絕對不能放檔名、檔案內容或任何使用者輸入的文字：
 // 隱私權政策承諾檔案不會傳給 Google。
@@ -89,6 +91,6 @@ export function getFailReason(err: unknown): string {
 
 export type DownloadMethod = "single" | "all" | "share";
 
-export function trackDownloadClick(tool: "image" | "music" | "video", method: DownloadMethod) {
+export function trackDownloadClick(tool: "image" | "music" | "video" | "pdf", method: DownloadMethod) {
   trackEvent("download_click", { tool, method });
 }
