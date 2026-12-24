@@ -79,9 +79,11 @@ studioerinn/
 │           ├── localImage.ts    # 在瀏覽器處理圖片（canvas）
 │           ├── heicDecoder.ts   # 在瀏覽器解碼 HEIC（libheif-js，WebAssembly）
 │           ├── pngQuantize.ts   # PNG 減色（upng-js，交給 workers/pngQuantize.worker.ts）
-│           ├── imagesToPdf.ts   # JPG 轉 PDF 的主流程（每張轉 JPEG → 組 PDF → 壓到指定大小）
-│           ├── pdfLayout.ts     # PDF 每一頁的紙張大小與圖片位置（A4／跟圖片一樣大、邊界）
-│           ├── pdfAssemble.ts   # 用 pdf-lib 把 JPEG 組成 PDF（Worker 與主執行緒共用）
+│           ├── imagesToPdf.ts   # JPG 轉 PDF 的主流程（原檔或轉 JPEG → 組 PDF → 壓到指定大小）
+│           ├── imageHeader.ts   # 只讀 JPG／PNG 檔頭：寬高、EXIF 方向（原畫質用）
+│           ├── pdfLayout.ts     # PDF 每一頁的紙張大小、圖片位置與旋轉（A4／跟圖片一樣大、邊界）
+│           ├── pdfAssemble.ts   # 用 pdf-lib 把 JPEG／PNG 組成 PDF（Worker 與主執行緒共用）
+│           ├── pdfEmbedError.ts # 「某一頁放不進 PDF」的錯誤（不 import pdf-lib）
 │           ├── workerTask.ts    # 把一件工作交給 Web Worker、做完就關掉
 │           ├── mediaApi.ts      # 呼叫後端轉檔 API、把錯誤代碼換成中文訊息、檔案大小格式化
 │           ├── numberInput.ts   # 檢查數字輸入框：只接受 20、0.5 這種寫法，全形數字會先轉成半形
@@ -152,16 +154,22 @@ v6.11.0 起減色在 Web Worker 執行（`workers/pngQuantize.worker.ts`）；�
 
 品質範圍、縮小方式、像素上限這些規則，前端 `localImage.ts` 和後端 `imageService.js` 要一致，改其中一邊時要一起改。
 
-### JPG 轉 PDF（v6.11.0）
+### JPG 轉 PDF（v6.11.0；v6.11.1 加上原畫質、旋轉、貼上）
 
 `/jpg-to-pdf` **完全在瀏覽器處理，沒有後端 API**，處理不了的圖片只顯示失敗，不會詢問上傳。流程（`lib/imagesToPdf.ts`）：
 
-1. 每張圖片走圖片頁同一套程式（`localImage.ts`）轉成 JPEG：直拍照片依 EXIF 轉正（PDF 閱讀器不看 EXIF）、HEIC／PNG／WebP 都轉成 JPEG、透明補白色
-2. 交給 Web Worker（`workers/pdf.worker.ts`）用 pdf-lib 組成 PDF；JPEG 原封不動放進去，不會再壓縮一次
+1. 準備每一頁的圖片，有兩條路：
+   - **原畫質**（品質第一級，PDF 頁顯示「原畫質」；只有沒填目標大小時才有）：用 `lib/imageHeader.ts` 讀檔頭（看檔案開頭的特徵碼，不看副檔名），JPG、PNG 的原檔直接放進 PDF。EXIF 方向 3／6／8 改成「在 PDF 裡轉正」，不用重新壓縮。PNG 先讓瀏覽器解一次確認沒壞（pdf-lib 遇到壓縮資料壞掉的 PNG 會卡住不結束，2026/12/24 實測），超過 2,500 萬像素的 PNG 不放原檔
+   - **重新轉成 JPEG**：其他等級、填了目標大小，以及原畫質放不了原檔的圖片（EXIF 鏡像方向 2／4／5／7、HEIC、WebP、讀不懂檔頭的檔案）。走圖片頁同一套程式（`localImage.ts`）：依 EXIF 轉正、透明補白色
+2. 交給 Web Worker（`workers/pdf.worker.ts`）用 pdf-lib 組成 PDF：JPEG 原封不動放進去（`embedJpg`），PNG 無損放進去（`embedPng`，保留透明度）。原檔 pdf-lib 讀不懂時丟 `PdfEmbedError`（`lib/pdfEmbedError.ts`，訊息帶頁碼），那一頁改成重新轉 JPEG 再組一次，每頁最多換一次
 3. 有填整份 PDF 的目標大小時，把目標平均分給每一頁（先扣掉 PDF 本身約 2KB＋每頁 600 bytes 的估計值），沿用「壓到指定大小」；組完還超過就把每頁額度降一點重做，最多 3 次；平均每頁不到 15KB 時直接請使用者調高目標
 
+旋轉鈕：每按一次順時針 90°，只在 PDF 裡轉（`lib/pdfLayout.ts` 的 `placeImage`），不重新壓縮；頁面方向跟著轉完的圖片決定。
+貼上：在頁面任何地方按 Ctrl+V（⌘+V）貼上剪貼簿裡的圖片，檔名改成 `pasted-image-編號`；剪貼簿裡是文字時不攔截，輸入框照常貼上。
+`pdfEmbedError.ts` 不 import pdf-lib：主程式要用 `readEmbedFailure`，從 `pdfAssemble.ts` 匯入會把 pdf-lib（約 400KB）打進主程式。
+
 紙張：A4（橫的圖用橫式，其他用直式，圖片等比例放進頁面並置中）或「跟圖片一樣大」（1 像素 = 0.75 pt，即 96 dpi）；邊界：無或窄（10 mm）。
-一次最多 50 張（每張轉好的 JPEG 都要留在記憶體裡）。
+一次最多 50 張（每張圖片都要留在記憶體裡）。
 下載：iPhone／iPad 與 App 內建瀏覽器改用系統的分享選單（iPhone 的 Safari 用一般下載會先打開 PDF 預覽，2026/12/24 實測）；
 分享選單只有 https 網站才有，用 `http://192.168…` 在區域網路測試時會退回一般下載，並顯示「按分享 → 儲存到檔案」的提示。只「寫」PDF、不讀使用者的 PDF，所以用不到 pdf-lib 的 PDF 解析功能。
 音樂與影片仍然由後端處理。
@@ -179,6 +187,7 @@ v6.11.0 起減色在 Web Worker 執行（`workers/pngQuantize.worker.ts`）；�
 | 最小 | 40 | 28 | 35 | 1 |
 
 PNG 在瀏覽器處理時沒有「品質」，改成顏色數量（`getPngColors`）：高畫質＝無損（畫面顯示「高畫質（無損）」）、標準 256 色、較小 128 色、最小 64 色。
+JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意思是放原檔，見上一節。
 需要上傳處理時，後端也一樣：`format=png` 且 `quality` 90 以上輸出無損 PNG，其他交給 sharp 減色（`services/imageService.js` 的 `getOutputOptions`，`tests/imageService.test.js` 鎖住）。
 ⚠️ sharp 只要收到 `quality` 就會自動減色，所以無損時不能傳 `quality`。
 

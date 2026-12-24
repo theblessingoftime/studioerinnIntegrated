@@ -1,4 +1,4 @@
-// JPG 轉 PDF（aws-v6.11.0）：多張圖片依順序合成一個 PDF，全部在使用者的裝置上處理。
+// JPG 轉 PDF（aws-v6.11.0；v6.11.1 加上原畫質、旋轉鈕、Ctrl+V 貼上）：多張圖片依順序合成一個 PDF，全部在使用者的裝置上處理。
 // 流程與規則見 lib/imagesToPdf.ts；頁面配置見 lib/pdfLayout.ts。
 //
 // 版面跟圖片頁一樣：電腦左邊設定、右邊上傳；手機上傳框排在設定前面。
@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearch } from "wouter";
 import { toast } from "sonner";
-import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, ChevronRight, Download, FileImage, FileText, Settings2, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, ChevronRight, Download, FileImage, FileText, RotateCw, Settings2, Trash2, X } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,10 @@ import { canShareThese, isAppleMobile, isInAppBrowser, shareImages } from "@/lib
 import { formatFileSize, triggerDownload } from "@/lib/mediaApi";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { MAX_PDF_IMAGES, PdfBuildError, buildPdf } from "@/lib/imagesToPdf";
-import type { PdfMargin, PdfPageSize } from "@/lib/pdfLayout";
+import type { PdfMargin, PdfPageSize, PdfRotation } from "@/lib/pdfLayout";
 import type { LocalImageErrorCode } from "@/lib/localImage";
 import { TARGET_SIZE_ERROR, formatTargetSize, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
-import { DEFAULT_QUALITY_LEVEL, getImageQuality, type QualityLevelKey } from "@/lib/qualityLevels";
+import { DEFAULT_QUALITY_LEVEL, PDF_LEVEL_LABELS, getImageQuality, type QualityLevelKey } from "@/lib/qualityLevels";
 
 const TEXT = {
   breadcrumb: { zh: "JPG 轉 PDF", en: "JPG to PDF" },
@@ -45,6 +45,10 @@ const TEXT = {
   },
   autoQuality: { zh: "自動", en: "Auto" },
   qualityLabel: { zh: "圖片品質", en: "Image quality" },
+  originalHint: {
+    zh: "JPG、PNG 直接放進 PDF，不重新壓縮，畫質跟原圖一樣；PDF 大小約等於所有圖片加起來。HEIC、WebP 會轉成高畫質 JPG。",
+    en: "JPG and PNG files go into the PDF as they are, with no recompression, so quality stays the same. The PDF will be about as large as all the images combined. HEIC and WebP are converted to high-quality JPG.",
+  },
   pageSize: { zh: "紙張大小", en: "Page size" },
   pageA4: { zh: "A4（依圖片自動直式或橫式）", en: "A4 (portrait or landscape to match each image)" },
   pageFit: { zh: "跟圖片一樣大", en: "Same as the image" },
@@ -61,14 +65,18 @@ const TEXT = {
   marginNarrow: { zh: "窄（1 公分）", en: "Narrow (1 cm)" },
   dropTitle: { zh: "點擊或拖曳圖片至此", en: "Click or drag images here" },
   dropFormats: { zh: `支援 JPG, PNG, WebP, HEIC，一次最多 ${MAX_PDF_IMAGES} 張`, en: `Supports JPG, PNG, WebP, HEIC — up to ${MAX_PDF_IMAGES} at a time` },
+  pasteHint: {
+    zh: "也可以按 Ctrl+V（Mac 是 ⌘+V）貼上剛截的圖",
+    en: "You can also paste a screenshot with Ctrl+V (⌘+V on Mac)",
+  },
   notImage: { zh: "請上傳圖片檔案", en: "Please upload image files" },
   tooMany: {
     zh: `一次最多 ${MAX_PDF_IMAGES} 張，超過的沒有加入`,
     en: `Up to ${MAX_PDF_IMAGES} images at a time. The extra ones weren't added.`,
   },
   orderHint: {
-    zh: "PDF 會照這個順序，由上到下排列。用箭頭調整順序。",
-    en: "The PDF follows this order, top to bottom. Use the arrows to reorder.",
+    zh: "PDF 照這個順序排列。用箭頭調整順序，方向不對按旋轉鈕。",
+    en: "The PDF follows this order. Use the arrows to reorder and the rotate button to fix sideways images.",
   },
   create: { zh: "產生 PDF", en: "Create PDF" },
   clearAll: { zh: "全部刪除", en: "Clear All" },
@@ -138,6 +146,8 @@ interface PdfImage {
   id: string;
   file: File;
   previewUrl: string;
+  // 使用者按旋轉鈕轉的角度（順時針）。只在 PDF 裡轉，不重新壓縮（lib/pdfLayout.ts 的 placeImage）
+  rotation: PdfRotation;
 }
 
 interface PdfResult {
@@ -156,6 +166,37 @@ function isHeicFile(file: File) {
 
 function isImageFile(file: File) {
   return file.type.startsWith("image/") || isHeicFile(file);
+}
+
+// 從剪貼簿拿出圖片（截圖後按 Ctrl+V）。大多數瀏覽器放在 files，少數只放在 items
+function getPastedImages(data: DataTransfer | null): File[] {
+  if (!data) {
+    return [];
+  }
+  let files = Array.from(data.files);
+  if (files.length === 0) {
+    files = [];
+    Array.from(data.items).forEach((item) => {
+      if (item.kind !== "file") {
+        return;
+      }
+      const file = item.getAsFile();
+      if (file) {
+        files.push(file);
+      }
+    });
+  }
+  return files.filter((file) => file.type.startsWith("image/"));
+}
+
+// 貼上的截圖檔名通常都叫 image.png，換成有編號的名字，清單上分得出來；
+// 第一張是貼上的圖時，PDF 也會用這個名字（getPdfName）
+function renamePasted(file: File, number: number) {
+  let extension = file.type.replace("image/", "");
+  if (extension === "jpeg") {
+    extension = "jpg";
+  }
+  return new File([file], `pasted-image-${number}.${extension}`, { type: file.type, lastModified: file.lastModified });
 }
 
 // 下載的檔名：第一張圖片的名字＋.pdf
@@ -213,6 +254,7 @@ export default function JpgToPdf() {
   const search = useSearch();
   const [linkedScenarioId] = useState(() => readScenarioId(search));
   const targetLinkHandled = useRef(false);
+  const pasteCount = useRef(0);
 
   const targetSizeKB = parseTargetSizeKB(targetSize, targetUnit);
   const usesTargetSize = targetSize.trim() !== "";
@@ -266,7 +308,7 @@ export default function JpgToPdf() {
   }, []);
 
   const handleFiles = useCallback(
-    (files: FileList | null) => {
+    (files: FileList | File[] | null) => {
       if (!files || isBuilding) return;
       const picked = Array.from(files).filter(isImageFile);
       if (picked.length === 0) {
@@ -282,12 +324,47 @@ export default function JpgToPdf() {
           id: Math.random().toString(36).substring(7),
           file,
           previewUrl: URL.createObjectURL(file),
+          rotation: 0 as PdfRotation,
         }));
         return [...prev, ...added];
       });
     },
     [isBuilding, lang]
   );
+
+  // 在頁面任何地方按 Ctrl+V（⌘+V）都能貼上剪貼簿裡的圖片；剪貼簿裡是文字時不攔，讓輸入框照常貼上
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const pasted = getPastedImages(event.clipboardData);
+      if (pasted.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      if (isBuilding) {
+        return;
+      }
+      const renamed = pasted.map((file) => {
+        pasteCount.current += 1;
+        return renamePasted(file, pasteCount.current);
+      });
+      handleFiles(renamed);
+      toast.success(t(`已貼上 ${renamed.length} 張圖片`, `Pasted ${renamed.length} image(s)`));
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [handleFiles, isBuilding, t]);
+
+  // 每按一次順時針轉 90°，轉四次回到原本的方向
+  const rotateImage = (id: string) => {
+    setImages((prev) =>
+      prev.map((img) => {
+        if (img.id !== id) {
+          return img;
+        }
+        return { ...img, rotation: ((img.rotation + 90) % 360) as PdfRotation };
+      })
+    );
+  };
 
   // direction：-1 往上、1 往下
   const moveImage = (index: number, direction: -1 | 1) => {
@@ -331,8 +408,8 @@ export default function JpgToPdf() {
     trackEvent("convert_start", { tool: "pdf", output_format: "pdf", page_count: pageCount });
     try {
       const built = await buildPdf(
-        images.map((img) => img.file),
-        { pageSize, margin, quality: getImageQuality(qualityLevel), targetSizeKB },
+        images.map((img) => ({ file: img.file, rotation: img.rotation })),
+        { pageSize, margin, quality: getImageQuality(qualityLevel), targetSizeKB, original: qualityLevel === "high" },
         (done, total) => setProgress({ done, total })
       );
       setResult({ blob: built.blob, url: URL.createObjectURL(built.blob), name: getPdfName(images), pageCount: built.pageCount });
@@ -397,6 +474,8 @@ export default function JpgToPdf() {
   if (usesTargetSize) {
     qualityDisabledNote = TEXT.autoQuality;
   }
+  // 原畫質只在沒有指定大小時才有（指定大小時品質由程式決定）
+  const showOriginalHint = qualityLevel === "high" && !usesTargetSize;
   let pageHint: LocalizedText = TEXT.pageA4Hint;
   if (pageSize === "fit") {
     pageHint = TEXT.pageFitHint;
@@ -472,7 +551,9 @@ export default function JpgToPdf() {
                     label={TEXT.qualityLabel}
                     disabled={qualityDisabledNote !== undefined}
                     disabledNote={qualityDisabledNote}
+                    labelOverrides={PDF_LEVEL_LABELS}
                   />
+                  {showOriginalHint && <p className="text-xs text-slate-500 -mt-4">{pickText(TEXT.originalHint, lang)}</p>}
 
                   <div>
                     <label htmlFor="pdf-page-size" className="block text-sm font-medium text-slate-700 mb-1.5">
@@ -511,6 +592,7 @@ export default function JpgToPdf() {
             <div className="order-1 lg:order-2 lg:col-span-2 space-y-6">
               <UploadDropzone title={pickText(TEXT.dropTitle, lang)} accept="image/*,.heic,.heif" onFiles={handleFiles}>
                 <p className="text-sm text-slate-500">{pickText(TEXT.dropFormats, lang)}</p>
+                <p className="hidden md:block text-xs text-slate-400 mt-1">{pickText(TEXT.pasteHint, lang)}</p>
               </UploadDropzone>
 
               <div className="space-y-2">
@@ -561,7 +643,7 @@ export default function JpgToPdf() {
                       </h3>
                       <p className="text-xs text-slate-500 mt-0.5">{pickText(TEXT.orderHint, lang)}</p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap sm:flex-nowrap shrink-0 items-center gap-3">
                       <Button size="sm" onClick={createPdf} disabled={isBuilding || targetSizeKB === null}>
                         <FileText className="w-4 h-4 mr-2" />
                         {createLabel}
@@ -586,23 +668,49 @@ export default function JpgToPdf() {
                         rowClass = "bg-red-50/60";
                       }
                       return (
-                        <li key={img.id} className={`p-3 sm:p-4 flex items-center gap-3 sm:gap-4 transition-colors ${rowClass}`}>
-                          <span className="w-6 shrink-0 text-center text-sm font-medium text-slate-500">{index + 1}</span>
-                          <div className="w-14 h-14 shrink-0 bg-slate-100 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center">
+                        // 手機上 4 個按鈕跟檔名放同一行，檔名會被擠到只剩幾個字，所以按鈕排到檔名下面（第二行）；
+                        // 電腦上維持一行
+                        <li
+                          key={img.id}
+                          className={`p-3 sm:p-4 grid grid-cols-[1.5rem_auto_minmax(0,1fr)] sm:grid-cols-[1.5rem_auto_minmax(0,1fr)_auto] items-center gap-x-3 sm:gap-x-4 transition-colors ${rowClass}`}
+                        >
+                          <span className="row-span-2 sm:row-span-1 text-center text-sm font-medium text-slate-500">{index + 1}</span>
+                          <div className="row-span-2 sm:row-span-1 w-14 h-14 shrink-0 bg-slate-100 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center">
                             {isHeicFile(img.file) ? (
-                              <div className="flex flex-col items-center justify-center text-slate-400">
+                              <div
+                                className="flex flex-col items-center justify-center text-slate-400 transition-transform"
+                                style={{ transform: `rotate(${img.rotation}deg)` }}
+                              >
                                 <FileImage className="w-6 h-6" />
                                 <span className="text-[9px] font-medium mt-0.5">HEIC</span>
                               </div>
                             ) : (
-                              <img src={img.previewUrl} alt="" className="w-full h-full object-cover" />
+                              <img
+                                src={img.previewUrl}
+                                alt=""
+                                className="w-full h-full object-cover transition-transform"
+                                style={{ transform: `rotate(${img.rotation}deg)` }}
+                              />
                             )}
                           </div>
-                          <div className="flex-grow min-w-0">
+                          <div className="min-w-0 self-end sm:self-center">
                             <p className="font-medium text-slate-900 truncate" title={img.file.name}>{img.file.name}</p>
-                            <p className="text-xs text-slate-500">{formatFileSize(img.file.size)}</p>
+                            <p className="text-xs text-slate-500">
+                              {formatFileSize(img.file.size)}
+                              {img.rotation !== 0 && <span>{t(` · 已轉 ${img.rotation}°`, ` · Rotated ${img.rotation}°`)}</span>}
+                            </p>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1 -ml-2.5 sm:ml-0 self-start sm:self-center">
+                            <button
+                              type="button"
+                              aria-label={t(`把 ${img.file.name} 順時針轉 90 度`, `Rotate ${img.file.name} 90° clockwise`)}
+                              title={t("順時針轉 90 度", "Rotate 90° clockwise")}
+                              onClick={() => rotateImage(img.id)}
+                              disabled={isBuilding}
+                              className="p-2.5 sm:p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-800 rounded-md transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                            >
+                              <RotateCw className="w-4 h-4" />
+                            </button>
                             <button
                               type="button"
                               aria-label={t(`把 ${img.file.name} 往上移`, `Move ${img.file.name} up`)}

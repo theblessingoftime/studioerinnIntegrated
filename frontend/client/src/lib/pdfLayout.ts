@@ -1,7 +1,9 @@
-// JPG 轉 PDF：決定每一頁的紙張大小與圖片位置（aws-v6.11.0）。
+// JPG 轉 PDF：決定每一頁的紙張大小與圖片位置（aws-v6.11.0；v6.11.1 加上旋轉）。
 //
 // 只做計算、不碰瀏覽器 API，Web Worker（workers/pdf.worker.ts）和主執行緒都能用。
 // PDF 的長度單位是 pt（點），1 pt = 1/72 英吋。
+
+export type PdfRotation = 0 | 90 | 180 | 270;
 
 export type PdfPageSize = "a4" | "fit";
 export type PdfMargin = "none" | "narrow";
@@ -83,4 +85,41 @@ export function layoutPage(imageWidth: number, imageHeight: number, options: Pdf
   }
   const placed = fitAndCenter(imageWidth, imageHeight, margin, margin, pageWidth - margin * 2, pageHeight - margin * 2);
   return { pageWidth, pageHeight, ...placed };
+}
+
+// 旋轉 90°、270° 時，圖片在頁面上的寬高會對調
+export function rotatedSize(width: number, height: number, rotation: PdfRotation) {
+  if (rotation === 90 || rotation === 270) {
+    return { width: height, height: width };
+  }
+  return { width, height };
+}
+
+export interface ImagePlacement {
+  // 交給 pdf-lib drawImage 的參數：x、y 是「旋轉前」圖片左下角要放的位置，
+  // width、height 是圖片自己的寬高（還沒轉），rotate 是逆時針的角度（PDF 的正角度是逆時針）
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotate: number;
+}
+
+// 把圖片「順時針」轉 rotation 度，剛好填滿 layout 算出來的方框（方框是轉完之後的樣子）。
+//
+// pdf-lib 以圖片左下角為中心旋轉，所以轉完圖片會跑到方框外面，要把起點移到別的角：
+// - 順時針 90°：圖片往下長 → 起點放在方框「左上角」
+// - 180°：圖片往左下長 → 起點放在方框「右上角」
+// - 順時針 270°：圖片往左長 → 起點放在方框「右下角」
+export function placeImage(layout: PageLayout, rotation: PdfRotation): ImagePlacement {
+  if (rotation === 90) {
+    return { x: layout.x, y: layout.y + layout.height, width: layout.height, height: layout.width, rotate: -90 };
+  }
+  if (rotation === 180) {
+    return { x: layout.x + layout.width, y: layout.y + layout.height, width: layout.width, height: layout.height, rotate: 180 };
+  }
+  if (rotation === 270) {
+    return { x: layout.x + layout.width, y: layout.y, width: layout.height, height: layout.width, rotate: 90 };
+  }
+  return { x: layout.x, y: layout.y, width: layout.width, height: layout.height, rotate: 0 };
 }

@@ -328,6 +328,8 @@ export function describePdfPreset(preset: PdfPreset, lang: string) {
   if (preset.targetSizeKB > 0) {
     const size = formatTargetSize(preset.targetSizeKB);
     parts.push(pickText({ zh: `${size} 以下`, en: `Under ${size}` }, lang));
+  } else if (preset.qualityLevel === "high") {
+    parts.push(pickText({ zh: "原畫質", en: "Original quality" }, lang));
   } else {
     parts.push(describeQualityLevel(preset.qualityLevel, lang));
   }

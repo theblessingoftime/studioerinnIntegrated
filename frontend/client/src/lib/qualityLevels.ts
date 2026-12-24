@@ -58,6 +58,12 @@ export const PNG_LEVEL_LABELS: Partial<Record<QualityLevelKey, LocalizedText>> =
   high: { zh: "高畫質（無損）", en: "High (lossless)" },
 };
 
+// JPG 轉 PDF 的第一級是「原畫質」（v6.11.1）：JPG、PNG 原檔直接放進 PDF，不重新壓縮。
+// 只有不能放原檔的（HEIC、WebP、少數鏡像方向的照片）才用 high 的品質重新轉成 JPEG（lib/imagesToPdf.ts）
+export const PDF_LEVEL_LABELS: Partial<Record<QualityLevelKey, LocalizedText>> = {
+  high: { zh: "原畫質", en: "Original" },
+};
+
 // ── 影片 ──────────────────────────────────────────────────
 // 同一個等級，不同格式要送不同的 quality，才會得到差不多的畫質：
 // - MP4／MOV（H.264）：後端 CRF = 28 − quality ÷ 10 → 19／23／26／28。23 是 ffmpeg 的預設值

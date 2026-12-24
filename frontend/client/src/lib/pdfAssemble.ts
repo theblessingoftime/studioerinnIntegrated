@@ -1,18 +1,24 @@
-// JPG 轉 PDF：把已經轉好的 JPEG 一頁一頁放進 PDF（aws-v6.11.0）。
+// JPG 轉 PDF：把圖片一頁一頁放進 PDF（aws-v6.11.0；v6.11.1 加上原畫質 PNG 與旋轉）。
 //
 // 平常在 Web Worker 裡跑（workers/pdf.worker.ts），畫面不會卡住；
 // 瀏覽器開不了 Worker 時，lib/imagesToPdf.ts 會改在主執行緒呼叫同一個函式。
 //
-// 用 pdf-lib（MIT）。只「寫」PDF、不讀使用者給的 PDF：
-// 圖片都是我們自己用 canvas 重新輸出的 JPEG，所以不會碰到 pdf-lib 解析陌生 PDF 的那部分程式。
-// embedJpg 直接把 JPEG 原封不動放進 PDF，不會再壓縮一次，檔案大小約等於所有 JPEG 加總。
-import { PDFDocument } from "pdf-lib";
-import { layoutPage, type PdfLayoutOptions } from "./pdfLayout";
+// 用 pdf-lib（MIT）。只「寫」PDF、不讀使用者給的 PDF。
+// - JPEG：embedJpg 把檔案原封不動放進 PDF，不會再壓縮一次
+// - PNG（v6.11.1「原畫質」）：embedPng 解開後用無損壓縮（Flate）放進 PDF，顏色、透明度都不變
+// - 旋轉不重新壓縮圖片，只是告訴 PDF 閱讀器「畫的時候轉幾度」（lib/pdfLayout.ts 的 placeImage）
+import { PDFDocument, degrees } from "pdf-lib";
+import { layoutPage, placeImage, rotatedSize, type PdfLayoutOptions, type PdfRotation } from "./pdfLayout";
+import { PdfEmbedError } from "./pdfEmbedError";
 
 export interface PdfPageInput {
-  jpeg: ArrayBuffer;
+  kind: "jpeg" | "png";
+  data: ArrayBuffer;
+  // 檔案裡實際存的像素寬高（還沒旋轉）
   width: number;
   height: number;
+  // 放進 PDF 時要順時針轉幾度
+  rotation: PdfRotation;
 }
 
 export async function assemblePdf(pages: PdfPageInput[], options: PdfLayoutOptions): Promise<ArrayBuffer> {
@@ -21,11 +27,31 @@ export async function assemblePdf(pages: PdfPageInput[], options: PdfLayoutOptio
   doc.setProducer("StudioErinn");
   doc.setCreator("StudioErinn (https://studioerinn.com)");
 
-  for (const page of pages) {
-    const image = await doc.embedJpg(page.jpeg);
-    const layout = layoutPage(page.width, page.height, options);
+  for (let index = 0; index < pages.length; index += 1) {
+    const page = pages[index];
+    let image;
+    try {
+      if (page.kind === "png") {
+        image = await doc.embedPng(page.data);
+      } else {
+        image = await doc.embedJpg(page.data);
+      }
+    } catch (err) {
+      // 例如少見的 PNG、JPEG 編碼。lib/imagesToPdf.ts 收到後，會把這一頁改成重新轉 JPEG
+      console.warn("[pdfAssemble] embed failed", index, err);
+      throw new PdfEmbedError(index);
+    }
+    const shown = rotatedSize(page.width, page.height, page.rotation);
+    const layout = layoutPage(shown.width, shown.height, options);
+    const placement = placeImage(layout, page.rotation);
     const pdfPage = doc.addPage([layout.pageWidth, layout.pageHeight]);
-    pdfPage.drawImage(image, { x: layout.x, y: layout.y, width: layout.width, height: layout.height });
+    pdfPage.drawImage(image, {
+      x: placement.x,
+      y: placement.y,
+      width: placement.width,
+      height: placement.height,
+      rotate: degrees(placement.rotate),
+    });
   }
 
   const bytes = await doc.save();

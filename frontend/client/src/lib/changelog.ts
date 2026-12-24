@@ -25,6 +25,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/24",
+    category: "improvement",
+    version: "aws-v6.11.1",
+    title: { zh: "JPG 轉 PDF：原畫質、旋轉、貼上截圖", en: "JPG to PDF: original quality, rotate, and paste" },
+    description: {
+      zh: "品質新增「原畫質」：JPG、PNG 原封不動放進 PDF，畫質跟原圖一樣。每張圖片旁邊多了旋轉鈕，方向不對的照片可以轉正，旋轉不會讓畫質變差。在電腦上也可以按 Ctrl+V 直接貼上剛截的圖。",
+      en: "New Original quality option: JPG and PNG files go into the PDF as they are, with no loss in quality. Each image now has a rotate button to fix sideways photos without losing quality. On a computer, you can also paste a screenshot with Ctrl+V.",
+    },
+  },
+  {
+    date: "2026/12/24",
     category: "feature",
     version: "aws-v6.11.0",
     title: { zh: "新工具：JPG 轉 PDF", en: "New tool: JPG to PDF" },

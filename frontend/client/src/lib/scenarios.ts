@@ -736,8 +736,8 @@ export const faqItems: FaqItem[] = [
     question: { zh: "照片會上傳嗎？", en: "Are my photos uploaded?" },
     answer: [
       {
-        zh: "不會。把照片轉成 JPEG、組成 PDF，都在你的手機或電腦上完成，檔案不會傳到我們的伺服器。",
-        en: "No. Converting the photos and building the PDF both happen on your phone or computer. Nothing is sent to our server.",
+        zh: "不會。處理照片、組成 PDF，都在你的手機或電腦上完成，檔案不會傳到我們的伺服器。用 Ctrl+V 貼上的截圖也一樣。",
+        en: "No. Processing the photos and building the PDF both happen on your phone or computer. Nothing is sent to our server. The same goes for screenshots you paste with Ctrl+V.",
       },
       {
         zh: "這台裝置處理不了某張圖片時（例如圖片太大），會顯示失敗，不會改成上傳。可以先把那張照片縮小，或換一張。",
@@ -761,13 +761,28 @@ export const faqItems: FaqItem[] = [
     ],
   },
   {
-    id: "pdf-order-and-limit",
+    id: "pdf-original-quality",
     tools: ["pdf"],
-    question: { zh: "可以調整頁面順序嗎？一次最多幾張？", en: "Can I change the page order? How many photos at once?" },
+    question: { zh: "合成 PDF 會讓照片變模糊嗎？", en: "Will the PDF make my photos blurry?" },
     answer: [
       {
-        zh: "可以。用每張圖片旁邊的上、下箭頭調整順序，PDF 會照列表由上到下排列。",
-        en: "Yes. Use the up and down arrows next to each photo. The PDF follows the list from top to bottom.",
+        zh: "選「原畫質」就不會：JPG 和 PNG 會原封不動放進 PDF，不重新壓縮，畫質跟原圖一樣。直拍的照片一樣會轉正。PDF 的大小大約是所有圖片加起來。",
+        en: "Not if you choose Original. JPG and PNG files go into the PDF as they are, with no recompression, so quality stays the same. Portrait photos are still turned upright. The PDF will be about as large as all the images combined.",
+      },
+      {
+        zh: "HEIC、WebP 不能直接放進 PDF，會轉成高畫質的 JPG。選「標準」以下的品質，或填了目標檔案大小時，照片會重新壓縮，PDF 會比較小。",
+        en: "HEIC and WebP can't go into a PDF directly, so they're converted to high-quality JPG. With Standard or lower quality, or a target file size, photos are recompressed and the PDF is smaller.",
+      },
+    ],
+  },
+  {
+    id: "pdf-order-and-limit",
+    tools: ["pdf"],
+    question: { zh: "可以調整頁面順序和方向嗎？一次最多幾張？", en: "Can I change the page order and rotation? How many photos at once?" },
+    answer: [
+      {
+        zh: "可以。用每張圖片旁邊的上、下箭頭調整順序，PDF 會照列表由上到下排列。方向不對的照片按旋轉鈕，每按一次順時針轉 90 度；旋轉不會重新壓縮照片。",
+        en: "Yes. Use the up and down arrows next to each photo. The PDF follows the list from top to bottom. If a photo is sideways, tap the rotate button to turn it 90° clockwise. Rotating doesn't recompress the photo.",
       },
       {
         zh: "一次最多 50 張。每一張都要先在你的裝置上處理好再組成 PDF，張數太多時手機的記憶體可能不夠。",

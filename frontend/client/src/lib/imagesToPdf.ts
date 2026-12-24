@@ -1,16 +1,23 @@
-// JPG 轉 PDF 的主流程（aws-v6.11.0）：多張圖片 → 一個 PDF，全部在使用者的裝置上完成。
+// JPG 轉 PDF 的主流程（aws-v6.11.0；v6.11.1 加上原畫質、旋轉）：多張圖片 → 一個 PDF，全部在使用者的裝置上完成。
 //
-// 1. 每張圖片走圖片頁同一套程式（lib/localImage.ts）轉成 JPEG：
-//    - 直拍的手機照片會依 EXIF 轉正。PDF 閱讀器不看 EXIF，原始 JPG 直接放進 PDF 會變成躺著的
-//    - HEIC、PNG、WebP 都變成 JPEG，透明的地方補白色
-//    - 指定整份 PDF 的大小時，把目標平均分給每一頁，沿用「壓到指定大小」的程式
-// 2. 把 JPEG 交給 Web Worker 組成 PDF（lib/pdfAssemble.ts）
+// 1. 準備每一頁的圖片，有兩條路：
+//    a. 「原畫質」（v6.11.1，沒有指定大小時才有）：JPG、PNG 的原始檔案直接放進 PDF，不重新壓縮。
+//       直拍手機照片的 EXIF 方向改成「在 PDF 裡轉正」（lib/imageHeader.ts、lib/pdfLayout.ts），
+//       所以不用為了轉正而重新壓縮。鏡像方向、HEIC、WebP、讀不懂檔頭的檔案改走 b
+//    b. 重新轉成 JPEG：走圖片頁同一套程式（lib/localImage.ts）
+//       - 直拍的手機照片會依 EXIF 轉正。PDF 閱讀器不看 EXIF，原始 JPG 直接放進 PDF 會變成躺著的
+//       - HEIC、PNG、WebP 都變成 JPEG，透明的地方補白色
+//       - 指定整份 PDF 的大小時，把目標平均分給每一頁，沿用「壓到指定大小」的程式
+//    使用者按的旋轉鈕兩條路都一樣：只在 PDF 裡轉，不重新壓縮
+// 2. 交給 Web Worker 組成 PDF（lib/pdfAssemble.ts）。原檔 pdf-lib 讀不懂時，那一頁改走 b 再組一次
 // 3. 有指定大小但組出來還是超過（估的 PDF 額外空間不準時），每頁的額度再降一點重做，最多 3 次
 //
 // ⚠️ 這個工具「完全不上傳」：瀏覽器處理不了的圖片就回報失敗，不會像圖片頁一樣改成上傳處理。
 import { LocalImageError, processImageLocally, type LocalImageErrorCode } from "@/lib/localImage";
-import type { PdfLayoutOptions } from "@/lib/pdfLayout";
+import type { PdfLayoutOptions, PdfRotation } from "@/lib/pdfLayout";
 import type { PdfPageInput } from "@/lib/pdfAssemble";
+import { readEmbedFailure } from "@/lib/pdfEmbedError";
+import { orientationToRotation, readImageHeader } from "@/lib/imageHeader";
 import { runWorkerTask } from "@/lib/workerTask";
 
 // 一次最多幾張：每張轉好的 JPEG 都要留在記憶體裡等著組成 PDF，手機記憶體有限
@@ -23,6 +30,9 @@ const PDF_BYTES_PER_PAGE = 600;
 // 每頁至少要有這麼多空間，再小的話文件上的字幾乎看不清楚，直接請使用者調高目標
 const MIN_PAGE_BYTES = 15_000;
 const MAX_ATTEMPTS = 3;
+// 原畫質的 PNG 最多幾個像素：pdf-lib 會把 PNG 整張解開（每個像素 4 bytes）再壓縮，
+// 2,500 萬像素就要約 100MB 記憶體。超過的改成重新轉 JPEG，避免手機記憶體不夠讓分頁當掉
+const ORIGINAL_PNG_MAX_PIXELS = 25_000_000;
 // 重做時多留一點餘裕，避免又剛好超過一點點
 const RETRY_MARGIN = 0.97;
 
@@ -48,10 +58,19 @@ export class PdfBuildError extends Error {
 }
 
 export interface PdfBuildSettings extends PdfLayoutOptions {
-  // JPEG 品質 1-100（lib/qualityLevels.ts）；有指定 targetSizeKB 時由程式決定
+  // JPEG 品質 1-100（lib/qualityLevels.ts）；有指定 targetSizeKB 時由程式決定。
+  // 原畫質時，只用在不能放原檔、要重新轉檔的那幾張
   quality: number;
   // 整份 PDF 的目標大小；0 代表不指定
   targetSizeKB: number;
+  // 原畫質：JPG、PNG 盡量放原檔（見檔案開頭 1a）。有指定 targetSizeKB 時不會用到
+  original: boolean;
+}
+
+export interface PdfBuildImage {
+  file: File;
+  // 使用者按旋轉鈕轉的角度（順時針）
+  rotation: PdfRotation;
 }
 
 export interface PdfBuildResult {
@@ -62,10 +81,19 @@ export interface PdfBuildResult {
 // 進度：done 張已經轉好（全部轉好後還要組合 PDF）
 export type PdfProgress = (done: number, total: number) => void;
 
-interface ConvertedPage {
-  jpeg: Blob;
+// 準備好、等著放進 PDF 的一頁。用 Blob 保存（原檔本身就是 Blob），要組 PDF 時才讀成 ArrayBuffer
+interface PreparedPage {
+  kind: "jpeg" | "png";
+  data: Blob;
   width: number;
   height: number;
+  rotation: PdfRotation;
+  // true：放的是使用者的原檔（原畫質）
+  fromOriginal: boolean;
+}
+
+function addRotation(first: number, second: number): PdfRotation {
+  return ((first + second) % 360) as PdfRotation;
 }
 
 // 平均每頁可以用多少 bytes
@@ -73,82 +101,165 @@ function pageBudget(totalBytes: number, pageCount: number) {
   return Math.floor((totalBytes - PDF_BASE_BYTES - PDF_BYTES_PER_PAGE * pageCount) / pageCount);
 }
 
-async function convertImages(files: File[], settings: PdfBuildSettings, pageBytes: number, onProgress: PdfProgress) {
-  const pages: ConvertedPage[] = [];
-  for (let index = 0; index < files.length; index += 1) {
-    onProgress(index, files.length);
-    try {
-      const result = await processImageLocally(files[index], {
-        format: "jpeg",
-        quality: settings.quality,
-        maxWidth: 0,
-        targetSizeKB: pageBytes / BYTES_PER_KB,
-        pngColors: 0,
-      });
-      pages.push({ jpeg: result.blob, width: result.width, height: result.height });
-    } catch (err) {
-      let imageCode: LocalImageErrorCode | null = null;
-      if (err instanceof LocalImageError) {
-        imageCode = err.code;
-      }
-      if (imageCode === "TARGET_UNREACHABLE") {
-        throw new PdfBuildError("TARGET_UNREACHABLE", index, imageCode);
-      }
-      throw new PdfBuildError("IMAGE_FAILED", index, imageCode);
+// PNG 原檔放進 PDF 前，先讓瀏覽器解一次，確認檔案沒有壞。
+// ⚠️ 原因：pdf-lib 遇到壓縮資料壞掉的 PNG 不會丟錯誤，而是一直算下去（實測卡住不會結束），
+// 畫面會停在「組合 PDF 中」。瀏覽器解碼會很快失敗，失敗就改走重新轉檔，由那邊回報「打不開第 n 張」
+async function browserCanDecode(file: File) {
+  if (typeof createImageBitmap !== "function") {
+    return false;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    bitmap.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 原畫質：讀檔頭，能直接放原檔就回傳那一頁，不行就回傳 null（改成重新轉檔）
+async function prepareOriginal(image: PdfBuildImage): Promise<PreparedPage | null> {
+  const header = readImageHeader(new Uint8Array(await image.file.arrayBuffer()));
+  if (!header) {
+    return null;
+  }
+  if (header.kind === "png") {
+    if (header.width * header.height > ORIGINAL_PNG_MAX_PIXELS) {
+      return null;
+    }
+    if (!(await browserCanDecode(image.file))) {
+      return null;
     }
   }
-  onProgress(files.length, files.length);
+  const exifRotation = orientationToRotation(header.orientation);
+  if (exifRotation === null) {
+    return null;
+  }
+  return {
+    kind: header.kind,
+    data: image.file,
+    width: header.width,
+    height: header.height,
+    rotation: addRotation(exifRotation, image.rotation),
+    fromOriginal: true,
+  };
+}
+
+async function reencode(image: PdfBuildImage, index: number, settings: PdfBuildSettings, pageBytes: number): Promise<PreparedPage> {
+  try {
+    const result = await processImageLocally(image.file, {
+      format: "jpeg",
+      quality: settings.quality,
+      maxWidth: 0,
+      targetSizeKB: pageBytes / BYTES_PER_KB,
+      pngColors: 0,
+    });
+    // 轉好的 JPEG 已經依 EXIF 轉正，只剩使用者自己轉的角度
+    return { kind: "jpeg", data: result.blob, width: result.width, height: result.height, rotation: image.rotation, fromOriginal: false };
+  } catch (err) {
+    let imageCode: LocalImageErrorCode | null = null;
+    if (err instanceof LocalImageError) {
+      imageCode = err.code;
+    }
+    if (imageCode === "TARGET_UNREACHABLE") {
+      throw new PdfBuildError("TARGET_UNREACHABLE", index, imageCode);
+    }
+    throw new PdfBuildError("IMAGE_FAILED", index, imageCode);
+  }
+}
+
+async function prepareImages(images: PdfBuildImage[], settings: PdfBuildSettings, pageBytes: number, onProgress: PdfProgress) {
+  const useOriginal = settings.original && pageBytes <= 0;
+  const pages: PreparedPage[] = [];
+  for (let index = 0; index < images.length; index += 1) {
+    onProgress(index, images.length);
+    let page: PreparedPage | null = null;
+    if (useOriginal) {
+      page = await prepareOriginal(images[index]);
+    }
+    if (!page) {
+      page = await reencode(images[index], index, settings, pageBytes);
+    }
+    pages.push(page);
+  }
+  onProgress(images.length, images.length);
   return pages;
 }
 
-async function toPageInputs(pages: ConvertedPage[]): Promise<PdfPageInput[]> {
+async function toPageInputs(pages: PreparedPage[]): Promise<PdfPageInput[]> {
   const inputs: PdfPageInput[] = [];
   for (const page of pages) {
-    inputs.push({ jpeg: await page.jpeg.arrayBuffer(), width: page.width, height: page.height });
+    inputs.push({ kind: page.kind, data: await page.data.arrayBuffer(), width: page.width, height: page.height, rotation: page.rotation });
   }
   return inputs;
 }
 
 // 先在 Worker 組合；開不了 Worker 時改在主執行緒做（pdf-lib 也是到這時才下載）。
-// JPEG 用 Blob 保存，每次都重新讀成 ArrayBuffer：交給 Worker 的那份會被「轉移」走，不能再用
-async function assemble(pages: ConvertedPage[], layout: PdfLayoutOptions): Promise<ArrayBuffer> {
+// 每次都重新讀成 ArrayBuffer：交給 Worker 的那份會被「轉移」走，不能再用。
+// 「某一頁放不進去」的錯誤直接往外丟（換到主執行緒也一樣放不進去），由 buildPdf 改成重新轉檔
+async function assemble(pages: PreparedPage[], layout: PdfLayoutOptions): Promise<ArrayBuffer> {
   try {
     const inputs = await toPageInputs(pages);
     return await runWorkerTask<ArrayBuffer>(
       () => new Worker(new URL("../workers/pdf.worker.ts", import.meta.url), { type: "module" }),
       { pages: inputs, options: layout },
-      inputs.map((input) => input.jpeg)
+      inputs.map((input) => input.data)
     );
   } catch (err) {
+    if (readEmbedFailure(err) !== null) {
+      throw err;
+    }
     console.warn("[imagesToPdf] worker failed, using main thread", err);
   }
   try {
     const { assemblePdf } = await import("@/lib/pdfAssemble");
     return await assemblePdf(await toPageInputs(pages), layout);
   } catch (err) {
+    if (readEmbedFailure(err) !== null) {
+      throw err;
+    }
     console.error("[imagesToPdf]", err);
     throw new PdfBuildError("BUILD_FAILED");
   }
 }
 
-export async function buildPdf(files: File[], settings: PdfBuildSettings, onProgress: PdfProgress): Promise<PdfBuildResult> {
+// 原畫質時，原檔偶爾是 pdf-lib 讀不懂的編碼（例如少見的 PNG 格式）：那一頁改成重新轉 JPEG，再組一次。
+// 已經是重新轉好的 JPEG 還放不進去，就真的是失敗。每一頁最多換一次，迴圈一定會結束
+async function assembleWithFallback(images: PdfBuildImage[], pages: PreparedPage[], settings: PdfBuildSettings, layout: PdfLayoutOptions) {
+  for (;;) {
+    try {
+      return await assemble(pages, layout);
+    } catch (err) {
+      const failed = readEmbedFailure(err);
+      if (failed === null) {
+        throw err;
+      }
+      if (failed >= pages.length || !pages[failed].fromOriginal) {
+        throw new PdfBuildError("BUILD_FAILED");
+      }
+      pages[failed] = await reencode(images[failed], failed, settings, 0);
+    }
+  }
+}
+
+export async function buildPdf(images: PdfBuildImage[], settings: PdfBuildSettings, onProgress: PdfProgress): Promise<PdfBuildResult> {
   const layout: PdfLayoutOptions = { pageSize: settings.pageSize, margin: settings.margin };
   const targetBytes = settings.targetSizeKB * BYTES_PER_KB;
 
-  // 沒有指定大小：每張照品質轉一次，組起來就好
+  // 沒有指定大小：每張照品質轉一次（或放原檔），組起來就好
   if (targetBytes <= 0) {
-    const pages = await convertImages(files, settings, 0, onProgress);
-    const pdf = await assemble(pages, layout);
+    const pages = await prepareImages(images, settings, 0, onProgress);
+    const pdf = await assembleWithFallback(images, pages, settings, layout);
     return { blob: new Blob([pdf], { type: "application/pdf" }), pageCount: pages.length };
   }
 
-  let budget = pageBudget(targetBytes, files.length);
+  let budget = pageBudget(targetBytes, images.length);
   if (budget < MIN_PAGE_BYTES) {
     throw new PdfBuildError("TARGET_TOO_SMALL");
   }
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const pages = await convertImages(files, settings, budget, onProgress);
-    const pdf = await assemble(pages, layout);
+    const pages = await prepareImages(images, settings, budget, onProgress);
+    const pdf = await assembleWithFallback(images, pages, settings, layout);
     if (pdf.byteLength <= targetBytes) {
       return { blob: new Blob([pdf], { type: "application/pdf" }), pageCount: pages.length };
     }
