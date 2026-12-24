@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/24",
     category: "improvement",
+    version: "aws-v6.11.2",
+    title: { zh: "JPG 轉 PDF 指定大小時畫質更好；更新日誌收合舊紀錄", en: "Better quality for sized PDFs; older changelog entries collapsed" },
+    description: {
+      zh: "JPG 轉 PDF 填了目標大小時，文件、截圖這類簡單頁面用不完的空間，會再分給照片頁，照片更清楚，仍然不會超過目標。顯示不出縮圖的圖片改顯示圖示，不再出現破圖。更新日誌只直接顯示最新 5 筆，較早的依版本收在下方。",
+      en: "When you set a target size in JPG to PDF, space left over by simple pages like documents and screenshots now goes to the photo pages, so photos look sharper and the PDF still stays under the target. Images that can't be previewed now show an icon instead of a broken thumbnail. The changelog shows the latest 5 updates, with earlier ones grouped by version below.",
+    },
+  },
+  {
+    date: "2026/12/24",
+    category: "improvement",
     version: "aws-v6.11.1",
     title: { zh: "JPG 轉 PDF：原畫質、旋轉、貼上截圖", en: "JPG to PDF: original quality, rotate, and paste" },
     description: {

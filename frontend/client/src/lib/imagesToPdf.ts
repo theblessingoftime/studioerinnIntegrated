@@ -10,7 +10,9 @@
 //       - 指定整份 PDF 的大小時，把目標平均分給每一頁，沿用「壓到指定大小」的程式
 //    使用者按的旋轉鈕兩條路都一樣：只在 PDF 裡轉，不重新壓縮
 // 2. 交給 Web Worker 組成 PDF（lib/pdfAssemble.ts）。原檔 pdf-lib 讀不懂時，那一頁改走 b 再組一次
-// 3. 有指定大小但組出來還是超過（估的 PDF 額外空間不準時），每頁的額度再降一點重做，最多 3 次
+// 3. 有指定大小時，第一輪把目標平均分給每一頁；第二輪（v6.11.2）把簡單頁面用不完的空間，
+//    分給「被壓過頭」的頁面再做一次，照片的畫質會比較好（見 refineSqueezedPages）
+// 4. 組出來還是超過（估的 PDF 額外空間不準時），每頁的額度再降一點重做，最多 3 次
 //
 // ⚠️ 這個工具「完全不上傳」：瀏覽器處理不了的圖片就回報失敗，不會像圖片頁一樣改成上傳處理。
 import { LocalImageError, processImageLocally, type LocalImageErrorCode } from "@/lib/localImage";
@@ -35,6 +37,8 @@ const MAX_ATTEMPTS = 3;
 const ORIGINAL_PNG_MAX_PIXELS = 25_000_000;
 // 重做時多留一點餘裕，避免又剛好超過一點點
 const RETRY_MARGIN = 0.97;
+// 第二輪的新額度要比第一輪的額度多這個比例以上才重做：差太少畫質幾乎一樣，卻要多花一倍時間
+const MIN_EXTRA_RATIO = 0.1;
 
 export type PdfBuildErrorCode =
   | "IMAGE_FAILED" // 某一張圖片在這台裝置處理不了（imageCode 是原因）
@@ -78,8 +82,10 @@ export interface PdfBuildResult {
   pageCount: number;
 }
 
-// 進度：done 張已經轉好（全部轉好後還要組合 PDF）
-export type PdfProgress = (done: number, total: number) => void;
+// 進度：done 張已經轉好（全部轉好後還要組合 PDF）。
+// phase 是 "refine" 時是第二輪，total 是要重做的頁數
+export type PdfPhase = "convert" | "refine";
+export type PdfProgress = (done: number, total: number, phase: PdfPhase) => void;
 
 // 準備好、等著放進 PDF 的一頁。用 Blob 保存（原檔本身就是 Blob），要組 PDF 時才讀成 ArrayBuffer
 interface PreparedPage {
@@ -90,6 +96,8 @@ interface PreparedPage {
   rotation: PdfRotation;
   // true：放的是使用者的原檔（原畫質）
   fromOriginal: boolean;
+  // true：畫質被這一頁的額度限制住（品質被壓低或圖片被縮小），第二輪多給空間會變好
+  limitedByTarget: boolean;
 }
 
 function addRotation(first: number, second: number): PdfRotation {
@@ -142,6 +150,7 @@ async function prepareOriginal(image: PdfBuildImage): Promise<PreparedPage | nul
     height: header.height,
     rotation: addRotation(exifRotation, image.rotation),
     fromOriginal: true,
+    limitedByTarget: false,
   };
 }
 
@@ -155,7 +164,15 @@ async function reencode(image: PdfBuildImage, index: number, settings: PdfBuildS
       pngColors: 0,
     });
     // 轉好的 JPEG 已經依 EXIF 轉正，只剩使用者自己轉的角度
-    return { kind: "jpeg", data: result.blob, width: result.width, height: result.height, rotation: image.rotation, fromOriginal: false };
+    return {
+      kind: "jpeg",
+      data: result.blob,
+      width: result.width,
+      height: result.height,
+      rotation: image.rotation,
+      fromOriginal: false,
+      limitedByTarget: result.limitedByTarget,
+    };
   } catch (err) {
     let imageCode: LocalImageErrorCode | null = null;
     if (err instanceof LocalImageError) {
@@ -172,7 +189,7 @@ async function prepareImages(images: PdfBuildImage[], settings: PdfBuildSettings
   const useOriginal = settings.original && pageBytes <= 0;
   const pages: PreparedPage[] = [];
   for (let index = 0; index < images.length; index += 1) {
-    onProgress(index, images.length);
+    onProgress(index, images.length, "convert");
     let page: PreparedPage | null = null;
     if (useOriginal) {
       page = await prepareOriginal(images[index]);
@@ -182,7 +199,7 @@ async function prepareImages(images: PdfBuildImage[], settings: PdfBuildSettings
     }
     pages.push(page);
   }
-  onProgress(images.length, images.length);
+  onProgress(images.length, images.length, "convert");
   return pages;
 }
 
@@ -223,6 +240,41 @@ async function assemble(pages: PreparedPage[], layout: PdfLayoutOptions): Promis
   }
 }
 
+// 第二輪：把第一輪用不完的空間，平均分給「被壓過頭」的頁面，只重做這些頁面（直接改 pages）。
+// 例：2MB、8 頁，每頁先分到約 250KB；文件頁用最高品質只要 50KB，剩下的空間就分給照片頁。
+// 只做一次：重做後的照片不一定會用滿新額度，但保證不超過；PDF 額外空間估得不準造成的超過，由 buildPdf 的重試處理
+async function refineSqueezedPages(
+  images: PdfBuildImage[],
+  pages: PreparedPage[],
+  settings: PdfBuildSettings,
+  budget: number,
+  targetBytes: number,
+  onProgress: PdfProgress
+) {
+  let used = PDF_BASE_BYTES + PDF_BYTES_PER_PAGE * pages.length;
+  const squeezed: number[] = [];
+  pages.forEach((page, index) => {
+    used += page.data.size;
+    // 文件、截圖這種簡單的頁面，用最高品質也遠低於額度，多給空間不會變好，不重做
+    if (page.limitedByTarget) {
+      squeezed.push(index);
+    }
+  });
+  if (squeezed.length === 0) {
+    return;
+  }
+  const extra = Math.floor(((targetBytes - used) * RETRY_MARGIN) / squeezed.length);
+  // 新額度＝這一頁第一輪用掉的大小＋分到的空間，所有頁加起來一定不超過目標。
+  // 新額度沒有比第一輪的額度多出一成以上，結果幾乎一樣（例如每頁都是照片、都被縮小過），就不重做，省時間
+  const redo = squeezed.filter((index) => pages[index].data.size + extra > budget * (1 + MIN_EXTRA_RATIO));
+  for (let step = 0; step < redo.length; step += 1) {
+    onProgress(step, redo.length, "refine");
+    const index = redo[step];
+    pages[index] = await reencode(images[index], index, settings, pages[index].data.size + extra);
+  }
+  onProgress(redo.length, redo.length, "refine");
+}
+
 // 原畫質時，原檔偶爾是 pdf-lib 讀不懂的編碼（例如少見的 PNG 格式）：那一頁改成重新轉 JPEG，再組一次。
 // 已經是重新轉好的 JPEG 還放不進去，就真的是失敗。每一頁最多換一次，迴圈一定會結束
 async function assembleWithFallback(images: PdfBuildImage[], pages: PreparedPage[], settings: PdfBuildSettings, layout: PdfLayoutOptions) {
@@ -259,6 +311,7 @@ export async function buildPdf(images: PdfBuildImage[], settings: PdfBuildSettin
   }
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const pages = await prepareImages(images, settings, budget, onProgress);
+    await refineSqueezedPages(images, pages, settings, budget, targetBytes, onProgress);
     const pdf = await assembleWithFallback(images, pages, settings, layout);
     if (pdf.byteLength <= targetBytes) {
       return { blob: new Blob([pdf], { type: "application/pdf" }), pageCount: pages.length };

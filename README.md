@@ -163,6 +163,7 @@ v6.11.0 起減色在 Web Worker 執行（`workers/pngQuantize.worker.ts`）；�
    - **重新轉成 JPEG**：其他等級、填了目標大小，以及原畫質放不了原檔的圖片（EXIF 鏡像方向 2／4／5／7、HEIC、WebP、讀不懂檔頭的檔案）。走圖片頁同一套程式（`localImage.ts`）：依 EXIF 轉正、透明補白色
 2. 交給 Web Worker（`workers/pdf.worker.ts`）用 pdf-lib 組成 PDF：JPEG 原封不動放進去（`embedJpg`），PNG 無損放進去（`embedPng`，保留透明度）。原檔 pdf-lib 讀不懂時丟 `PdfEmbedError`（`lib/pdfEmbedError.ts`，訊息帶頁碼），那一頁改成重新轉 JPEG 再組一次，每頁最多換一次
 3. 有填整份 PDF 的目標大小時，把目標平均分給每一頁（先扣掉 PDF 本身約 2KB＋每頁 600 bytes 的估計值），沿用「壓到指定大小」；組完還超過就把每頁額度降一點重做，最多 3 次；平均每頁不到 15KB 時直接請使用者調高目標
+4. **第二輪**（v6.11.2，`refineSqueezedPages`）：第一輪用不完的空間，平均分給「畫質被額度限制住」的頁面（`localImage.ts` 回傳的 `limitedByTarget`：品質低於 90，或為了塞進目標而縮小），只重做這些頁面；新額度要比第一輪多一成以上才重做。文件、截圖這類簡單頁面不重做。按鈕顯示「調整畫質中 n／k」。實測：8 張（4 張簡單＋4 張雜訊照片）壓到 2MB，從 1.15MB 變成 1.94MB，照片從 701×935 變成 908×1210；全是照片時沒有變化（照片被縮小時，`localImage.ts` 的縮小估算本身留了較多空間，這部分沒改）
 
 旋轉鈕：每按一次順時針 90°，只在 PDF 裡轉（`lib/pdfLayout.ts` 的 `placeImage`），不重新壓縮；頁面方向跟著轉完的圖片決定。
 貼上：在頁面任何地方按 Ctrl+V（⌘+V）貼上剪貼簿裡的圖片，檔名改成 `pasted-image-編號`；剪貼簿裡是文字時不攔截，輸入框照常貼上。
@@ -222,7 +223,7 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | 新增或修改常見情境、常見問題 | `scenarios.ts` |
 | 頁面的標題與描述（SEO） | `seo.ts`；新增頁面時一定要加，否則正式環境會回 404 |
 | 導覽列與頁尾連結 | `content.ts` |
-| 更新日誌（只寫使用者看得到的改變） | `changelog.ts` |
+| 更新日誌（只寫使用者看得到的改變） | `changelog.ts`（頁面直接顯示最新 5 筆，較早的依大版號收在「查看較早的更新」裡，v6.11.2 起） |
 
 ## 環境變數說明（backend/.env）
 

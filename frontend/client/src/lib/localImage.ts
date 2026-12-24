@@ -50,6 +50,9 @@ export interface LocalImageResult {
   height: number;
   // 程式自己決定品質時才有值（指定目標大小，或避免檔案變大時）
   qualityUsed: number | null;
+  // 指定目標大小時，畫質是不是被「目標大小」限制住（品質低於最高值，或為了塞進目標而縮小）。
+  // 給 lib/imagesToPdf.ts 的第二輪判斷：多給空間能不能讓這張變好（v6.11.2）
+  limitedByTarget: boolean;
 }
 
 // 跟後端 imageService.js 相同的數字，改其中一邊時要一起改
@@ -263,8 +266,13 @@ async function compressToTarget(image: DecodedImage, file: File, options: LocalI
   try {
     let best: { blob: Blob; quality: number } | null = null;
     // 原圖已經是 JPEG 而且比目標小：先試著不要超過原本的大小，免得越「壓」越大
+    // （這時限制畫質的是原檔大小，不是目標，多給空間也不會變好）
+    let limitedByOriginal = false;
     if (file.type === "image/jpeg" && file.size < targetBytes) {
       best = (await findBestQuality(canvas, file.size)).best;
+      if (best) {
+        limitedByOriginal = true;
+      }
     }
 
     let shrinks = 0;
@@ -287,7 +295,8 @@ async function compressToTarget(image: DecodedImage, file: File, options: LocalI
       shrinks += 1;
     }
 
-    return { blob: best.blob, format: "jpeg", width: canvas.width, height: canvas.height, qualityUsed: best.quality };
+    const limitedByTarget = !limitedByOriginal && (shrinks > 0 || best.quality < TARGET_QUALITY_MAX);
+    return { blob: best.blob, format: "jpeg", width: canvas.width, height: canvas.height, qualityUsed: best.quality, limitedByTarget };
   } finally {
     releaseCanvas(canvas);
   }
@@ -342,7 +351,7 @@ async function processDecoded(image: DecodedImage, file: File, options: LocalIma
   try {
     if (options.format === "png") {
       const pngBlob = await encodePng(canvas, options.pngColors);
-      return { blob: pngBlob, format: "png", width: canvas.width, height: canvas.height, qualityUsed: null };
+      return { blob: pngBlob, format: "png", width: canvas.width, height: canvas.height, qualityUsed: null, limitedByTarget: false };
     }
     const blob = await encodeCanvas(canvas, options.format, options.quality);
     // JPEG 重新壓縮有時反而變大（iPhone 實測 5.06 MB 變成 5.30 MB）。
@@ -350,10 +359,10 @@ async function processDecoded(image: DecodedImage, file: File, options: LocalIma
     if (options.format === "jpeg" && file.type === "image/jpeg" && blob.size > file.size) {
       const { best } = await findBestQuality(canvas, file.size);
       if (best) {
-        return { blob: best.blob, format: "jpeg", width: canvas.width, height: canvas.height, qualityUsed: best.quality };
+        return { blob: best.blob, format: "jpeg", width: canvas.width, height: canvas.height, qualityUsed: best.quality, limitedByTarget: false };
       }
     }
-    return { blob, format: options.format, width: canvas.width, height: canvas.height, qualityUsed: null };
+    return { blob, format: options.format, width: canvas.width, height: canvas.height, qualityUsed: null, limitedByTarget: false };
   } finally {
     releaseCanvas(canvas);
   }

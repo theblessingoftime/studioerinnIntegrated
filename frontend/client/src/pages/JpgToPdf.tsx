@@ -1,4 +1,4 @@
-// JPG 轉 PDF（aws-v6.11.0；v6.11.1 加上原畫質、旋轉鈕、Ctrl+V 貼上）：多張圖片依順序合成一個 PDF，全部在使用者的裝置上處理。
+// JPG 轉 PDF（aws-v6.11.0；v6.11.1 加上原畫質、旋轉鈕、Ctrl+V 貼上；v6.11.2 加上第二輪、縮圖顯示不出來時改用圖示）：多張圖片依順序合成一個 PDF，全部在使用者的裝置上處理。
 // 流程與規則見 lib/imagesToPdf.ts；頁面配置見 lib/pdfLayout.ts。
 //
 // 版面跟圖片頁一樣：電腦左邊設定、右邊上傳；手機上傳框排在設定前面。
@@ -22,7 +22,7 @@ import { readScenarioId, readTargetSize } from "@/lib/toolLinks";
 import { canShareThese, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { formatFileSize, triggerDownload } from "@/lib/mediaApi";
 import { pickText, type LocalizedText } from "@/lib/i18n";
-import { MAX_PDF_IMAGES, PdfBuildError, buildPdf } from "@/lib/imagesToPdf";
+import { MAX_PDF_IMAGES, PdfBuildError, buildPdf, type PdfPhase } from "@/lib/imagesToPdf";
 import type { PdfMargin, PdfPageSize, PdfRotation } from "@/lib/pdfLayout";
 import type { LocalImageErrorCode } from "@/lib/localImage";
 import { TARGET_SIZE_ERROR, formatTargetSize, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
@@ -81,6 +81,8 @@ const TEXT = {
   create: { zh: "產生 PDF", en: "Create PDF" },
   clearAll: { zh: "全部刪除", en: "Clear All" },
   assembling: { zh: "組合 PDF 中…", en: "Building PDF…" },
+  // 第二輪：把用不完的空間分給照片頁、重做那幾頁（lib/imagesToPdf.ts 的 refineSqueezedPages）
+  refining: { zh: "調整畫質中 {done}／{total}…", en: "Improving quality {done}/{total}…" },
   done: { zh: "PDF 已產生", en: "Your PDF is ready" },
   download: { zh: "下載 PDF", en: "Download PDF" },
   inAppHint: {
@@ -148,6 +150,8 @@ interface PdfImage {
   previewUrl: string;
   // 使用者按旋轉鈕轉的角度（順時針）。只在 PDF 裡轉，不重新壓縮（lib/pdfLayout.ts 的 placeImage）
   rotation: PdfRotation;
+  // 瀏覽器顯示不出縮圖（例如副檔名是 .jpg、內容其實是 HEIC）：改顯示圖示，不顯示破圖。轉 PDF 不受影響
+  thumbnailFailed: boolean;
 }
 
 interface PdfResult {
@@ -240,7 +244,7 @@ export default function JpgToPdf() {
   const [pageSize, setPageSize] = useState<PdfPageSize>("a4");
   const [margin, setMargin] = useState<PdfMargin>("none");
   const [status, setStatus] = useState<BuildStatus>("idle");
-  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [progress, setProgress] = useState<{ done: number; total: number; phase: PdfPhase }>({ done: 0, total: 0, phase: "convert" });
   const [result, setResult] = useState<PdfResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [failedImageId, setFailedImageId] = useState<string | null>(null);
@@ -325,6 +329,7 @@ export default function JpgToPdf() {
           file,
           previewUrl: URL.createObjectURL(file),
           rotation: 0 as PdfRotation,
+          thumbnailFailed: false,
         }));
         return [...prev, ...added];
       });
@@ -353,6 +358,17 @@ export default function JpgToPdf() {
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
   }, [handleFiles, isBuilding, t]);
+
+  const markThumbnailFailed = (id: string) => {
+    setImages((prev) =>
+      prev.map((img) => {
+        if (img.id !== id) {
+          return img;
+        }
+        return { ...img, thumbnailFailed: true };
+      })
+    );
+  };
 
   // 每按一次順時針轉 90°，轉四次回到原本的方向
   const rotateImage = (id: string) => {
@@ -404,13 +420,13 @@ export default function JpgToPdf() {
     setStatus("building");
     setErrorMessage(null);
     setFailedImageId(null);
-    setProgress({ done: 0, total: pageCount });
+    setProgress({ done: 0, total: pageCount, phase: "convert" });
     trackEvent("convert_start", { tool: "pdf", output_format: "pdf", page_count: pageCount });
     try {
       const built = await buildPdf(
         images.map((img) => ({ file: img.file, rotation: img.rotation })),
         { pageSize, margin, quality: getImageQuality(qualityLevel), targetSizeKB, original: qualityLevel === "high" },
-        (done, total) => setProgress({ done, total })
+        (done, total, phase) => setProgress({ done, total, phase })
       );
       setResult({ blob: built.blob, url: URL.createObjectURL(built.blob), name: getPdfName(images), pageCount: built.pageCount });
       setStatus("done");
@@ -463,7 +479,9 @@ export default function JpgToPdf() {
 
   let createLabel = pickText(TEXT.create, lang);
   if (isBuilding) {
-    if (progress.done < progress.total) {
+    if (progress.phase === "refine" && progress.done < progress.total) {
+      createLabel = pickText(TEXT.refining, lang).replace("{done}", String(progress.done + 1)).replace("{total}", String(progress.total));
+    } else if (progress.done < progress.total) {
       createLabel = t(`處理中 ${progress.done + 1}／${progress.total}…`, `Processing ${progress.done + 1}/${progress.total}…`);
     } else {
       createLabel = pickText(TEXT.assembling, lang);
@@ -667,6 +685,29 @@ export default function JpgToPdf() {
                       if (img.id === failedImageId) {
                         rowClass = "bg-red-50/60";
                       }
+                      const rotateStyle = { transform: `rotate(${img.rotation}deg)` };
+                      // HEIC（Safari 以外大多不能直接顯示）或瀏覽器顯示不出來的縮圖，改用圖示
+                      let thumbnail = (
+                        <img
+                          src={img.previewUrl}
+                          alt=""
+                          className="w-full h-full object-cover transition-transform"
+                          style={rotateStyle}
+                          onError={() => markThumbnailFailed(img.id)}
+                        />
+                      );
+                      if (isHeicFile(img.file) || img.thumbnailFailed) {
+                        let iconLabel: string | null = null;
+                        if (isHeicFile(img.file)) {
+                          iconLabel = "HEIC";
+                        }
+                        thumbnail = (
+                          <div className="flex flex-col items-center justify-center text-slate-400 transition-transform" style={rotateStyle}>
+                            <FileImage className="w-6 h-6" />
+                            {iconLabel && <span className="text-[9px] font-medium mt-0.5">{iconLabel}</span>}
+                          </div>
+                        );
+                      }
                       return (
                         // 手機上 4 個按鈕跟檔名放同一行，檔名會被擠到只剩幾個字，所以按鈕排到檔名下面（第二行）；
                         // 電腦上維持一行
@@ -676,22 +717,7 @@ export default function JpgToPdf() {
                         >
                           <span className="row-span-2 sm:row-span-1 text-center text-sm font-medium text-slate-500">{index + 1}</span>
                           <div className="row-span-2 sm:row-span-1 w-14 h-14 shrink-0 bg-slate-100 rounded-lg overflow-hidden border border-slate-200 flex items-center justify-center">
-                            {isHeicFile(img.file) ? (
-                              <div
-                                className="flex flex-col items-center justify-center text-slate-400 transition-transform"
-                                style={{ transform: `rotate(${img.rotation}deg)` }}
-                              >
-                                <FileImage className="w-6 h-6" />
-                                <span className="text-[9px] font-medium mt-0.5">HEIC</span>
-                              </div>
-                            ) : (
-                              <img
-                                src={img.previewUrl}
-                                alt=""
-                                className="w-full h-full object-cover transition-transform"
-                                style={{ transform: `rotate(${img.rotation}deg)` }}
-                              />
-                            )}
+                            {thumbnail}
                           </div>
                           <div className="min-w-0 self-end sm:self-center">
                             <p className="font-medium text-slate-900 truncate" title={img.file.name}>{img.file.name}</p>
