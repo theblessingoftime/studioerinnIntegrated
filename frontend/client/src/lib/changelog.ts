@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/25",
     category: "feature",
+    version: "aws-v6.13.0",
+    title: { zh: "新增工具指南：MP4 轉 MP3", en: "New guide: MP4 to MP3" },
+    description: {
+      zh: "部落格新增一篇工具指南，教你把影片的聲音存成 MP3 或 M4A，也整理了兩種格式和音質要怎麼選、上架 Podcast 時要注意的事。按文章裡的連結，會打開影片轉 MP3 並選好格式。影片轉 MP3 的常見問題補上：需要上傳處理的影片最長 2 小時。",
+      en: "A new guide on the blog shows how to save a video's sound as MP3 or M4A, how to choose between the two formats and the quality, and what to check before publishing a podcast. Links in the guide open Video to MP3 with the format already selected. The Video to MP3 FAQ now notes that videos needing upload can be up to 2 hours long.",
+    },
+  },
+  {
+    date: "2026/12/25",
+    category: "feature",
     version: "aws-v6.12.0",
     title: { zh: "新工具：影片轉 MP3；影片可以做成 GIF", en: "New tool: Video to MP3; turn videos into GIFs" },
     description: {

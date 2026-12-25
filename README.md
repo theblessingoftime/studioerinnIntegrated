@@ -232,7 +232,8 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | `upload_needed` | 圖片或影片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
-`/compress?target=500KB` 填入目標檔案大小。參數不合格就忽略；SEO 只看網址路徑，不受影響。
+`/compress?target=500KB` 填入目標檔案大小；`/video?scenario=情境id` 套用影片的情境卡片、
+`/video-to-mp3?format=m4a`（或 `mp3`）選好輸出格式（v6.13.0）。參數不合格就忽略；SEO 只看網址路徑，不受影響。
 
 ### 要改網站內容時
 

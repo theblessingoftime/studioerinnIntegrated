@@ -65,8 +65,175 @@ const SOURCE_URL_LINE_OA_IMAGE =
   "https://help2.line.me/official_account_tw/android/categoryId/20006390/pc?lang=zh-Hant&contentId=200001327";
 const HEIC_TO_JPG_LINK = `${COMPRESS_PATH}?scenario=heic-to-jpeg`;
 
+// 影片轉 MP3 指南（aws-v6.13.0）。官方來源 2026/12/25 查證
+const VIDEO_TO_MP3_PATH = "/video-to-mp3";
+const SOURCE_URL_SPOTIFY_AUDIO_EPISODES = "https://support.spotify.com/creators/article/12584546836507";
+
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "mp4-to-mp3",
+    category: "guide",
+    date: "2026/12/25",
+    // 標題 Robert 2026/12/25 從三個選項選定 A（Google Trends：mp4轉mp3 73、影片轉mp3 30、影片轉音檔 17）
+    title: {
+      zh: "MP4 轉 MP3 怎麼做？影片轉音檔免上傳教學（MP3、M4A 怎麼選）",
+      en: "How to Convert MP4 to MP3: Extract Audio from Video Without Uploading",
+    },
+    seoTitle: {
+      zh: "MP4 轉 MP3 教學｜影片轉音檔免上傳、MP3 和 M4A 怎麼選｜StudioErinn",
+      en: "MP4 to MP3 Guide: Extract Audio Without Uploading | StudioErinn",
+    },
+    summary: {
+      zh: "把錄影、講座、會議影片的聲音存成 MP3 或 M4A，影片在你的手機或電腦上處理，不用上傳。也整理了 MP3、M4A 和音質要怎麼選。",
+      en: "Save the sound from recordings, talks or meetings as MP3 or M4A, processed on your phone or computer with no upload. Plus how to choose between MP3, M4A and audio quality.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "想把錄好的影片變成 Podcast 音檔、把講座或會議錄影存成音檔通勤時聽，或拿去做逐字稿，只需要影片裡的聲音。轉成 MP3 或 M4A，檔案小很多，也比較好分享。",
+          en: "To turn a recording into a podcast episode, listen to a talk or meeting on the go, or get a transcript, you only need the sound. Saving it as MP3 or M4A makes the file much smaller and easier to share.",
+        },
+      },
+      { type: "heading", text: { zh: "三個步驟轉成音檔", en: "Three steps to an audio file" } },
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          {
+            text: {
+              zh: "點下面的連結，打開影片轉 MP3 工具，格式已經選好。",
+              en: "Use a link below to open the Video to MP3 tool with the format already selected.",
+            },
+          },
+          {
+            text: {
+              zh: "選擇影片（可以一次選很多支），按「轉換」。",
+              en: "Choose your videos (you can pick several) and click Convert.",
+            },
+          },
+          {
+            text: {
+              zh: "轉好後按「下載」。iPhone 會打開分享選單，選「儲存到檔案」。",
+              en: "Click Download when it's done. On iPhone, a share menu opens; choose Save to Files.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: `${VIDEO_TO_MP3_PATH}?format=mp3`, text: { zh: "轉成 MP3", en: "Convert to MP3" } },
+      { type: "link", path: `${VIDEO_TO_MP3_PATH}?format=m4a`, text: { zh: "轉成 M4A", en: "Convert to M4A" } },
+      { type: "heading", text: { zh: "影片會上傳嗎？", en: "Is my video uploaded?" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "MP4、MOV、WebM、MKV 影片是在你的手機或電腦上處理，不會上傳到我們的伺服器。需要新版的瀏覽器，例如電腦上的 Chrome、Edge、Firefox，或 iOS 26 以後的 Safari。",
+          en: "MP4, MOV, WebM and MKV videos are processed on your phone or computer and aren't uploaded to our server. This needs a recent browser, such as Chrome, Edge or Firefox on a computer, or Safari on iOS 26 or later.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "少數情況瀏覽器做不到，例如 AVI、WMV 影片，或是瀏覽器比較舊。這時畫面會顯示「需要上傳」，你按下「上傳處理」後影片才會上傳。上傳的影片最大 200MB、最長 2 小時，轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。",
+          en: "In a few cases the browser can't do it, such as AVI or WMV videos or an older browser. You'll see Needs upload, and the video is uploaded only after you tap Upload. Uploaded videos can be up to 200MB and 2 hours long; they're deleted right after conversion, and the result within about 90 minutes.",
+        },
+      },
+      { type: "heading", text: { zh: "MP3 和 M4A 要選哪個？", en: "MP3 or M4A?" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "MP3：", en: "MP3: " },
+            text: {
+              zh: "車用音響、舊的播放器，或不確定對方用什麼裝置時選它，幾乎都能播放。",
+              en: "For car stereos, older players, or when you don't know the other device. It plays almost everywhere.",
+            },
+          },
+          {
+            lead: { zh: "M4A：", en: "M4A: " },
+            text: {
+              zh: "用 iPhone、Apple 音樂，或想保留影片原本的音質時選它。",
+              en: "For iPhone, Apple Music, or keeping the video's original sound quality.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "手機、相機拍的影片，聲音大多已經是 AAC。轉成 M4A 時會直接取出、不重新壓縮，音質跟影片一樣，而且幾乎不用等。",
+          en: "The sound in phone and camera videos is usually already AAC. M4A copies it out without recompressing, so the quality matches the video and it's almost instant.",
+        },
+      },
+      { type: "heading", text: { zh: "音質（kbps）要選多少？", en: "Which quality (kbps)?" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "不確定：", en: "Not sure: " },
+            text: { zh: "用預設的 192 kbps。", en: "Keep the default 192 kbps." },
+          },
+          {
+            lead: { zh: "只有說話（講座、會議、Podcast）：", en: "Speech only (talks, meetings, podcasts): " },
+            text: { zh: "128 kbps 就夠，檔案更小。", en: "128 kbps is enough and makes a smaller file." },
+          },
+          {
+            lead: { zh: "選更高沒有用的情況：", en: "When higher doesn't help: " },
+            text: {
+              zh: "轉出來的音質不會比影片原本的聲音更好，選得比原本高只會讓檔案變大。",
+              en: "The result can't sound better than the video's original audio; going higher only makes the file bigger.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "這些是本站的建議，不是平台規定。",
+          en: "These are our suggestions, not platform rules.",
+        },
+      },
+      { type: "heading", text: { zh: "要上架 Podcast 的話", en: "If you're publishing a podcast" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "Spotify for Creators 的說明寫，上傳單集支援 MP3、M4A 和 WAV 檔案，聲道要是單聲道或立體聲。用這個工具轉出來的 MP3 或 M4A 都能直接上傳。其他平台請以它們的說明為準。",
+          en: "Spotify for Creators says episode uploads support MP3, M4A and WAV files in mono or stereo. MP3 or M4A files from this tool can be uploaded as they are. For other platforms, check their own instructions.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "請只轉換你自己拍的、或有權使用的影片。Spotify 的說明也提醒，上傳屬於別人的音訊違反他們的服務條款。",
+          en: "Only convert videos you made or have the right to use. Spotify also notes that uploading audio that belongs to someone else is against its Terms of Service.",
+        },
+      },
+      { type: "heading", text: { zh: "資料來源", en: "Sources" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "來源", en: "Source" },
+          { zh: "這篇用到的內容", en: "What we used" },
+        ],
+        rows: [
+          [
+            { text: { zh: "Spotify for Creators：發布音訊單集", en: "Spotify for Creators: Publishing audio episodes" }, url: SOURCE_URL_SPOTIFY_AUDIO_EPISODES },
+            { text: { zh: "支援的檔案格式；上傳別人的音訊違反服務條款", en: "Supported file types; uploading others' audio is against the Terms" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2026 年 12 月 25 日。規定可能會改，上傳前請以官方網站為準。",
+          en: "Last checked: December 25, 2026. Rules may change, so check the official site before uploading.",
+        },
+      },
+      { type: "link", path: VIDEO_TO_MP3_PATH, text: { zh: "前往影片轉 MP3 工具", en: "Open the Video to MP3 tool" } },
+    ],
+  },
   {
     slug: "heic-to-jpg-iphone-photos",
     category: "guide",

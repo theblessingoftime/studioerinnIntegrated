@@ -6,7 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { AlertCircle, ChevronRight, Download, FileAudio, Settings2, Trash2, UploadCloud, X } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { convertMedia, fetchResourceInfo, formatFileSize, getMediaErrorMessage, triggerDownload } from "@/lib/mediaApi";
@@ -19,7 +19,10 @@ import { pickText, type LocalizedText } from "@/lib/i18n";
 import { BITRATE_OPTIONS, findBitrateOption } from "@/lib/audioBitrates";
 import { canShareThese, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { LocalAudioError, convertVideoToAudio, type AudioOutputFormat } from "@/lib/videoToAudio";
+import { readOutputFormat } from "@/lib/toolLinks";
 
+
+const OUTPUT_FORMATS: AudioOutputFormat[] = ["mp3", "m4a"];
 
 // 預設 192 kbps：影片的聲音本來就壓縮過，再轉成 MP3 時選得比原本高也不會更好，只會讓檔案變大
 const DEFAULT_QUALITY = 50;
@@ -115,7 +118,27 @@ function releaseJobUrl(job: AudioJob) {
 export default function VideoToMp3() {
   const { t, lang } = useLanguage();
   const [jobs, setJobs] = useState<AudioJob[]>([]);
-  const [format, setFormat] = useState<AudioOutputFormat>("mp3");
+  // 從文章點進來時網址可以帶 ?format=m4a（lib/toolLinks.ts），沒帶或不認得就用 MP3
+  const search = useSearch();
+  const [linkedFormat] = useState(() => readOutputFormat(search, OUTPUT_FORMATS));
+  const [format, setFormat] = useState<AudioOutputFormat>(() => {
+    if (linkedFormat) {
+      return linkedFormat;
+    }
+    return "mp3";
+  });
+  // 開發模式的 StrictMode 會讓 effect 跑兩次，用 ref 擋住，提示才不會跳兩次
+  const formatLinkHandled = useRef(false);
+  useEffect(() => {
+    if (formatLinkHandled.current || !linkedFormat) {
+      return;
+    }
+    formatLinkHandled.current = true;
+    const label = linkedFormat.toUpperCase();
+    toast.success(pickText({ zh: `已選好輸出格式 ${label}`, en: `Output format set to ${label}` }, lang));
+    // 只在進頁面時看一次網址，之後使用者改設定不會再被覆蓋
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [quality, setQuality] = useState(DEFAULT_QUALITY);
   const bitrate = findBitrateOption(quality);
   // 伺服器備援的影片大小上限（跟 /videos 一樣），拿不到時不在前端擋，交給後端

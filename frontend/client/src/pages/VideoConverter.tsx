@@ -3,7 +3,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Video, Upload, Download, X, Settings2, AlertCircle, ChevronRight, Trash2 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import {
@@ -25,6 +25,7 @@ import { ToolFaq } from "@/components/ToolFaq";
 import { QualityLevelPicker } from "@/components/QualityLevelPicker";
 import { SizeGrowthNote } from "@/components/SizeGrowthNote";
 import { videoScenarios } from "@/lib/scenarios";
+import { readScenarioId } from "@/lib/toolLinks";
 import { getFailReason, trackDownloadClick, trackEvent } from "@/lib/analytics";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { MAX_WIDTH_ERROR, parseMaxWidth } from "@/lib/maxWidth";
@@ -282,6 +283,9 @@ export default function VideoConverter() {
   const [files, setFiles] = useState<VideoFile[]>([]);
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("mp4");
   const [qualityLevel, setQualityLevel] = useState<QualityLevelKey>(DEFAULT_QUALITY_LEVEL);
+  // 從文章點進來時網址帶的情境（例如 ?scenario=iphone-mov，lib/toolLinks.ts）
+  const search = useSearch();
+  const [linkedScenarioId] = useState(() => readScenarioId(search));
   const [maxWidth, setMaxWidth] = useState("");
   const maxWidthPx = parseMaxWidth(maxWidth);
   const [maxFileSizeMB, setMaxFileSizeMB] = useState<number | null>(null);
@@ -916,6 +920,7 @@ export default function VideoConverter() {
           <ScenarioPresets
             tool="video"
             scenarios={videoScenarios}
+            linkedScenarioId={linkedScenarioId}
             currentPreset={{ outputFormat: effectiveFormat, qualityLevel, maxWidth, targetSizeKB: targetSizeKB || 0 }}
             describePreset={(preset, lang) => describeVideoPreset(preset, lang)}
             onApply={(preset) => {

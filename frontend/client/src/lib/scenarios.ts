@@ -817,8 +817,8 @@ export const faqItems: FaqItem[] = [
         en: "Usually not. Converting the sound to MP3 or M4A happens on your phone or computer, and the video isn't sent to our server.",
       },
       {
-        zh: "少數情況瀏覽器做不到，例如瀏覽器比較舊（像 iOS 26 以前的 Safari），或是 AVI、WMV 影片。這時會顯示「需要上傳」，你按下「上傳處理」後影片才會上傳；上傳的影片轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。上傳處理的影片最大 200MB。",
-        en: "In a few cases the browser can't do it, such as an older browser (like Safari before iOS 26) or an AVI or WMV video. You'll see Needs upload, and the video is uploaded only after you tap Upload. Uploaded videos are deleted right after conversion, and the result within about 90 minutes. Uploaded videos can be up to 200MB.",
+        zh: "少數情況瀏覽器做不到，例如瀏覽器比較舊（像 iOS 26 以前的 Safari），或是 AVI、WMV 影片。這時會顯示「需要上傳」，你按下「上傳處理」後影片才會上傳；上傳的影片轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。上傳處理的影片最大 200MB、最長 2 小時。",
+        en: "In a few cases the browser can't do it, such as an older browser (like Safari before iOS 26) or an AVI or WMV video. You'll see Needs upload, and the video is uploaded only after you tap Upload. Uploaded videos are deleted right after conversion, and the result within about 90 minutes. Uploaded videos can be up to 200MB and 2 hours long.",
       },
     ],
   },
