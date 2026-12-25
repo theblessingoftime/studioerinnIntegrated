@@ -26,6 +26,7 @@ describe('config/index.js', () => {
       MAX_IMAGE_SIZE_MB: '',
       WEBM_MAX_DURATION_SEC: '',
       WEBM_MAX_WIDTH: '',
+      VIDEO_AUDIO_MAX_DURATION_SEC: '',
       FILE_RETENTION_MINUTES: '',
       CLEANUP_INTERVAL_MINUTES: '',
       ZIP_LIMIT_PER_HOUR: '',
@@ -36,6 +37,7 @@ describe('config/index.js', () => {
     expect(config.get('web.port')).toBe(3001);
     expect(config.get('limits.webmMaxDurationSec')).toBe(60);
     expect(config.get('limits.webmMaxWidth')).toBe(1280);
+    expect(config.get('limits.videoAudioMaxDurationSec')).toBe(7200);
     expect(config.get('web.trustProxy')).toBe(0);
     expect(config.get('storage.fileRetentionMinutes')).toBe(60);
     expect(config.get('storage.cleanupIntervalMinutes')).toBe(30);

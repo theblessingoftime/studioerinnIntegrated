@@ -16,7 +16,8 @@ import { HEIC_GUIDE_PATH, PHOTO_TOO_LARGE_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH 
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
-export type ToolKey = "image" | "music" | "video" | "pdf";
+// mp3：影片轉 MP3（aws-v6.12.0），目前只有常見問題，沒有情境卡
+export type ToolKey = "image" | "music" | "video" | "pdf" | "mp3";
 
 export type ScenarioSource = { label: LocalizedText; url: string };
 
@@ -40,7 +41,7 @@ export type MusicPreset = {
 };
 
 export type VideoPreset = {
-  outputFormat: "mp4" | "webm" | "mov" | "avi" | "wmv";
+  outputFormat: "mp4" | "webm" | "mov" | "avi" | "wmv" | "gif";
   // 只能填頁面上的 4 個等級（lib/qualityLevels.ts）；有指定目標大小時用不到，填 standard
   qualityLevel: QualityLevelKey;
   maxWidth: string;
@@ -787,6 +788,63 @@ export const faqItems: FaqItem[] = [
       {
         zh: "一次最多 50 張。每一張都要先在你的裝置上處理好再組成 PDF，張數太多時手機的記憶體可能不夠。",
         en: "Up to 50 photos at a time. Each one is processed on your device before the PDF is built, so too many photos can run a phone out of memory.",
+      },
+    ],
+  },
+  // ── aws-v6.12.0：影片轉 GIF（影片工具）、影片轉 MP3 ──
+  {
+    id: "video-gif",
+    tools: ["video"],
+    question: { zh: "怎麼把影片做成 GIF？", en: "How do I turn a video into a GIF?" },
+    answer: [
+      {
+        zh: "「輸出格式」選 GIF，填從第幾秒開始、要做幾秒（最多 10 秒），再按處理。GIF 每秒 12 張、寬度最多 480px，沒有聲音。",
+        en: "Choose GIF under Output Format, enter where to start and how many seconds to use (up to 10), then process it. The GIF has 12 frames per second, is up to 480px wide, and has no sound.",
+      },
+      {
+        zh: "GIF 每一張都是完整的圖片，幾秒鐘就可能比整支影片還大。想要小一點就縮短長度；需要聲音或比較長的片段，請改用 MP4。",
+        en: "Every GIF frame is a full image, so a few seconds can be larger than the whole video. Use a shorter clip for a smaller file, or MP4 if you need sound or a longer clip.",
+      },
+    ],
+  },
+  {
+    id: "mp3-is-upload",
+    tools: ["mp3"],
+    question: { zh: "影片會上傳嗎？", en: "Is my video uploaded?" },
+    answer: [
+      {
+        zh: "通常不會。把影片的聲音轉成 MP3 或 M4A，是在你的手機或電腦上完成的，影片不會傳到我們的伺服器。",
+        en: "Usually not. Converting the sound to MP3 or M4A happens on your phone or computer, and the video isn't sent to our server.",
+      },
+      {
+        zh: "少數情況瀏覽器做不到，例如瀏覽器比較舊（像 iOS 26 以前的 Safari），或是 AVI、WMV 影片。這時會顯示「需要上傳」，你按下「上傳處理」後影片才會上傳；上傳的影片轉完就刪除，轉好的檔案最長約 90 分鐘後自動刪除。上傳處理的影片最大 200MB。",
+        en: "In a few cases the browser can't do it, such as an older browser (like Safari before iOS 26) or an AVI or WMV video. You'll see Needs upload, and the video is uploaded only after you tap Upload. Uploaded videos are deleted right after conversion, and the result within about 90 minutes. Uploaded videos can be up to 200MB.",
+      },
+    ],
+  },
+  {
+    id: "mp3-or-m4a",
+    tools: ["mp3"],
+    question: { zh: "MP3 和 M4A 要選哪個？", en: "Should I choose MP3 or M4A?" },
+    answer: [
+      {
+        zh: "要放進車用音響、舊的播放器，或不確定對方用什麼裝置，選 MP3，幾乎都能播放。",
+        en: "For car stereos, older players, or when you don't know what device will play it, choose MP3. It plays almost everywhere.",
+      },
+      {
+        zh: "用 iPhone、Apple 音樂，或想保留最好的音質，選 M4A。手機、相機拍的影片，聲音大多已經是 AAC，轉 M4A 時會直接取出、不重新壓縮，音質跟影片一樣，而且幾乎不用等。",
+        en: "For iPhone, Apple Music, or the best quality, choose M4A. The sound in phone and camera videos is usually already AAC, so M4A copies it out without recompressing: same quality as the video, and almost instant.",
+      },
+    ],
+  },
+  {
+    id: "mp3-quality",
+    tools: ["mp3"],
+    question: { zh: "音質（kbps）要選多少？", en: "Which quality (kbps) should I choose?" },
+    answer: [
+      {
+        zh: "轉出來的音質不會比影片原本的聲音更好，選得比原本高只會讓檔案變大。不確定就用預設的 192 kbps；只有說話的內容（例如講座、會議）可以選 128 kbps，檔案更小。",
+        en: "The result can't sound better than the video's original audio; choosing higher only makes the file bigger. If you're not sure, keep the default 192 kbps. For speech only (talks, meetings), 128 kbps makes a smaller file.",
       },
     ],
   },

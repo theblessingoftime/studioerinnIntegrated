@@ -70,7 +70,8 @@ export const PDF_LEVEL_LABELS: Partial<Record<QualityLevelKey, LocalizedText>> =
 // - WebM（VP9）：後端 CRF = 35 − quality ÷ 5 → 24／31／33／35。
 //   Google 的 VP9 建議值是 1080p 用 31、720p 用 32（developers.google.com/media/vp9/settings/vod）
 // - AVI／WMV：沒有 CRF，後端用 quality 換算每個像素的位元數（0.03～0.12），所以用跟 MP4 一樣的值
-type VideoFormat = "mp4" | "webm" | "mov" | "avi" | "wmv";
+// gif 不用 quality（後端轉 GIF 時不看這個欄位），沿用 H.264 的數字，只是讓型別一致
+type VideoFormat = "mp4" | "webm" | "mov" | "avi" | "wmv" | "gif";
 
 const H264_QUALITY: Record<QualityLevelKey, number> = {
   high: 90,

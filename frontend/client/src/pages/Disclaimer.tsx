@@ -14,6 +14,12 @@ const LICENSE_TEXT = {
     en: "When the image tool opens HEIC photos in your browser, it uses the open-source component libheif-js (including libheif and libde265), licensed under LGPL-3.0. License text and source code locations:",
   },
   link: { zh: "libheif-js 授權說明", en: "libheif-js license" },
+  // aws-v6.12.0：影片轉 MP3 在瀏覽器用 Mediabunny（MPL-2.0）與 LAME（LGPL）
+  mp3Body: {
+    zh: "影片轉 MP3 在瀏覽器裡轉換聲音時，會使用開放原始碼元件 Mediabunny 與 @mediabunny/mp3-encoder（MPL-2.0 授權），MP3 編碼使用 LAME（LGPL 授權）。授權全文與原始碼位置：",
+    en: "When Video to MP3 converts audio in your browser, it uses the open-source components Mediabunny and @mediabunny/mp3-encoder (MPL-2.0), with MP3 encoding by LAME (LGPL). License text and source code locations:",
+  },
+  mp3Link: { zh: "Mediabunny、LAME 授權說明", en: "Mediabunny and LAME licenses" },
 } satisfies Record<string, LocalizedText>;
 
 export default function Disclaimer() {
@@ -77,6 +83,10 @@ export default function Disclaimer() {
               {pickText(LICENSE_TEXT.body, lang)}
               {/* 一般連結，不是站內頁面：/licenses/ 是靜態文字檔 */}
               <a href="/licenses/libheif-js.txt" className="text-indigo-600 hover:underline">{pickText(LICENSE_TEXT.link, lang)}</a>
+            </p>
+            <p>
+              {pickText(LICENSE_TEXT.mp3Body, lang)}
+              <a href="/licenses/mediabunny-lame.txt" className="text-indigo-600 hover:underline">{pickText(LICENSE_TEXT.mp3Link, lang)}</a>
             </p>
           </div>
         </article>

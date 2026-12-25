@@ -2,7 +2,12 @@
 // 上傳解析由 middlewares/upload.js 負責，ffmpeg 邏輯由 services/videoService.js 負責
 const config = require('../config');
 const appError = require('../utils/appError');
-const { parseQuality, parseOptionalPositiveInteger, isAllowedFile } = require('../utils/validUtils');
+const {
+  parseQuality,
+  parseOptionalPositiveInteger,
+  parseOptionalSeconds,
+  isAllowedFile,
+} = require('../utils/validUtils');
 const { createOutputFile, buildConvertResult } = require('../utils/outputFile');
 const { cleanupTemp } = require('../utils/fileCleanup');
 const abortOnClose = require('../utils/abortOnClose');
@@ -31,6 +36,9 @@ function getHealth(req, res) {
       webm_max_duration_sec: config.get('limits.webmMaxDurationSec'),
       // 壓到指定大小時，影片每秒最少需要的位元率：前端用來先擋下明顯做不到的目標
       target_min_kbps: MIN_TOTAL_KBPS,
+      // 轉成 GIF 時最多幾秒、最寬幾 px
+      gif_max_duration_sec: videoService.GIF_MAX_DURATION_SEC,
+      gif_max_width: videoService.GIF_MAX_WIDTH,
     },
   });
 }
@@ -78,6 +86,23 @@ async function postProcess(req, res, next) {
       return next(appError(400, '指定目標檔案大小時，輸出格式只支援 MP4'));
     }
 
+    // GIF 只取一小段：startSec 從第幾秒開始（預設 0）、durationSec 取幾秒（預設 5、最多 10）
+    let gifStartSec = 0;
+    let gifDurationSec = videoService.GIF_DEFAULT_DURATION_SEC;
+    if (format === 'gif') {
+      gifStartSec = parseOptionalSeconds(req.body.startSec);
+      if (gifStartSec === null) {
+        return next(appError(400, '開始時間請輸入 0 以上的秒數'));
+      }
+      if (req.body.durationSec) {
+        gifDurationSec = Number(req.body.durationSec);
+      }
+      const maxGifSec = videoService.GIF_MAX_DURATION_SEC;
+      if (!Number.isFinite(gifDurationSec) || gifDurationSec < 1 || gifDurationSec > maxGifSec) {
+        return next(appError(400, `GIF 長度請輸入 1 到 ${maxGifSec} 秒`));
+      }
+    }
+
     // 用 ffprobe 檢查「實際內容」，不相信副檔名和 mimetype（擋下偽裝成影片的 HLS 播放清單等）
     const metadata = await videoService.probeVideo(file.filepath);
     if (metadata && metadata.blockedCodec) {
@@ -91,6 +116,18 @@ async function postProcess(req, res, next) {
     const webmMaxDurationSec = config.get('limits.webmMaxDurationSec');
     if (format === 'webm' && videoService.getVideoInfo(metadata).durationSec > webmMaxDurationSec) {
       return next(appError(400, `轉成 WebM 的影片長度請在 ${webmMaxDurationSec} 秒以內，較長的影片建議轉成 MP4`));
+    }
+
+    // 開始時間超過影片長度就做不出任何畫面；超過結尾的部分直接截掉，不用讓使用者重填
+    if (format === 'gif') {
+      const videoDurationSec = videoService.getVideoInfo(metadata).durationSec;
+      if (videoDurationSec) {
+        if (gifStartSec >= videoDurationSec) {
+          const shownSec = Math.floor(videoDurationSec * 10) / 10;
+          return next(appError(400, `開始時間超過影片長度（這支影片約 ${shownSec} 秒），請改小一點`));
+        }
+        gifDurationSec = Math.min(gifDurationSec, videoDurationSec - gifStartSec);
+      }
     }
 
     // 先算做不做得到，做不到就直接告訴使用者最少要填多少，不用等轉檔
@@ -108,7 +145,16 @@ async function postProcess(req, res, next) {
     let result;
     try {
       let converted;
-      if (targetSizeKB) {
+      if (format === 'gif') {
+        converted = await videoService.convertVideoToGif({
+          inputPath: file.filepath,
+          outputPath,
+          startSec: gifStartSec,
+          durationSec: gifDurationSec,
+          maxWidth,
+          signal,
+        });
+      } else if (targetSizeKB) {
         converted = await videoService.convertVideoToTargetSize({
           inputPath: file.filepath,
           outputPath,

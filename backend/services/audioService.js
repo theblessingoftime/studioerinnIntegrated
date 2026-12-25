@@ -113,6 +113,49 @@ function applyFormat(command, format, quality) {
   }
 }
 
+// ── 影片轉音訊 ──
+// 平常在使用者的瀏覽器處理（前端 /video-to-mp3），這支 API 是瀏覽器做不到時的備援
+// （舊手機的瀏覽器、AVI／WMV、瀏覽器解不開的音訊格式），而且要先問過使用者才會上傳
+const VIDEO_AUDIO_FORMATS = ['mp3', 'm4a'];
+
+// 抽音軌不用處理畫面，比轉影片快很多（10 分鐘的影片轉 MP3 約 6 秒，雲端 Intel 主機實測），
+// 但影片最長可到 2 小時（limits.videoAudioMaxDurationSec），t4g（ARM）可能比較慢，
+// 所以逾時比音樂的 90 秒寬、比影片轉檔的 10 分鐘短
+const VIDEO_AUDIO_TIMEOUT_MS = 5 * 60 * 1000;
+
+function hasAudioStream(metadata) {
+  return findStream(metadata, 'audio') !== null;
+}
+
+// 影片原本的聲音就是 AAC（手機、相機拍的 MP4、MOV 幾乎都是），轉 M4A 時直接把音軌拿出來、不重新編碼：
+// 音質跟原本一模一樣，而且幾乎不花時間
+function canCopyAac(metadata) {
+  const audioStream = findStream(metadata, 'audio');
+  return Boolean(audioStream) && audioStream.codec_name === 'aac';
+}
+
+// 把影片的第一條音軌轉成 mp3 或 m4a，寫入 outputPath，回傳 { qualityNote, copied }
+async function extractAudioFromVideo({ inputPath, outputPath, format, quality, metadata, signal }) {
+  const command = createCommand(inputPath);
+  // -map 0:a:0：只取第一條音軌（有些影片有多國語言音軌）；-vn -sn -dn：不要畫面、字幕、資料串流
+  command.noVideo().outputOptions(['-map 0:a:0', '-sn', '-dn']);
+
+  let qualityNote;
+  let copied = false;
+  if (format === 'm4a' && canCopyAac(metadata)) {
+    command.audioCodec('copy').toFormat('ipod').outputOptions(['-movflags +faststart']);
+    qualityNote = '直接取出影片原本的 AAC 音軌，沒有重新編碼，音質跟影片相同';
+    copied = true;
+  } else if (format === 'm4a') {
+    qualityNote = applyFormat(command, 'aac', quality);
+  } else {
+    qualityNote = applyFormat(command, 'mp3', quality);
+  }
+
+  await runCommand(command, outputPath, { timeoutMs: VIDEO_AUDIO_TIMEOUT_MS, signal });
+  return { qualityNote, copied };
+}
+
 // 轉檔並寫入 outputPath，回傳 { qualityNote }
 async function convertAudio({ inputPath, outputPath, format, quality, sampleRate, signal }) {
   const command = createCommand(inputPath);
@@ -140,4 +183,7 @@ module.exports = {
   isSupportedAudio,
   getEffectiveSampleRate,
   convertAudio,
+  VIDEO_AUDIO_FORMATS,
+  hasAudioStream,
+  extractAudioFromVideo,
 };

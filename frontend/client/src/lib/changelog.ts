@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/25",
+    category: "feature",
+    version: "aws-v6.12.0",
+    title: { zh: "新工具：影片轉 MP3；影片可以做成 GIF", en: "New tool: Video to MP3; turn videos into GIFs" },
+    description: {
+      zh: "把影片的聲音存成 MP3 或 M4A，可以選音質，在你的裝置上處理，影片不用上傳；手機拍的影片轉 M4A 不重新壓縮，音質不變。少數瀏覽器做不到時，會先問你要不要上傳處理。影片工具新增 GIF：填開始秒數和長度（最多 10 秒），就能把一小段做成會動的圖片。",
+      en: "Save the sound from a video as MP3 or M4A at the quality you choose. It's processed on your device, so the video isn't uploaded, and phone videos convert to M4A without recompressing. If your browser can't do it, we ask before uploading. The video tool can now make GIFs: enter a start time and a length (up to 10 seconds) to turn a short clip into an animated image.",
+    },
+  },
+  {
     date: "2026/12/24",
     category: "improvement",
     version: "aws-v6.11.2",

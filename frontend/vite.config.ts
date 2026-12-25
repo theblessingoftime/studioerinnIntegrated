@@ -46,9 +46,24 @@ function seoFiles(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), seoFiles()],
   resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "client", "src"),
-    },
+    alias: [
+      { find: "@", replacement: path.resolve(import.meta.dirname, "client", "src") },
+      // MP3 編碼器的 Worker 檔（lib/videoToAudio.ts 用 "mp3-encoder-worker?url" 載入）。
+      // 套件的 package.json 只開放主程式，不能直接 import 這個路徑，所以用別名指到檔案本身；
+      // build 時會輸出到 assets/ 並加上內容雜湊，跟其他 JS 一樣快取一年
+      {
+        find: /^mp3-encoder-worker\?url$/,
+        replacement: `${path.resolve(
+          import.meta.dirname,
+          "node_modules",
+          "@mediabunny",
+          "mp3-encoder",
+          "dist",
+          "bundles",
+          "mediabunny-mp3-encoder.worker.js"
+        )}?url`,
+      },
+    ],
   },
   root: path.resolve(import.meta.dirname, "client"),
   publicDir: path.resolve(import.meta.dirname, "client", "public"),

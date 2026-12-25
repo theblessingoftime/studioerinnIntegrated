@@ -17,7 +17,7 @@ export interface Category {
 }
 
 export const categories: Category[] = [
-  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、JPG 轉 PDF、音樂與影片轉檔工具", en: "Image compression, JPG to PDF, audio & video conversion tools" }, productCount: 4 },
+  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、JPG 轉 PDF、音樂與影片轉檔、影片轉 MP3 工具", en: "Image compression, JPG to PDF, audio & video conversion, and video to MP3 tools" }, productCount: 5 },
 ];
 
 export const products: Product[] = [
@@ -48,9 +48,17 @@ export const products: Product[] = [
   {
     id: "video-converter", slug: "video-converter",
     title: { zh: "影片格式轉換", en: "Video Converter" },
-    description: { zh: "把影片壓小，或轉成 MP4、WebM、MOV、AVI、WMV，轉好就能下載。", en: "Shrink videos or convert them to MP4, WebM, MOV, AVI, or WMV, ready to download." },
+    description: { zh: "把影片壓小，或轉成 MP4、WebM、MOV、AVI、WMV，也能把一小段做成 GIF。", en: "Shrink videos, convert them to MP4, WebM, MOV, AVI, or WMV, or turn a short clip into a GIF." },
     tags: [{ zh: "影片", en: "Video" }, { zh: "格式轉換", en: "Format" }, { zh: "MP4/WebM", en: "MP4/WebM" }],
     category: "media-tools", icon: "Video", url: "/video",
-    features: [{ zh: "畫質調整", en: "Quality control" }, { zh: "尺寸縮放", en: "Resize" }, { zh: "伺服器處理", en: "Server processing" }],
+    features: [{ zh: "畫質調整", en: "Quality control" }, { zh: "尺寸縮放", en: "Resize" }, { zh: "轉成 GIF", en: "Make a GIF" }],
+  },
+  {
+    id: "video-to-mp3", slug: "video-to-mp3",
+    title: { zh: "影片轉 MP3", en: "Video to MP3" },
+    description: { zh: "把影片的聲音存成 MP3 或 M4A。在你的裝置上處理，影片不用上傳。", en: "Save the sound from a video as MP3 or M4A. Processed on your device, with no upload." },
+    tags: [{ zh: "影片", en: "Video" }, { zh: "音樂", en: "Audio" }, { zh: "MP3/M4A", en: "MP3/M4A" }],
+    category: "media-tools", icon: "FileAudio", url: "/video-to-mp3",
+    features: [{ zh: "取出聲音", en: "Extract audio" }, { zh: "音質選擇", en: "Choose quality" }, { zh: "免上傳", en: "No upload" }],
   },
 ];

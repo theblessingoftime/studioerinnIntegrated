@@ -91,6 +91,6 @@ export function getFailReason(err: unknown): string {
 
 export type DownloadMethod = "single" | "all" | "share";
 
-export function trackDownloadClick(tool: "image" | "music" | "video" | "pdf", method: DownloadMethod) {
+export function trackDownloadClick(tool: "image" | "music" | "video" | "pdf" | "mp3", method: DownloadMethod) {
   trackEvent("download_click", { tool, method });
 }

@@ -122,7 +122,14 @@ describe('GET /images/health、/audio/health、/videos/health', () => {
     expect(videos.body).toEqual({
       status: 'success',
       // 沒有設定 WEBM_MAX_DURATION_SEC 時，使用 config 的預設值 60 秒
-      data: { service: 'video-converter', max_file_size_mb: 1, webm_max_duration_sec: 60, target_min_kbps: 100 },
+      data: {
+        service: 'video-converter',
+        max_file_size_mb: 1,
+        webm_max_duration_sec: 60,
+        target_min_kbps: 100,
+        gif_max_duration_sec: 10,
+        gif_max_width: 480,
+      },
     });
   });
 });
@@ -407,8 +414,9 @@ describe('POST /videos/process', () => {
     const res = await request(app)
       .post('/videos/process')
       .attach('video', files.clip)
-      .field('format', 'gif');
-    expectError(res, 400, '不支援的格式 "gif"，可用格式：mp4, webm, mov, avi, wmv');
+      .field('format', 'flv');
+    // aws-v6.12.0 起 gif 是支援的輸出格式（只取一小段），所以改用 flv 測「不支援」
+    expectError(res, 400, '不支援的格式 "flv"，可用格式：mp4, webm, mov, avi, wmv, gif');
   });
 
   it('檔案超過上限應回傳 413', async () => {

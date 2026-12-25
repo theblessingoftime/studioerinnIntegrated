@@ -2,7 +2,7 @@
 //
 // 為什麼需要：「壓縮」工具輸出變大，使用者會以為網站壞了。
 // 常見原因只有兩種：
-// 1. 選了壓縮效率比較差的格式（照片轉 PNG、影片轉 AVI／WMV）
+// 1. 選了壓縮效率比較差的格式（照片轉 PNG、影片轉 AVI／WMV／GIF）
 // 2. 原檔本來就壓得很小（例如手機或 App 已經壓過一次）
 //
 // 純資料與判斷，不 import React。
@@ -36,6 +36,11 @@ const HINTS = {
     zh: "比原檔大：原圖已經壓得很小了。可以把品質改成「較小」，或直接使用原檔。",
     en: "Larger than the original: the original is already well compressed. Try the Smaller quality, or use the original.",
   },
+  // GIF 每一張都是完整的圖片，幾秒鐘就可能比整支 MP4 還大，這是格式本身的特性
+  videoGif: {
+    zh: "比原檔大：GIF 每一張都是完整的圖片，壓縮效率比影片差很多。想要小一點，可以縮短長度；需要聲音或比較長的片段，請改用 MP4。",
+    en: "Larger than the original: every GIF frame is a full image, so GIFs compress far worse than video. Shorten the clip to make it smaller, or use MP4 for sound or longer clips.",
+  },
   videoAlreadySmall: {
     zh: "比原檔大：原影片已經壓得很小了。可以把品質改成「較小」、降低解析度，或直接使用原檔。",
     en: "Larger than the original: the original is already well compressed. Try the Smaller quality or a lower resolution, or use the original.",
@@ -59,6 +64,9 @@ export function getSizeGrowthHint(input: GrowthInput): LocalizedText | null {
   }
   if (format === "avi" || format === "wmv") {
     return HINTS.videoOldFormat;
+  }
+  if (format === "gif") {
+    return HINTS.videoGif;
   }
   return HINTS.videoAlreadySmall;
 }

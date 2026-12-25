@@ -55,7 +55,7 @@ describe('uploads/ 暫存檔清理', () => {
     const res = await request(app)
       .post('/videos/process')
       .attach('video', files.clip)
-      .field('format', 'gif');
+      .field('format', 'flv');
     expect(res.status).toBe(400);
     expect(await waitUntilUploadsEmpty()).toEqual([]);
   });

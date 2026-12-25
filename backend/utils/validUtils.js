@@ -26,6 +26,19 @@ function parseOptionalPositiveInteger(value) {
   return num;
 }
 
+// 選填的「秒數」欄位（GIF 的開始時間）：可以有小數，例如 12.5 秒。
+// 沒填回傳 0（從頭開始），填了但不是 0 以上的數字回傳 null
+function parseOptionalSeconds(value) {
+  if (!value) {
+    return 0;
+  }
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) {
+    return null;
+  }
+  return num;
+}
+
 // 依 mimetype 或副檔名判斷是否為允許的檔案。
 // 不同瀏覽器、作業系統、curl 回報的 mimetype 不一致（常常是 application/octet-stream），
 // 所以兩者符合其一就放行。
@@ -39,4 +52,4 @@ function isAllowedFile(file, allowedMimeTypes, allowedExtensions) {
   return allowedExtensions.some((extension) => name.endsWith(extension));
 }
 
-module.exports = { parseQuality, parseOptionalPositiveInteger, isAllowedFile };
+module.exports = { parseQuality, parseOptionalPositiveInteger, parseOptionalSeconds, isAllowedFile };

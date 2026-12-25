@@ -24,7 +24,15 @@ const ALLOWED_CONTAINERS = ['mov', 'mp4', 'matroska', 'webm', 'avi', 'asf'];
 //   mp4 / webm ── H.264 / VP9，CRF 品質控制，壓縮效率最好
 //   mov        ── 跟 mp4 同一套編碼（H.264 + AAC），只是容器不同
 //   avi / wmv  ── 相容性優先的老編碼組合，同畫質下檔案會明顯比較大
-const ALLOWED_FORMATS = ['mp4', 'webm', 'mov', 'avi', 'wmv'];
+//   gif        ── 只取影片的一小段（見下面的 GIF_*），沒有聲音
+const ALLOWED_FORMATS = ['mp4', 'webm', 'mov', 'avi', 'wmv', 'gif'];
+
+// GIF 的限制。GIF 每一張都是完整的圖片、只有 256 色，檔案大小跟「秒數 × 寬度 × 每秒張數」成正比：
+// 480px、每秒 12 張、5 秒約 1～3MB，再長就不適合傳給別人看，應該用影片
+const GIF_MAX_DURATION_SEC = 10;
+const GIF_DEFAULT_DURATION_SEC = 5;
+const GIF_MAX_WIDTH = 480;
+const GIF_FPS = 12;
 
 // 每個檔案 10 分鐘逾時保護（實測 60 秒的 1080p 轉 MP4，60 秒逾時會被砍斷）
 const PROCESS_TIMEOUT_MS = 10 * 60 * 1000;
@@ -200,6 +208,42 @@ async function convertVideo({ inputPath, outputPath, format, quality, maxWidth, 
   return { qualityNote };
 }
 
+// GIF 實際的寬度上限：使用者填的寬度和 GIF_MAX_WIDTH 取小的
+function getGifWidth(maxWidth) {
+  if (!maxWidth || maxWidth > GIF_MAX_WIDTH) {
+    return GIF_MAX_WIDTH;
+  }
+  return maxWidth;
+}
+
+// 把影片的一段轉成 GIF，寫入 outputPath，回傳 { qualityNote }。
+// startSec、durationSec 由 controller 先檢查過（durationSec 已經扣掉超過影片結尾的部分）。
+//
+// 為什麼要 palettegen + paletteuse：GIF 一張圖最多 256 色，ffmpeg 預設用固定的通用色盤，
+// 照片類的畫面會有明顯的色塊。先掃過這一段做出專屬色盤，再用這個色盤上色，顏色會自然很多。
+// stats_mode=diff：色盤以「會動的部分」為主，背景不動的影片效果較好
+async function convertVideoToGif({ inputPath, outputPath, startSec, durationSec, maxWidth, signal }) {
+  const width = getGifWidth(maxWidth);
+  const filter = [
+    `fps=${GIF_FPS}`,
+    `scale='min(${width},iw)':-2:flags=lanczos`,
+    'split[frames][forPalette]',
+  ].join(',') + ';[forPalette]palettegen=stats_mode=diff[palette];[frames][palette]paletteuse=dither=bayer:bayer_scale=5';
+
+  const command = createCommand(inputPath);
+  // seekInput 會放在 -i 前面：ffmpeg 直接跳到開始時間，不用從頭解碼，長影片也很快
+  command
+    .seekInput(startSec)
+    .duration(durationSec)
+    .noAudio()
+    .outputOptions(['-vf', filter, '-loop', '0', '-sn', '-dn'])
+    .toFormat('gif');
+  await runCommand(command, outputPath, { timeoutMs: PROCESS_TIMEOUT_MS, signal });
+
+  const seconds = Math.round(durationSec * 10) / 10;
+  return { qualityNote: `${seconds} 秒、每秒 ${GIF_FPS} 張、寬度最多 ${width}px，沒有聲音` };
+}
+
 // 手機直拍的影片，存的常常是橫的畫面，再加一個「請轉 90 度」的標記。
 // ffmpeg 轉檔時會自動轉正，所以計算尺寸時寬高要對調
 function getDisplaySize(metadata) {
@@ -324,6 +368,9 @@ module.exports = {
   ALLOWED_MIME_TYPES,
   ALLOWED_EXTENSIONS,
   ALLOWED_FORMATS,
+  GIF_MAX_DURATION_SEC,
+  GIF_DEFAULT_DURATION_SEC,
+  GIF_MAX_WIDTH,
   probeVideo,
   isSupportedVideo,
   getVideoInfo,
@@ -333,5 +380,6 @@ module.exports = {
   qualityToVideoBitrateKbps,
   convertVideo,
   convertVideoToTargetSize,
+  convertVideoToGif,
   isTargetSizeError,
 };

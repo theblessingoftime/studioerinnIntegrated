@@ -77,15 +77,16 @@ app.use(
 );
 app.use(express.json());
 
-// ── 轉檔 API 的防濫用限制（只套用在三支 POST /process，/health 與前端頁面不受影響）──
+// ── 轉檔 API 的防濫用限制（只套用在轉檔的 POST，/health 與前端頁面不受影響）──
 // 1. 每個 IP 每小時最多轉檔 CONVERT_LIMIT_PER_HOUR 次（middlewares/convertLimiter.js）
 // 2. 全站同時最多 MAX_CONCURRENT_JOBS 個轉檔。
-//    三種轉檔共用同一個名額，因為它們搶的是同一顆 CPU
+//    所有轉檔共用同一個名額，因為它們搶的是同一顆 CPU
 const heavyJobLimit = concurrencyLimit(config.get('limits.concurrentJobs'));
 
 // 放在 app.use('/images', ...) 之前；通過檢查後 next() 會繼續交給下面的 router 處理
 app.post(
-  ['/images/process', '/audio/process', '/videos/process'],
+  // /audio/from-video 是影片轉音訊的備援（瀏覽器做不到時才會用），一樣算一次轉檔
+  ['/images/process', '/audio/process', '/audio/from-video', '/videos/process'],
   convertLimiter,
   heavyJobLimit
 );

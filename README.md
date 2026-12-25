@@ -1,4 +1,4 @@
-# StudioErinn 愛爾琳冒險者工坊 — 圖片 / PDF / 音樂 / 影片轉檔工具
+# StudioErinn 愛爾琳冒險者工坊 — 圖片 / PDF / 音樂 / 影片 / 影片轉 MP3 工具
 🔗 **線上網站：<https://studioerinn.com>**
 
 使用者上傳圖片、音樂或影片，選擇要壓縮或轉成指定格式，系統處理後回傳新檔案，並顯示原始大小、處理後大小與節省比例，提供預覽與下載連結。前端與轉檔 API 由同一個 Express 伺服器提供，單一 process、單一 port 即可運作。
@@ -17,6 +17,8 @@
 - libheif-js（LGPL-3.0）— 前端在瀏覽器解碼 HEIC（遇到 HEIC 才載入，見「圖片在哪裡處理」與「第三方授權」）
 - upng-js（MIT）— 前端把 PNG 減色（遇到要減色的 PNG 才載入，在 Web Worker 執行）
 - pdf-lib（MIT，1.17.1）— 前端把多張圖片組成 PDF（按「產生 PDF」才載入，在 Web Worker 執行）
+- mediabunny（MPL-2.0，1.66.8）— 前端在瀏覽器把影片的聲音存成 MP3／M4A（進到影片轉 MP3 頁、按轉換才載入）
+- @mediabunny/mp3-encoder（含 LAME，LGPL，1.66.8）— 瀏覽器本身不會編 MP3 時才載入，在 Web Worker 執行（見「第三方授權」）
 
 ## 安裝
 
@@ -71,7 +73,7 @@ studioerinn/
 │   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
 │   └── client/src/
-│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、MusicConverter、VideoConverter…）
+│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、MusicConverter、VideoConverter、VideoToMp3…）
 │       ├── workers/         # Web Worker：PNG 減色、組合 PDF（在背景執行緒跑，畫面不會卡住）
 │       ├── components/      # 共用元件（上傳框、情境卡片、品質選擇器…）
 │       ├── hooks/           # 共用的頁面邏輯：useProcessAll（全部處理）、useDownloadAll／useImageDownloadAll（全部下載）
@@ -85,6 +87,9 @@ studioerinn/
 │           ├── pdfAssemble.ts   # 用 pdf-lib 把 JPEG／PNG 組成 PDF（Worker 與主執行緒共用）
 │           ├── pdfEmbedError.ts # 「某一頁放不進 PDF」的錯誤（不 import pdf-lib）
 │           ├── workerTask.ts    # 把一件工作交給 Web Worker、做完就關掉
+│           ├── videoToAudio.ts  # 影片轉 MP3／M4A 的入口：先判斷這台瀏覽器能不能做，能做才載入下一個檔案
+│           ├── videoToAudioCore.ts # 用 Mediabunny 在瀏覽器取出影片的聲音（只在需要時載入）
+│           ├── audioBitrates.ts # 音質（kbps）選項，音樂頁和影片轉 MP3 頁共用
 │           ├── mediaApi.ts      # 呼叫後端轉檔 API、把錯誤代碼換成中文訊息、檔案大小格式化
 │           ├── numberInput.ts   # 檢查數字輸入框：只接受 20、0.5 這種寫法，全形數字會先轉成半形
 │           ├── qualityLevels.ts # 品質的 4 個等級，換算成送給後端的 quality（見「品質選項怎麼換算」）
@@ -98,7 +103,7 @@ studioerinn/
     ├── config/index.js      # 集中讀取環境變數，設定錯誤時啟動就報錯
     ├── routes/              # 只做分派：路徑 + middleware + controller
     │   ├── images.js
-    │   ├── audio.js
+    │   ├── audio.js         # 含 /audio/from-video（影片轉音訊的備援）
     │   ├── videos.js
     │   └── downloads.js     # 全部下載（ZIP）
     ├── controllers/         # 單支 API 的流程：驗證 → 呼叫 service → 決定狀態碼 → 回應
@@ -175,6 +180,21 @@ v6.11.0 起減色在 Web Worker 執行（`workers/pngQuantize.worker.ts`）；�
 分享選單只有 https 網站才有，用 `http://192.168…` 在區域網路測試時會退回一般下載，並顯示「按分享 → 儲存到檔案」的提示。只「寫」PDF、不讀使用者的 PDF，所以用不到 pdf-lib 的 PDF 解析功能。
 音樂與影片仍然由後端處理。
 
+### 影片轉 MP3 在哪裡處理（v6.12.0）
+
+`/video-to-mp3` 先在**使用者的瀏覽器**處理（`lib/videoToAudio.ts` → `lib/videoToAudioCore.ts`，用 Mediabunny），影片不會上傳：
+
+1. 讀影片的第一條音軌。沒有音軌就直接顯示「這支影片沒有聲音」
+2. **M4A**：原本就是 AAC 的音軌直接取出、不重新編碼（幾乎不花時間，音質跟影片一樣）；其他編碼才重新編成 AAC
+3. **MP3**：瀏覽器本身會編 MP3 就用瀏覽器的；不會的話才載入 `@mediabunny/mp3-encoder`（LAME，在 Web Worker 執行）
+4. 做不到的情況：AVI、WMV、瀏覽器沒有 WebCodecs 的 `AudioDecoder`（例如 Android 的 Firefox、iOS 26 以前的 Safari），或 Mediabunny 解不開這個編碼。這時**不會自動上傳**，畫面先說明原因，使用者按下「上傳處理」才呼叫 `POST /audio/from-video`
+
+MP3 編碼器的 Worker 檔案放在自己的網站（`vite.config.ts` 用 `mp3-encoder-worker?url` 這個別名指到套件裡的 worker 檔案），
+因為 CSP 不允許 `blob:` 的 Worker。Mediabunny 放在 `videoToAudioCore.ts` 裡用一般的 `import`，再由 `videoToAudio.ts` 動態載入，
+這樣打包時只會留下用得到的部分（約 131KB gzip）；MP3 編碼器另外一個檔案（約 120KB，Worker 約 113KB），用不到就不下載。
+
+實測（雲端主機上的 Chrome，不是手機）：10 分鐘的 MP4（AAC）轉 MP3 192kbps 約 7 秒、14.4MB；轉 M4A（直接取出）不到 1 秒、9.7MB。
+
 ### 品質選項怎麼換算
 
 圖片和影片頁的品質是 4 個等級（高畫質／標準／較小／最小），預設「標準」。
@@ -207,8 +227,9 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | `convert_start` | 開始處理一個檔案 | `tool`、`output_format` |
 | `convert_success` | 一個檔案處理成功 | `tool`、`output_format` |
 | `convert_fail` | 一個檔案處理失敗 | `tool`、`output_format`、`fail_reason`（程式代碼，例如 `http_413`） |
+| （影片轉 MP3） | 同上三個事件，`tool` = `mp3`，另有 `source`（`browser` 在瀏覽器處理／`server` 使用者同意後上傳） | `tool`、`output_format`（`mp3`／`m4a`）、`source` |
 | （JPG 轉 PDF） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每張各一次 | `tool` = `pdf`、`output_format` = `pdf`、另有 `page_count` |
-| `upload_needed` | 圖片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
+| `upload_needed` | 圖片或影片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
 `/compress?target=500KB` 填入目標檔案大小。參數不合格就忽略；SEO 只看網址路徑，不受影響。
@@ -239,6 +260,7 @@ MAX_CONCURRENT_JOBS=2      # 全站同時最多幾個轉檔
 ZIP_LIMIT_PER_HOUR=30      # 每個 IP 每小時最多按幾次「全部下載」（跟轉檔次數分開計算）
 WEBM_MAX_DURATION_SEC=60   # 轉成 WebM 的影片長度上限（秒），VP9 編碼很慢
 WEBM_MAX_WIDTH=1280        # 轉成 WebM 時的輸出寬度上限（px）
+VIDEO_AUDIO_MAX_DURATION_SEC=7200 # 影片轉音訊備援（/audio/from-video）的影片長度上限（秒），預設 2 小時
 TRUST_PROXY=0              # 前面有幾層反向代理；本機 0，EC2 前面有 Nginx 時改 1
 FILE_RETENTION_MINUTES=60  # 轉檔結果與暫存檔保留多久（分鐘）
 CLEANUP_INTERVAL_MINUTES=30 # 多久檢查一次過期檔案（分鐘）
@@ -255,7 +277,7 @@ CLEANUP_INTERVAL_MINUTES=30 # 多久檢查一次過期檔案（分鐘）
 | HEIC 與超過 2,500 萬像素的圖片一次只處理一張 | `services/imageService.js` | 同時處理兩張會超過容器的記憶體上限 |
 | 目標檔案大小：20 KB～20 MB、長邊 5000、品質 50～90 | `services/imageService.js` | 跟搜尋品質的演算法綁在一起，調整時要重新量測時間與記憶體 |
 | 允許的圖片解析器（JPEG / PNG / WebP） | `services/imageService.js` | 同上，開放其他格式要改程式並補測試 |
-| 轉檔逾時（音樂 90 秒、影片 10 分鐘） | `services/*Service.js` | 跟 ffmpeg 參數綁在一起，調整時要一起檢查編碼設定 |
+| 轉檔逾時（音樂 90 秒、影片 10 分鐘、影片轉音訊 5 分鐘） | `services/*Service.js` | 跟 ffmpeg 參數綁在一起，調整時要一起檢查編碼設定 |
 | rate limit 時間窗 1 小時 | `middlewares/convertLimiter.js`、`zipLimiter.js` | 錯誤訊息寫的就是「一小時後再試」 |
 | 全部下載：一次最多 50 個檔案、下載票 5 分鐘有效、最多 500 張 | `services/zipService.js` | 防濫用的安全底線 |
 
@@ -447,6 +469,47 @@ curl -X POST http://localhost:3001/audio/process \
 
 ---
 
+### POST /audio/from-video（影片轉音訊，備援）
+
+網站的「影片轉 MP3」平常在瀏覽器處理，只有瀏覽器做不到、使用者也同意上傳時才會呼叫這支 API。
+上傳的是影片，所以格式與大小上限跟 `/videos/process` 一樣；每次呼叫跟其他轉檔一樣，算進每小時次數與同時轉檔數。
+
+| 欄位 | 類型 | 必填 | 說明 |
+|---|---|---|---|
+| `video` | file | ✅ | 上傳的影片（支援 MP4 / MOV / WebM / AVI / MKV / WMV，大小上限同影片） |
+| `format` | string | ❌ | 輸出格式，預設 `mp3`，可選 `m4a` |
+| `quality` | number | ❌ | 品質 1-100，預設 `80`，換算成位元率的方式跟 `/audio/process` 的 mp3／aac 一樣 |
+
+只取影片的第一條音軌。輸出 `m4a` 而且原本就是 AAC 時，直接取出、不重新編碼，`quality` 不會用到。
+
+影片長度上限 2 小時（`VIDEO_AUDIO_MAX_DURATION_SEC`）：轉檔前先用 ffprobe 讀到的長度檢查，超過就直接回 400，不佔用 CPU；
+讀不到長度時照常轉檔，交給逾時保護（每支 5 分鐘）。2 小時是依 10 分鐘影片轉 MP3 約 6 秒（雲端 Intel 主機實測）推算、
+再留給 t4g（ARM）的餘裕，部署後要在 EC2 上實測一支約 2 小時的影片。
+
+```bash
+curl -X POST http://localhost:3001/audio/from-video \
+  -F "video=@你的影片.mp4" \
+  -F "format=mp3" \
+  -F "quality=80"
+```
+
+成功回應跟 `/audio/process` 相同，另外多一個 `audio_copied`（`true` 代表直接取出原本的音軌，沒有重新編碼）。
+
+**常見錯誤**
+
+| 情境 | 狀態碼 | 錯誤訊息 |
+|---|---|---|
+| 沒有上傳影片 | 400 | 請上傳影片 |
+| 上傳非影片格式 | 400 | 只支援影片檔案（MP4 / MOV / WebM / AVI / MKV / WMV） |
+| format 不是 mp3／m4a | 400 | 不支援的格式 "…"，可用格式：mp3, m4a |
+| quality 超出 1-100 | 400 | 品質請輸入 1 到 100 |
+| 實際內容不是支援的影片 | 400 | 無法辨識的影片內容，請確認檔案沒有損壞 |
+| 影片沒有聲音 | 400 | 這支影片沒有聲音，無法轉成音訊 |
+| 影片超過長度上限 | 400 | 這支影片太長（上限 2 小時），請先剪短再上傳 |
+| 轉檔失敗 | 500 | 影片轉音訊失敗，請稍後再試 |
+
+---
+
 ### POST /videos/process
 
 上傳影片並進行壓縮或轉檔，使用 `multipart/form-data`。
@@ -454,10 +517,12 @@ curl -X POST http://localhost:3001/audio/process \
 | 欄位 | 類型 | 必填 | 說明 |
 |---|---|---|---|
 | `video` | file | ✅ | 上傳的影片（支援 MP4 / MOV / WebM / AVI / MKV / WMV，限 200MB） |
-| `format` | string | ❌ | 輸出格式，預設 `mp4`，可選 `webm` / `mov` / `avi` / `wmv` |
+| `format` | string | ❌ | 輸出格式，預設 `mp4`，可選 `webm` / `mov` / `avi` / `wmv` / `gif` |
 | `quality` | number | ❌ | 壓縮品質 1-100，預設 `80`。網站上的 4 個等級會換算成這個數字（見「品質選項怎麼換算」） |
 | `maxWidth` | number | ❌ | 最大寬度（px），原影片較窄時不會放大 |
 | `targetSizeKB` | number | ❌ | 壓到多少 KB 以下（500～200000，1 KB = 1000 bytes），只支援 `mp4`。有填時忽略 `quality` |
+| `startSec` | number | ❌ | 只用於 `gif`：從第幾秒開始，預設 `0`，可以有小數 |
+| `durationSec` | number | ❌ | 只用於 `gif`：取幾秒，預設 `5`，1～10 秒 |
 
 **測試一條主流程（curl）：**
 
@@ -496,6 +561,11 @@ curl -X POST http://localhost:3001/videos/process \
 因此轉 WebM 時：影片長度上限 60 秒（`WEBM_MAX_DURATION_SEC`），輸出寬度自動縮到 1280px 以內（`WEBM_MAX_WIDTH`），
 並開啟 VP9 的快速模式與多執行緒（`-deadline good -cpu-used 5 -row-mt 1`），同一段影片降到約 20 秒。
 
+**轉成 GIF（v6.12.0）**：GIF 檔案很大，所以只取影片的一小段：從 `startSec` 開始取 `durationSec` 秒（超過影片結尾時取到結尾為止），
+每秒 12 張、寬度最多 480px（`maxWidth` 較小時用 `maxWidth`），沒有聲音、無限循環播放。
+用 ffmpeg 的 `palettegen` 先找出這一段最適合的 256 色，再用 `paletteuse`（bayer 抖色）上色。
+`GET /videos/health` 會多回 `gif_max_duration_sec`（10）與 `gif_max_width`（480）。
+
 **常見錯誤**
 
 | 情境 | 狀態碼 | 錯誤訊息 |
@@ -511,6 +581,9 @@ curl -X POST http://localhost:3001/videos/process \
 | 指定目標大小但格式不是 mp4 | 400 | 指定目標檔案大小時，輸出格式只支援 MP4 |
 | 影片太長，壓不到指定大小 | 400 | 這支影片太長，至少要 … MB 才看得清楚，請把目標檔案大小調高，或先把影片剪短 |
 | 讀不到影片長度 | 400 | 讀不到這支影片的長度，沒辦法壓到指定大小，請改用「壓縮品質」 |
+| 轉成 GIF，startSec 不是 0 以上的數字 | 400 | 開始時間請輸入 0 以上的秒數 |
+| 轉成 GIF，durationSec 不是 1～10 | 400 | GIF 長度請輸入 1 到 10 秒 |
+| 轉成 GIF，startSec 超過影片長度 | 400 | 開始時間超過影片長度（這支影片約 … 秒），請改小一點 |
 | 影片處理失敗 | 500 | 影片處理失敗，請稍後再試 |
 
 ### POST /downloads/zip、GET /downloads/zip/:token（全部下載）
@@ -656,6 +729,12 @@ docker compose --profile nginx down
 - 保持獨立檔案、遇到 HEIC 才動態載入，沒有修改它的程式（使用者可以換掉這個元件）
 - 授權全文與原始碼位置放在 `frontend/client/public/licenses/libheif-js.txt`（網址 `/licenses/libheif-js.txt`），免責聲明頁有連結
 - 升級 libheif-js 時，要同步更新這個檔案裡的版本號
+
+影片轉 MP3 用的 mediabunny 是 **MPL-2.0**，`@mediabunny/mp3-encoder` 裡的 LAME 是 **LGPL**。做法跟 libheif-js 一樣：
+
+- 沒有修改這兩個套件；MP3 編碼器是獨立的檔案（Worker），瀏覽器本身不會編 MP3 時才載入
+- 授權全文與原始碼位置放在 `frontend/client/public/licenses/mediabunny-lame.txt`（網址 `/licenses/mediabunny-lame.txt`），免責聲明頁有連結
+- 升級這兩個套件時，要同步更新這個檔案裡的版本號
 
 其他前端套件（upng-js、pdf-lib、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
 

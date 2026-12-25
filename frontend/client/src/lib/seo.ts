@@ -89,6 +89,20 @@ export const seoPages: PageMeta[] = [
     },
   },
   {
+    // aws-v6.12.0。搜尋趨勢「mp4轉mp3」56、「影片轉mp3」30（2026/12/21 查，影片壓縮=65），標題兩個說法都放。
+    // 標題 Robert 2026/12/25 定稿：「免上傳」放前面，手機搜尋結果被截斷時也看得到。
+    // MOV 不放標題：2026/12/25 查 Google Trends（台灣、過去 12 個月）mp4轉mp3=73、mov轉mp4=23，mov轉mp3／mov to mp3／iphone影片轉mp3 都接近 0
+    path: "/video-to-mp3",
+    title: {
+      zh: "影片轉 MP3・MP4 轉 MP3 免上傳線上提取音檔｜StudioErinn",
+      en: "Video to MP3: MP4 to MP3 with No Upload, Extract Audio Online | StudioErinn",
+    },
+    description: {
+      zh: "免費把 MP4、MOV（iPhone 影片）、WebM、MKV 影片的聲音存成 MP3 或 M4A，可選 96～320 kbps 音質。在你的裝置上處理，影片不用上傳、不用註冊；AVI、WMV 會先問你，同意後才上傳轉換。",
+      en: "Save the sound from MP4, MOV (iPhone videos), WebM, or MKV videos as MP3 or M4A for free, at 96 to 320 kbps. Processed on your device: no upload, no sign-up. For AVI and WMV, we ask first and upload only if you agree.",
+    },
+  },
+  {
     path: "/about",
     title: { zh: "關於｜StudioErinn 愛爾琳冒險者工坊", en: "About | StudioErinn" },
     description: {

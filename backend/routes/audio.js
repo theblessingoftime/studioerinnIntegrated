@@ -12,7 +12,15 @@ const uploadAudio = createUpload({
   tooLargeMessage: '音樂檔案太大，請上傳較小的檔案',
 });
 
+// 影片轉音訊的備援：上傳的是影片，所以欄位名稱與大小上限跟影片 API 一樣
+const uploadVideoForAudio = createUpload({
+  fieldName: 'video',
+  maxSizeMB: config.get('limits.videoMaxMB'),
+  tooLargeMessage: '影片太大，請上傳較小的檔案',
+});
+
 router.get('/health', audioController.getHealth);
 router.post('/process', uploadAudio, audioController.postProcess);
+router.post('/from-video', uploadVideoForAudio, audioController.postFromVideo);
 
 module.exports = router;

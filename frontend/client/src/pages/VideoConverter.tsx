@@ -32,7 +32,12 @@ import { isBlank, parsePlainNumber } from "@/lib/numberInput";
 import { splitTargetSize } from "@/lib/targetSize";
 import { DEFAULT_QUALITY_LEVEL, getVideoQuality, type QualityLevelKey } from "@/lib/qualityLevels";
 
-type OutputFormat = "mp4" | "webm" | "mov" | "avi" | "wmv";
+type OutputFormat = "mp4" | "webm" | "mov" | "avi" | "wmv" | "gif";
+
+// GIF 的長度上限與預設值，跟後端 videoService.js 的 GIF_MAX_DURATION_SEC／GIF_DEFAULT_DURATION_SEC 一致。
+// 上限也會從 /videos/health 讀回來，拿不到時用這個數字
+const GIF_MAX_DURATION_SEC = 10;
+const GIF_DEFAULT_DURATION_SEC = "5";
 
 // 目標大小的範圍（MB），跟後端 videoTargetPlan.js 的 TARGET_SIZE_MIN_KB／MAX_KB 一致
 const TARGET_MIN_MB = 0.5;
@@ -64,7 +69,36 @@ const TEXT = {
     zh: "不確定就選「標準」。畫質越好，檔案越大；其他細節會依影片內容自動調整。",
     en: "If you're not sure, choose Standard. Better quality means a larger file; everything else adjusts to the video.",
   },
+  gifStart: { zh: "從第幾秒開始", en: "Start at (seconds)" },
+  gifStartPlaceholder: { zh: "例如: 12.5（沒填就從頭開始）", en: "e.g., 12.5 (blank = from the start)" },
+  gifStartError: { zh: "開始時間請輸入 0 以上的秒數，例如 12.5", en: "Enter a start time of 0 seconds or more, such as 12.5" },
+  gifDuration: { zh: "長度（秒）", en: "Length (seconds)" },
+  gifHint: {
+    zh: "每秒 12 張、寬度最多 480px、沒有聲音。超過影片結尾的部分會自動截掉。",
+    en: "12 frames per second, up to 480px wide, no sound. Anything past the end of the video is cut off.",
+  },
 };
+
+// GIF 開始時間：沒填是 0，填錯回傳 null
+function parseGifStart(value: string): number | null {
+  if (isBlank(value)) {
+    return 0;
+  }
+  const sec = parsePlainNumber(value);
+  if (sec === null || sec < 0) {
+    return null;
+  }
+  return sec;
+}
+
+// GIF 長度：1 到 maxSec 秒，填錯回傳 null
+function parseGifDuration(value: string, maxSec: number): number | null {
+  const sec = parsePlainNumber(value);
+  if (sec === null || sec < 1 || sec > maxSec) {
+    return null;
+  }
+  return sec;
+}
 
 // 沒填回傳 0（代表不使用），填了但不在範圍內回傳 null
 function parseTargetKB(value: string): number | null {
@@ -104,6 +138,10 @@ const FORMAT_HINTS: Record<OutputFormat, LocalizedText> = {
   mov: { zh: "畫質和檔案大小跟 MP4 一樣，適合在 Mac 或剪輯軟體使用。", en: "Same quality and size as MP4. Good for Macs and video editors." },
   avi: { zh: "給舊的播放器和電視使用，檔案會比 MP4 大不少。", en: "For older players and TVs. Files are much larger than MP4." },
   wmv: { zh: "給很舊的 Windows 電腦使用，檔案會比 MP4 大不少。", en: "For very old Windows PCs. Files are much larger than MP4." },
+  gif: {
+    zh: "把影片的一小段做成會動的圖片，可以貼在聊天、文件或網頁裡。沒有聲音。",
+    en: "Turns a short part of the video into an animated image you can paste into chats, docs, or web pages. No sound.",
+  },
 };
 
 // mp4/webm/mov 用 CRF（固定品質模式）：ffmpeg 自動依解析度/畫面內容決定位元率。
@@ -253,6 +291,15 @@ export default function VideoConverter() {
   const [targetMinKbps, setTargetMinKbps] = useState<number | null>(null);
   const targetSizeKB = parseTargetKB(targetSize);
   const usesTargetSize = targetSize.trim() !== "";
+  const [gifStart, setGifStart] = useState("");
+  const [gifDuration, setGifDuration] = useState(GIF_DEFAULT_DURATION_SEC);
+  const [gifMaxDurationSec, setGifMaxDurationSec] = useState(GIF_MAX_DURATION_SEC);
+  const gifStartSec = parseGifStart(gifStart);
+  const gifDurationSec = parseGifDuration(gifDuration, gifMaxDurationSec);
+  const gifDurationError: LocalizedText = {
+    zh: `長度請輸入 1 到 ${gifMaxDurationSec} 秒`,
+    en: `Enter a length from 1 to ${gifMaxDurationSec} seconds`,
+  };
   // 使用者原本選的格式留在 outputFormat，清空目標大小後會恢復
   let effectiveFormat = outputFormat;
   if (usesTargetSize) {
@@ -262,7 +309,11 @@ export default function VideoConverter() {
   let settingsError: LocalizedText | null = null;
   if (targetSizeKB === null) {
     settingsError = TEXT.targetError;
-  } else if (maxWidthPx === null) {
+  } else if (effectiveFormat === "gif" && gifStartSec === null) {
+    settingsError = TEXT.gifStartError;
+  } else if (effectiveFormat === "gif" && gifDurationSec === null) {
+    settingsError = gifDurationError;
+  } else if (effectiveFormat !== "gif" && maxWidthPx === null) {
     settingsError = MAX_WIDTH_ERROR;
   }
 
@@ -271,6 +322,7 @@ export default function VideoConverter() {
       if (info.maxFileSizeMB) setMaxFileSizeMB(info.maxFileSizeMB);
       if (info.webmMaxDurationSec) setWebmMaxDurationSec(info.webmMaxDurationSec);
       if (info.targetMinKbps) setTargetMinKbps(info.targetMinKbps);
+      if (info.gifMaxDurationSec) setGifMaxDurationSec(info.gifMaxDurationSec);
     });
   }, []);
 
@@ -288,6 +340,22 @@ export default function VideoConverter() {
     return t(
       `這支影片約 ${duration}，轉成 WebM 的影片長度請在 ${webmMaxDurationSec} 秒以內，較長的影片建議轉成 MP4`,
       `This video is about ${duration}. WebM output is limited to ${webmMaxDurationSec} seconds — please choose MP4 for longer videos.`
+    );
+  };
+
+  // 轉 GIF 時，開始時間超過影片長度就不用上傳了
+  const checkGifStart = async (file: File): Promise<string | null> => {
+    if (effectiveFormat !== "gif" || !gifStartSec) {
+      return null;
+    }
+    const durationSec = await readVideoDuration(file);
+    if (durationSec === null || gifStartSec < durationSec) {
+      return null;
+    }
+    const duration = formatDuration(durationSec, t);
+    return t(
+      `這支影片約 ${duration}，開始時間超過影片長度，請改小一點`,
+      `This video is about ${duration} long. The start time is past the end — please lower it.`
     );
   };
 
@@ -343,7 +411,10 @@ export default function VideoConverter() {
 
     setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "processing" } : f)));
 
-    const durationError = (await checkWebmDuration(fileData.file)) || (await checkTargetSize(fileData.file));
+    const durationError =
+      (await checkWebmDuration(fileData.file)) ||
+      (await checkTargetSize(fileData.file)) ||
+      (await checkGifStart(fileData.file));
     if (durationError) {
       trackEvent("convert_fail", { tool: "video", output_format: effectiveFormat, fail_reason: "precheck" });
       setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, status: "error", errorMessage: durationError } : f)));
@@ -351,13 +422,25 @@ export default function VideoConverter() {
       return;
     }
 
+    // GIF 的寬度固定由後端限制在 480px 以內，不送畫面上的解析度設定；只有 GIF 才送開始時間與長度
+    let requestMaxWidth: number | undefined = maxWidthPx || undefined;
+    let requestStartSec: number | undefined;
+    let requestDurationSec: number | undefined;
+    if (effectiveFormat === "gif") {
+      requestMaxWidth = undefined;
+      requestStartSec = gifStartSec || undefined;
+      requestDurationSec = gifDurationSec || undefined;
+    }
+
     trackEvent("convert_start", { tool: "video", output_format: effectiveFormat });
     try {
       const result = await convertMedia("/videos/process", "video", fileData.file, {
         format: effectiveFormat,
         quality: getVideoQuality(effectiveFormat, qualityLevel),
-        maxWidth: maxWidthPx || undefined,
+        maxWidth: requestMaxWidth,
         targetSizeKB: targetSizeKB || undefined,
+        startSec: requestStartSec,
+        durationSec: requestDurationSec,
       });
 
       setFiles((prev) =>
@@ -457,7 +540,7 @@ export default function VideoConverter() {
             <div>
               <h1 className="text-2xl font-bold text-slate-900 mb-2">{t("影片格式轉換", "Video Converter")}</h1>
               <p className="text-slate-500">
-                {t("把影片壓小，或轉成 MP4、WebM、MOV、AVI、WMV。", "Shrink videos or convert them to MP4, WebM, MOV, AVI, or WMV.")}
+                {t("把影片壓小，或轉成 MP4、WebM、MOV、AVI、WMV，也可以把一小段做成 GIF。", "Shrink videos or convert them to MP4, WebM, MOV, AVI, or WMV — or turn a short clip into a GIF.")}
               </p>
             </div>
           </div>
@@ -522,6 +605,7 @@ export default function VideoConverter() {
                       <option value="mov">MOV</option>
                       <option value="avi">AVI</option>
                       <option value="wmv">WMV</option>
+                      <option value="gif">{t(`GIF（${gifMaxDurationSec} 秒以內的片段）`, `GIF (clip up to ${gifMaxDurationSec}s)`)}</option>
                     </select>
                     <p className="text-xs text-slate-400 mt-1.5">{pickText(FORMAT_HINTS[effectiveFormat], lang)}</p>
                     {effectiveFormat === "webm" && webmMaxDurationSec !== null && (
@@ -534,7 +618,44 @@ export default function VideoConverter() {
                     )}
                   </div>
 
-                  {isBitrateMode(effectiveFormat) ? (
+                  {effectiveFormat === "gif" && (
+                    // GIF：只要選從哪裡開始、做幾秒；畫質與寬度由後端固定（每秒 12 張、最寬 480px）
+                    <div className="space-y-4">
+                      <div>
+                        <label htmlFor="gif-start" className="block text-sm font-medium text-slate-700 mb-1.5">{pickText(TEXT.gifStart, lang)}</label>
+                        <input
+                          id="gif-start"
+                          type="text"
+                          autoComplete="off"
+                          inputMode="decimal"
+                          placeholder={pickText(TEXT.gifStartPlaceholder, lang)}
+                          value={gifStart}
+                          onChange={(e) => setGifStart(e.target.value)}
+                          aria-invalid={gifStartSec === null}
+                          className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                        />
+                        {gifStartSec === null && <p className="text-xs text-red-500 mt-1.5">{pickText(TEXT.gifStartError, lang)}</p>}
+                      </div>
+                      <div>
+                        <label htmlFor="gif-duration" className="block text-sm font-medium text-slate-700 mb-1.5">{pickText(TEXT.gifDuration, lang)}</label>
+                        <input
+                          id="gif-duration"
+                          type="text"
+                          autoComplete="off"
+                          inputMode="decimal"
+                          value={gifDuration}
+                          onChange={(e) => setGifDuration(e.target.value)}
+                          aria-invalid={gifDurationSec === null}
+                          aria-describedby="gif-hint"
+                          className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                        />
+                        {gifDurationSec === null && <p className="text-xs text-red-500 mt-1.5">{pickText(gifDurationError, lang)}</p>}
+                        <p id="gif-hint" className="text-xs text-slate-400 mt-1.5">{pickText(TEXT.gifHint, lang)}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {effectiveFormat !== "gif" && (isBitrateMode(effectiveFormat) ? (
                     // 位元率模式（AVI/WMV）：品質 + 最大寬度是「連動」的一組設定，
                     // 用一個框把兩者包在一起，並清楚標出「這是位元率模式」，
                     // 跟下面 CRF 模式的獨立品質滑桿在視覺上做出區隔。
@@ -620,7 +741,7 @@ export default function VideoConverter() {
                         </p>
                       </div>
                     </>
-                  )}
+                  ))}
                 </div>
               </div>
             </div>
@@ -635,7 +756,7 @@ export default function VideoConverter() {
                   {t("可上傳 MP4、MOV、WebM、AVI、MKV、WMV，轉檔可能需要一些時間", "Upload MP4, MOV, WebM, AVI, MKV, or WMV — conversion may take a while")}
                   {maxFileSizeMB !== null && t(`，單檔最大 ${maxFileSizeMB} MB`, `, up to ${maxFileSizeMB} MB per file`)}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">{t("可轉出 MP4、WebM、MOV、AVI、WMV（在「輸出格式」選擇）", "Convert to MP4, WebM, MOV, AVI, or WMV (choose under \"Output Format\")")}</p>
+                <p className="text-xs text-slate-400 mt-1">{t("可轉出 MP4、WebM、MOV、AVI、WMV、GIF（在「輸出格式」選擇）", "Convert to MP4, WebM, MOV, AVI, WMV, or GIF (choose under \"Output Format\")")}</p>
               </UploadDropzone>
 
               <div className="space-y-2">
@@ -751,7 +872,14 @@ export default function VideoConverter() {
                           )}
                           {file.status === "done" && (
                             <>
-                              {file.previewUrl && (
+                              {file.previewUrl && file.format === "gif" && (
+                                <img
+                                  src={file.previewUrl}
+                                  alt={t("GIF 預覽", "GIF preview")}
+                                  className="h-16 w-28 rounded-md bg-slate-100 object-contain shrink-0"
+                                />
+                              )}
+                              {file.previewUrl && file.format !== "gif" && (
                                 <video
                                   controls
                                   src={file.previewUrl}

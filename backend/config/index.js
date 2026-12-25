@@ -71,6 +71,9 @@ const settings = {
     // 所以轉 webm 時限制影片長度，並把寬度縮到 720p 等級
     webmMaxDurationSec: readPositiveNumber('WEBM_MAX_DURATION_SEC', 60),
     webmMaxWidth: readPositiveNumber('WEBM_MAX_WIDTH', 1280),
+    // 影片轉音訊的備援（/audio/from-video）最長只收 2 小時的影片：更長的影片在 2 vCPU 主機上可能超過轉檔逾時。
+    // 在瀏覽器處理的影片不受這個限制（不會上傳）
+    videoAudioMaxDurationSec: readPositiveNumber('VIDEO_AUDIO_MAX_DURATION_SEC', 2 * 60 * 60),
   },
   media: {
     // ffmpeg / ffprobe 執行檔的絕對路徑。空字串代表使用 npm 套件內附的版本（見 utils/ffmpeg.js）

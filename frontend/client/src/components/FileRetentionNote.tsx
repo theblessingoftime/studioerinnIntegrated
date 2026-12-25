@@ -6,6 +6,7 @@
 // ⚠️ 文字要跟後端實際行為一致，改其中一邊時要一起改：
 // - 圖片：在瀏覽器處理（lib/localImage.ts），處理不了時先問使用者才上傳
 // - JPG 轉 PDF：全部在瀏覽器處理，不會上傳（lib/imagesToPdf.ts）
+// - 影片轉 MP3：在瀏覽器處理（lib/videoToAudio.ts），瀏覽器做不到時先問使用者才上傳（/audio/from-video）
 // - 音樂、影片的原始檔：controller 處理完（成功或失敗）就刪，見 backend/utils/fileCleanup.js 的 cleanupTemp
 // - 轉檔結果：FILE_RETENTION_MINUTES（60）＋ CLEANUP_INTERVAL_MINUTES（30）＝最長約 90 分鐘
 import { Clock, ShieldCheck } from "lucide-react";
@@ -33,6 +34,10 @@ const TEXT = {
     zh: "照片和 PDF 都在你的裝置上處理，完全不會上傳。",
     en: "Your photos and the PDF are processed on your device and never uploaded.",
   },
+  mp3Note: {
+    zh: "影片直接在你的裝置上處理，不會上傳。少數瀏覽器做不到、需要上傳的情況，會先問你。",
+    en: "Videos are processed on your device and not uploaded. If your browser can't handle one and it needs to be uploaded, we ask you first.",
+  },
   link: { zh: "檔案怎麼處理", en: "How files are handled" },
 } satisfies Record<string, LocalizedText>;
 
@@ -43,6 +48,8 @@ export function FileRetentionNote({ tool }: { tool: ToolKey }) {
     note = TEXT.imageNote;
   } else if (tool === "pdf") {
     note = TEXT.pdfNote;
+  } else if (tool === "mp3") {
+    note = TEXT.mp3Note;
   }
   // 只有音樂、影片會用到伺服器
   const usesServer = tool === "music" || tool === "video";

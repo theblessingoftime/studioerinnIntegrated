@@ -23,7 +23,7 @@ export default function About() {
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
-              {t("愛爾琳冒險者工坊（StudioErinn）是一個免費的線上工具網站，由 Robert Lin 獨立開發與維護。目前提供圖片壓縮、JPG 轉 PDF、音樂轉檔與影片轉檔，不用註冊就能直接使用。", "StudioErinn is a free online toolkit, independently built and maintained by Robert Lin. It currently offers image compression, JPG to PDF, music conversion, and video conversion — no sign-up required.")}
+              {t("愛爾琳冒險者工坊（StudioErinn）是一個免費的線上工具網站，由 Robert Lin 獨立開發與維護。目前提供圖片壓縮、JPG 轉 PDF、音樂轉檔、影片轉檔與影片轉 MP3，不用註冊就能直接使用。", "StudioErinn is a free online toolkit, independently built and maintained by Robert Lin. It currently offers image compression, JPG to PDF, music conversion, video conversion, and video to MP3 — no sign-up required.")}
             </p>
 
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{t("製作原則", "Principles")}</h2>
@@ -34,7 +34,7 @@ export default function About() {
               </li>
               <li>
                 <strong className="text-slate-900">{t("尊重你的檔案：", "Respect for your files: ")}</strong>
-                {t("圖片在你的裝置上處理，不會上傳；音樂和影片只為了轉檔暫存在伺服器，最長約 90 分鐘內自動刪除。", "Images are processed on your device and not uploaded. Audio and video files are stored on the server only for conversion and are automatically deleted within about 90 minutes at most.")}
+                {t("圖片壓縮、JPG 轉 PDF、影片轉 MP3 都在你的裝置上處理，不會上傳；音樂轉檔和影片轉檔只為了轉檔暫存在伺服器，最長約 90 分鐘內自動刪除。", "Image compression, JPG to PDF, and Video to MP3 run on your device, so nothing is uploaded. For music and video conversion, files are stored on the server only for conversion and are automatically deleted within about 90 minutes at most.")}
               </li>
               <li>
                 <strong className="text-slate-900">{t("說清楚限制：", "Clear limits: ")}</strong>

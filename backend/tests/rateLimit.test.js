@@ -43,6 +43,12 @@ describe('轉檔 API 的 rate limit', () => {
     expectError(res, 429, '轉檔次數太多，請一小時後再試');
   });
 
+  it('影片轉音訊的備援 API 也算在同一個額度裡', async () => {
+    // 額度已經用完，換成 /audio/from-video 一樣要被擋，不能變成繞過限流的後門
+    const res = await request(app).post('/audio/from-video').attach('video', files.clip);
+    expectError(res, 429, '轉檔次數太多，請一小時後再試');
+  });
+
   it('health 與前端頁面不受 rate limit 影響', async () => {
     const res = await request(app).get('/images/health');
     expect(res.status).toBe(200);

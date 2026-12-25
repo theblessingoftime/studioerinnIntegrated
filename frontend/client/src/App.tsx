@@ -16,6 +16,7 @@ import ImageCompress from "./pages/ImageCompress";
 import JpgToPdf from "./pages/JpgToPdf";
 import MusicConverter from "./pages/MusicConverter";
 import VideoConverter from "./pages/VideoConverter";
+import VideoToMp3 from "./pages/VideoToMp3";
 
 function Router() {
   return (
@@ -32,6 +33,7 @@ function Router() {
       <Route path="/jpg-to-pdf" component={JpgToPdf} />
       <Route path="/music" component={MusicConverter} />
       <Route path="/video" component={VideoConverter} />
+      <Route path="/video-to-mp3" component={VideoToMp3} />
       <Route path="/404" component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
