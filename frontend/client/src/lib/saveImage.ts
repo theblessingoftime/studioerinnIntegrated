@@ -7,6 +7,16 @@
 // 分享選單的結果。cancelled 是使用者自己關掉選單，不算失敗
 export type ShareResult = "shared" | "cancelled" | "unavailable";
 
+// iPhone 的分享選單打不開太大的檔案：按下載完全沒有反應，
+// 程式也分不出是失敗還是使用者自己取消（Safari 兩種都回 AbortError）。
+// 2026/12/26 用 iPhone Safari 實測影片轉 MP3：224 KB、47.04 MB（iPhone 顯示 49.3 MB）可以，187.28 MB 不行。
+// 超過這個大小就不打開分享選單，改用一般下載（<a download>）。1 MB = 1024 × 1024 bytes，跟網站顯示的大小一致
+export const SHARE_SHEET_MAX_BYTES = 50 * 1024 * 1024;
+
+export function fitsShareSheet(size: number): boolean {
+  return size <= SHARE_SHEET_MAX_BYTES;
+}
+
 const IN_APP_NAMES = /Barcelona|Instagram|FBAN|FBAV|FB_IAB|\bLine\/|MicroMessenger|Twitter|TikTok|musical_ly|BytedanceWebview/i;
 
 export function isInAppBrowser(userAgent: string = navigator.userAgent): boolean {

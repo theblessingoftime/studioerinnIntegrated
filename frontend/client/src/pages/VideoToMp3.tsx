@@ -17,7 +17,7 @@ import { ToolFaq } from "@/components/ToolFaq";
 import { getFailReason, trackDownloadClick, trackEvent } from "@/lib/analytics";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { BITRATE_OPTIONS, findBitrateOption } from "@/lib/audioBitrates";
-import { canShareThese, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
+import { canShareThese, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { LocalAudioError, convertVideoToAudio, type AudioOutputFormat } from "@/lib/videoToAudio";
 import { readOutputFormat } from "@/lib/toolLinks";
 
@@ -76,6 +76,11 @@ const TEXT = {
   inAppHint: {
     zh: "如果按下載沒有反應，請改用 Safari 或 Chrome 打開這個網頁再下載。",
     en: "If Download does nothing, open this page in Safari or Chrome and try again.",
+  },
+  // aws-v6.14.2：超過 50 MB 的檔案 iPhone 分享選單打不開，改用一般下載（lib/saveImage.ts 的 fitsShareSheet）
+  largeFileHint: {
+    zh: "超過 50 MB 的檔案不會打開分享選單，按下載會直接下載（iPhone 存在「檔案」App 的「下載項目」）。",
+    en: "Files over 50 MB don't open the share menu; Download saves them directly (on iPhone, to Downloads in the Files app).",
   },
 } satisfies Record<string, LocalizedText>;
 
@@ -284,8 +289,9 @@ export default function VideoToMp3() {
   const downloadJob = async (job: AudioJob) => {
     const name = getOutputFilename(job);
     if (!job.resultUrl || !name) return;
-    // 分享選單要在按下的當下打開（跟 JPG 轉 PDF 一樣用記憶體裡的檔案），中間不能有 await
-    if (prefersShare && job.resultBlob) {
+    // 分享選單要在按下的當下打開（跟 JPG 轉 PDF 一樣用記憶體裡的檔案），中間不能有 await。
+    // 超過 50 MB 不打開分享選單（iPhone 打不開，按了沒反應），直接走下面的一般下載
+    if (prefersShare && job.resultBlob && fitsShareSheet(job.resultBlob.size)) {
       trackDownloadClick("mp3", "share");
       const shareFile = new File([job.resultBlob], name, { type: job.resultBlob.type });
       if ((await shareImages([shareFile])) !== "unavailable") {
@@ -297,9 +303,21 @@ export default function VideoToMp3() {
     triggerDownload(job.resultUrl, name);
   };
 
+  // 有沒有超過分享選單上限的結果（只有瀏覽器處理的結果會走分享選單）
+  const hasLargeResult = jobs.some((job) => job.resultBlob !== undefined && !fitsShareSheet(job.resultBlob.size));
   let downloadHint: LocalizedText | null = null;
+  // 第二行提示：同時有大檔案時，說明大檔案改成直接下載
+  let largeFileHint: LocalizedText | null = null;
   if (prefersShare) {
     downloadHint = TEXT.shareHint;
+    if (hasLargeResult) {
+      // App 內建瀏覽器的一般下載常常沒反應，大檔案只能請使用者換瀏覽器
+      if (isInApp) {
+        largeFileHint = TEXT.inAppHint;
+      } else {
+        largeFileHint = TEXT.largeFileHint;
+      }
+    }
   } else if (isInApp) {
     downloadHint = TEXT.inAppHint;
   }
@@ -497,6 +515,7 @@ export default function VideoToMp3() {
                     ))}
                   </div>
                   {downloadHint && <p className="px-5 py-3 text-xs text-slate-500 border-t border-slate-100">{pickText(downloadHint, lang)}</p>}
+                  {largeFileHint && <p className="px-5 pb-3 -mt-1 text-xs text-slate-500">{pickText(largeFileHint, lang)}</p>}
                 </div>
               )}
             </div>

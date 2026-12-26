@@ -19,7 +19,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { pdfScenarios } from "@/lib/scenarios";
 import { trackDownloadClick, trackEvent } from "@/lib/analytics";
 import { readScenarioId, readTargetSize } from "@/lib/toolLinks";
-import { canShareThese, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
+import { canShareThese, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { formatFileSize, triggerDownload } from "@/lib/mediaApi";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { MAX_PDF_IMAGES, PdfBuildError, buildPdf, type PdfPhase } from "@/lib/imagesToPdf";
@@ -452,9 +452,12 @@ export default function JpgToPdf() {
 
   // App 內建瀏覽器（LINE、Threads…）常常不能直接下載；iPhone 的 Safari 會先打開預覽（見 lib/saveImage.ts）。
   // 這兩種情況先打開分享選單，裡面可以選「儲存到檔案」；分享失敗才改用一般下載
+  // aws-v6.14.2：超過 50 MB 的 PDF 不打開分享選單（iPhone 打不開，按了沒反應），改用一般下載；
+  // iPhone 會先打開 PDF 預覽，再從預覽的分享按鈕存檔（見下面的 previewHint）
+  const resultFitsShareSheet = result !== null && fitsShareSheet(result.blob.size);
   const downloadPdf = async () => {
     if (!result) return;
-    if (prefersShare) {
+    if (prefersShare && resultFitsShareSheet) {
       trackDownloadClick("pdf", "share");
       const file = new File([result.blob], result.name, { type: "application/pdf" });
       if ((await shareImages([file])) !== "unavailable") {
@@ -469,7 +472,7 @@ export default function JpgToPdf() {
   // 下載按鈕下面的提示：分享選單可用 → 說明要選「儲存到檔案」；
   // iPhone 沒有分享選單 → 說明預覽後怎麼存；App 內建瀏覽器沒有分享選單 → 請改用一般瀏覽器
   let downloadHint: LocalizedText | null = null;
-  if (prefersShare) {
+  if (prefersShare && resultFitsShareSheet) {
     downloadHint = TEXT.shareHint;
   } else if (isInApp) {
     downloadHint = TEXT.inAppHint;

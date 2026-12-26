@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/26",
     category: "improvement",
+    version: "aws-v6.14.2",
+    title: { zh: "iPhone 下載大檔案修正", en: "Fixed downloading large files on iPhone" },
+    description: {
+      zh: "在 iPhone 上用影片轉 MP3、JPG 轉 PDF，檔案超過 50 MB 時按下載沒有反應，現在會改成直接下載。50 MB 以下一樣打開分享選單。",
+      en: "On iPhone, tapping Download in Video to MP3 or JPG to PDF did nothing when the file was over 50 MB. These files now download directly. Files up to 50 MB still open the share menu.",
+    },
+  },
+  {
+    date: "2026/12/26",
+    category: "improvement",
     version: "aws-v6.14.1",
     title: { zh: "修正 iPhone 影片轉 MP3 按下載沒反應；影片太大時先提醒", en: "Fixed Video to MP3 downloads on iPhone; earlier warning for large videos" },
     description: {
