@@ -92,11 +92,55 @@ app.post(
   heavyJobLimit
 );
 
+// 送出前端頁面的 HTML（SPA fallback 與 /prerendered/ 共用）。
+// forceNotFound 為 true：不管網址是什麼，一律送「找不到頁面」（404 + noindex）
+function createPageHandler(forceNotFound) {
+  return function sendPage(req, res, next) {
+    // 只有瀏覽器「開頁面」才回 HTML；POST 等其他方法交給最後的 404
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return next();
+    }
+
+    const indexPath = path.join(PUBLIC_DIR, 'index.html');
+    if (!fs.existsSync(indexPath)) {
+      // 還沒 build 過前端，public/ 是空的 —— 給一個清楚的提示，而不是莫名其妙的 404
+      return res
+        .status(503)
+        .send('前端尚未 build。請先執行 npm run build（或直接 npm start，會自動 build）。');
+    }
+    // 跟 express.static 送出的檔案一樣，每次都要確認有沒有新版
+    res.setHeader('Cache-Control', CACHE_REVALIDATE);
+
+    // SEO：依網址把這一頁的標題、描述、分享卡片填進 HTML（utils/seoHtml.js）。
+    // 沒有 seo-pages.json（例如舊版的 build）時，照舊直接送出 index.html
+    const seoPath = seoDataPath(PUBLIC_DIR);
+    if (!fs.existsSync(seoPath)) {
+      if (forceNotFound) {
+        res.status(404);
+      }
+      return res.sendFile(indexPath);
+    }
+    const seoData = JSON.parse(fs.readFileSync(seoPath, 'utf8'));
+    let page = null;
+    if (!forceNotFound) {
+      page = findPage(seoData, req.path);
+    }
+    // SSG：有預先產生的 HTML 就送那份（內容已經在 HTML 裡），沒有就退回 index.html（utils/prerendered.js）
+    const htmlPath = chooseHtmlFile(PUBLIC_DIR, page);
+    const html = renderIndexHtml(fs.readFileSync(htmlPath, 'utf8'), seoData, page);
+    // 不在清單裡的網址回 404：畫面一樣交給前端顯示「找不到頁面」，
+    // 但狀態碼要是 404，搜尋引擎才不會把不存在的網址當成正常頁面收錄（soft 404）
+    if (!page) {
+      res.status(404);
+    }
+    res.type('html').send(html);
+  };
+}
+
 // 預先產生的頁面（SSG，aws-v6.14.0）只給下面的 SPA fallback 讀，不直接對外：
-// 不然 /prerendered/about.html 跟 /about 會是兩個內容一樣的網址，搜尋引擎可能重複收錄
-app.use(`/${PRERENDERED_DIR}`, (req, res, next) => {
-  next(appError(404, '無此路由'));
-});
+// 不然 /prerendered/about.html 跟 /about 會是兩個內容一樣的網址，搜尋引擎可能重複收錄。
+// aws-v6.14.1：改送「找不到頁面」的網頁（原本回 API 的 JSON 錯誤，用瀏覽器打開看起來像壞掉）
+app.use(`/${PRERENDERED_DIR}`, createPageHandler(true));
 
 // 靜態資源：前端 build 完的 JS、CSS、圖片等
 // 快取規則：/assets/ 存一年，其他（favicon）每次都要確認（見 utils/cacheControl.js）
@@ -143,40 +187,7 @@ app.get('/health', (req, res) => {
 // 這裡改用「不寫路徑」的 app.use：所有走到這裡的請求都會進來，再自己判斷是不是 GET / HEAD，
 // 不需要萬用路徑語法，也不影響上面任何一支 API 的路徑。
 // 放在 API 路由後面，確保上面的靜態檔案、API 路由都優先比對。
-app.use((req, res, next) => {
-  // 只有瀏覽器「開頁面」才回首頁；POST 等其他方法交給下面的 404
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    return next();
-  }
-
-  const indexPath = path.join(PUBLIC_DIR, 'index.html');
-  if (!fs.existsSync(indexPath)) {
-    // 還沒 build 過前端，public/ 是空的 —— 給一個清楚的提示，而不是莫名其妙的 404
-    return res
-      .status(503)
-      .send('前端尚未 build。請先執行 npm run build（或直接 npm start，會自動 build）。');
-  }
-  // 跟 express.static 送出的 index.html 一樣，每次都要確認有沒有新版
-  res.setHeader('Cache-Control', CACHE_REVALIDATE);
-
-  // SEO：依網址把這一頁的標題、描述、分享卡片填進 index.html（utils/seoHtml.js）。
-  // 沒有 seo-pages.json（例如舊版的 build）時，照舊直接送出 index.html
-  const seoPath = seoDataPath(PUBLIC_DIR);
-  if (!fs.existsSync(seoPath)) {
-    return res.sendFile(indexPath);
-  }
-  const seoData = JSON.parse(fs.readFileSync(seoPath, 'utf8'));
-  const page = findPage(seoData, req.path);
-  // SSG：有預先產生的 HTML 就送那份（內容已經在 HTML 裡），沒有就退回 index.html（utils/prerendered.js）
-  const htmlPath = chooseHtmlFile(PUBLIC_DIR, page);
-  const html = renderIndexHtml(fs.readFileSync(htmlPath, 'utf8'), seoData, page);
-  // 不在清單裡的網址回 404：畫面一樣交給前端顯示「找不到頁面」，
-  // 但狀態碼要是 404，搜尋引擎才不會把不存在的網址當成正常頁面收錄（soft 404）
-  if (!page) {
-    res.status(404);
-  }
-  res.type('html').send(html);
-});
+app.use(createPageHandler(false));
 
 // 其他方法（POST / PUT / DELETE…）打到不存在的路徑
 app.use((req, res, next) => {

@@ -503,8 +503,27 @@ describe('GET 前端頁面（SPA fallback）', () => {
     expect(missing.text).not.toContain('探索你的冒險工具包');
   });
 
-  it('預先產生的檔案不能直接用 /prerendered/... 打開（避免同一頁有兩個網址）', async () => {
+  // aws-v6.14.1：改送「找不到頁面」的網頁，不是 API 的 JSON 錯誤
+  it('預先產生的檔案不能直接用 /prerendered/... 打開（避免同一頁有兩個網址），應送 404 網頁', async () => {
     const res = await request(app).get('/prerendered/about.html');
+    // 網址去掉 /prerendered 剛好是存在的頁面（/about），也一樣要 404，不能送出關於頁
+    const looksLikePage = await request(app).get('/prerendered/about');
+    const hasBuild = fs.existsSync(path.join(PROJECT_ROOT, 'public', 'index.html'));
+
+    if (hasBuild) {
+      expect(res.status).toBe(404);
+      expect(res.headers['content-type']).toMatch(/text\/html/);
+      expect(res.text).toContain('noindex');
+      expect(looksLikePage.status).toBe(404);
+      expect(looksLikePage.text).toContain('noindex');
+    } else {
+      expect(res.status).toBe(503);
+      expect(looksLikePage.status).toBe(503);
+    }
+  });
+
+  it('POST 到 /prerendered/... 應回傳 API 的 404', async () => {
+    const res = await request(app).post('/prerendered/about.html');
     expectError(res, 404, '無此路由');
   });
 });

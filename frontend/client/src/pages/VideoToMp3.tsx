@@ -87,6 +87,9 @@ interface AudioJob {
   progress?: number;
   // 瀏覽器處理：blob: 網址；伺服器處理：/downloads/... 網址
   resultUrl?: string;
+  // 瀏覽器處理的結果本身（aws-v6.14.1）：iPhone 按下載時要「馬上」打開分享選單，
+  // 不能再用 fetch(resultUrl) 讀一次 —— 中間一等待，Safari 就不認為是使用者按的，分享會被拒絕
+  resultBlob?: Blob;
   outputSize?: number;
   format?: AudioOutputFormat;
   copied?: boolean;
@@ -193,7 +196,7 @@ export default function VideoToMp3() {
     const job = jobs.find((item) => item.id === id);
     if (!job) return;
     releaseJobUrl(job);
-    updateJob(id, { status: "processing", progress: 0, errorMessage: undefined, resultUrl: undefined });
+    updateJob(id, { status: "processing", progress: 0, errorMessage: undefined, resultUrl: undefined, resultBlob: undefined });
     trackEvent("convert_start", { tool: "mp3", output_format: format, source: "browser" });
     try {
       const result = await convertVideoToAudio(job.file, {
@@ -204,6 +207,7 @@ export default function VideoToMp3() {
       updateJob(id, {
         status: "done",
         resultUrl: URL.createObjectURL(result.blob),
+        resultBlob: result.blob,
         outputSize: result.blob.size,
         format,
         copied: result.copied,
@@ -280,10 +284,10 @@ export default function VideoToMp3() {
   const downloadJob = async (job: AudioJob) => {
     const name = getOutputFilename(job);
     if (!job.resultUrl || !name) return;
-    if (prefersShare && job.resultUrl.startsWith("blob:")) {
+    // 分享選單要在按下的當下打開（跟 JPG 轉 PDF 一樣用記憶體裡的檔案），中間不能有 await
+    if (prefersShare && job.resultBlob) {
       trackDownloadClick("mp3", "share");
-      const blob = await fetch(job.resultUrl).then((res) => res.blob());
-      const shareFile = new File([blob], name, { type: blob.type });
+      const shareFile = new File([job.resultBlob], name, { type: job.resultBlob.type });
       if ((await shareImages([shareFile])) !== "unavailable") {
         return;
       }

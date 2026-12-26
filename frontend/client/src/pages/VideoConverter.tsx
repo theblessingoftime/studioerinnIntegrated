@@ -45,6 +45,11 @@ const TARGET_MIN_MB = 0.5;
 const TARGET_MAX_MB = 200;
 
 const TEXT = {
+  // aws-v6.14.1：超過上限時選檔就擋下來，寫出上限與這個檔案多大（原本會先上傳，再收到「檔案太大」）
+  tooLarge: {
+    zh: "影片最大 {max} MB，這個檔案 {size}。請先把影片剪短或壓小再上傳。",
+    en: "Videos can be up to {max} MB; this file is {size}. Trim or compress it first, then upload it again.",
+  },
   targetSize: { zh: "目標檔案大小 (選填)", en: "Target File Size (optional)" },
   targetPlaceholder: { zh: "例如: 20", en: "e.g., 20" },
   targetHint: {
@@ -384,24 +389,55 @@ export default function VideoConverter() {
     );
   };
 
+  // 檔案超過上限時回傳提示文字，沒超過回傳 null。
+  // 上限還沒從後端拿到（/videos/info 失敗或還在載入）時不擋，交給後端與 Nginx 判斷。
+  // 1 MB 用 1024 × 1024 bytes 算，跟後端 middlewares/upload.js 的 maxFileSize 一致
+  const getTooLargeMessage = useCallback(
+    (file: File): string | null => {
+      if (maxFileSizeMB === null) {
+        return null;
+      }
+      if (file.size <= maxFileSizeMB * 1024 * 1024) {
+        return null;
+      }
+      return pickText(TEXT.tooLarge, lang)
+        .replace("{max}", String(maxFileSizeMB))
+        .replace("{size}", formatFileSize(file.size));
+    },
+    [maxFileSizeMB, lang]
+  );
+
   const handleFiles = useCallback(
     (newFiles: FileList | null) => {
       if (!newFiles) return;
       const items: VideoFile[] = Array.from(newFiles)
         .filter((file) => file.type.startsWith("video/"))
-        .map((file) => ({
-          id: Math.random().toString(36).substring(7),
-          file,
-          status: "pending",
-          originalSize: file.size,
-        }));
+        .map((file) => {
+          const item: VideoFile = {
+            id: Math.random().toString(36).substring(7),
+            file,
+            status: "pending",
+            originalSize: file.size,
+          };
+          // 選檔時就標成失敗並寫出原因，不用等按下處理、上傳到一半才知道
+          const tooLargeMessage = getTooLargeMessage(file);
+          if (tooLargeMessage) {
+            item.status = "error";
+            item.errorMessage = tooLargeMessage;
+          }
+          return item;
+        });
       if (items.length === 0) {
         toast.error(t("請上傳影片檔案", "Please upload video files"));
         return;
       }
+      const firstTooLarge = items.find((item) => item.status === "error");
+      if (firstTooLarge && firstTooLarge.errorMessage) {
+        toast.error(firstTooLarge.errorMessage);
+      }
       setFiles((prev) => [...prev, ...items]);
     },
-    [t]
+    [t, getTooLargeMessage]
   );
 
   const processFile = async (id: string) => {
@@ -410,6 +446,21 @@ export default function VideoConverter() {
     // 上傳前就擋下來，不要等幾百 MB 傳完才被後端拒絕
     if (settingsError) {
       toast.error(pickText(settingsError, lang));
+      return;
+    }
+    // 按「重試」或「全部處理」時再檢查一次：選檔當下可能還沒拿到上限
+    const tooLargeMessage = getTooLargeMessage(fileData.file);
+    if (tooLargeMessage) {
+      trackEvent("convert_fail", { tool: "video", output_format: effectiveFormat, fail_reason: "too_large" });
+      setFiles((prev) =>
+        prev.map((f): VideoFile => {
+          if (f.id !== id) {
+            return f;
+          }
+          return { ...f, status: "error", errorMessage: tooLargeMessage };
+        })
+      );
+      toast.error(tooLargeMessage);
       return;
     }
 

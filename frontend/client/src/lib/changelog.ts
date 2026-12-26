@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/26",
+    category: "improvement",
+    version: "aws-v6.14.1",
+    title: { zh: "修正 iPhone 影片轉 MP3 按下載沒反應；影片太大時先提醒", en: "Fixed Video to MP3 downloads on iPhone; earlier warning for large videos" },
+    description: {
+      zh: "在 iPhone 上用影片轉 MP3，轉好後按「下載」會打開分享選單，可以選「儲存到檔案」。影片工具選了超過上限的影片時，會馬上告訴你上限和這個檔案多大，不會先上傳。",
+      en: "On iPhone, tapping Download in Video to MP3 now opens the share sheet, where you can choose Save to Files. In the video tool, picking a video over the size limit now shows the limit and the file's size right away, before anything is uploaded.",
+    },
+  },
+  {
     date: "2026/12/25",
     category: "feature",
     version: "aws-v6.13.0",
