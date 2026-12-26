@@ -20,6 +20,7 @@ const concurrencyLimit = require('./middlewares/concurrencyLimit');
 const errorHandler = require('./middlewares/errorHandler');
 const { CACHE_REVALIDATE, createPublicCacheHeaders, setNoStore } = require('./utils/cacheControl');
 const { findPage, renderIndexHtml, seoDataPath } = require('./utils/seoHtml');
+const { PRERENDERED_DIR, chooseHtmlFile } = require('./utils/prerendered');
 
 const app = express();
 const PUBLIC_DIR = config.get('storage.publicDir');
@@ -91,9 +92,17 @@ app.post(
   heavyJobLimit
 );
 
-// 靜態資源：前端 build 完的頁面（index.html、JS、CSS、圖片等）
-// 快取規則：/assets/ 存一年，其他（index.html、favicon）每次都要確認（見 utils/cacheControl.js）
-app.use(express.static(PUBLIC_DIR, { setHeaders: createPublicCacheHeaders(PUBLIC_DIR) }));
+// 預先產生的頁面（SSG，aws-v6.14.0）只給下面的 SPA fallback 讀，不直接對外：
+// 不然 /prerendered/about.html 跟 /about 會是兩個內容一樣的網址，搜尋引擎可能重複收錄
+app.use(`/${PRERENDERED_DIR}`, (req, res, next) => {
+  next(appError(404, '無此路由'));
+});
+
+// 靜態資源：前端 build 完的 JS、CSS、圖片等
+// 快取規則：/assets/ 存一年，其他（favicon）每次都要確認（見 utils/cacheControl.js）
+// index: false：打開 / 時不要直接送 index.html（裡面的 root 是空的），
+// 交給下面的 SPA fallback 送預先產生的首頁，跟其他頁面走同一條路
+app.use(express.static(PUBLIC_DIR, { index: false, setHeaders: createPublicCacheHeaders(PUBLIC_DIR) }));
 
 // 處理完的檔案可透過 /downloads 路徑取得（圖片/音樂/影片共用同一個輸出目錄）。
 // 找不到檔案（例如超過 1 小時被自動清掉）時回 404，
@@ -128,7 +137,8 @@ app.get('/health', (req, res) => {
 
 // SPA fallback：前端用 wouter 做「客戶端路由」（例如 /video），
 // 這種路徑在伺服器端根本不存在對應的檔案，使用者直接刷新頁面或輸入網址時，
-// 瀏覽器會發出 GET 請求，這裡一律回傳 index.html，剩下的路由交給前端 JS 自己處理。
+// 瀏覽器會發出 GET 請求，這裡回傳這一頁的 HTML（有預先產生的就用那份，見 utils/prerendered.js），
+// 剩下的互動交給前端 JS 接手。
 // ⚠️ Express 5 不接受 app.get('*')（啟動時會丟 PathError）。
 // 這裡改用「不寫路徑」的 app.use：所有走到這裡的請求都會進來，再自己判斷是不是 GET / HEAD，
 // 不需要萬用路徑語法，也不影響上面任何一支 API 的路徑。
@@ -157,7 +167,9 @@ app.use((req, res, next) => {
   }
   const seoData = JSON.parse(fs.readFileSync(seoPath, 'utf8'));
   const page = findPage(seoData, req.path);
-  const html = renderIndexHtml(fs.readFileSync(indexPath, 'utf8'), seoData, page);
+  // SSG：有預先產生的 HTML 就送那份（內容已經在 HTML 裡），沒有就退回 index.html（utils/prerendered.js）
+  const htmlPath = chooseHtmlFile(PUBLIC_DIR, page);
+  const html = renderIndexHtml(fs.readFileSync(htmlPath, 'utf8'), seoData, page);
   // 不在清單裡的網址回 404：畫面一樣交給前端顯示「找不到頁面」，
   // 但狀態碼要是 404，搜尋引擎才不會把不存在的網址當成正常頁面收錄（soft 404）
   if (!page) {

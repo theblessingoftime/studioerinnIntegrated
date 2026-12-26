@@ -121,12 +121,9 @@ export default function VideoToMp3() {
   // 從文章點進來時網址可以帶 ?format=m4a（lib/toolLinks.ts），沒帶或不認得就用 MP3
   const search = useSearch();
   const [linkedFormat] = useState(() => readOutputFormat(search, OUTPUT_FORMATS));
-  const [format, setFormat] = useState<AudioOutputFormat>(() => {
-    if (linkedFormat) {
-      return linkedFormat;
-    }
-    return "mp3";
-  });
+  // SSG（aws-v6.14.0）：第一次畫面一律是 MP3，才會跟預先產生的 HTML 一致（build 時沒有 ?format=），
+  // 網址帶的格式在下面的 useEffect 載入後才套用
+  const [format, setFormat] = useState<AudioOutputFormat>("mp3");
   // 開發模式的 StrictMode 會讓 effect 跑兩次，用 ref 擋住，提示才不會跳兩次
   const formatLinkHandled = useRef(false);
   useEffect(() => {
@@ -134,6 +131,7 @@ export default function VideoToMp3() {
       return;
     }
     formatLinkHandled.current = true;
+    setFormat(linkedFormat);
     const label = linkedFormat.toUpperCase();
     toast.success(pickText({ zh: `已選好輸出格式 ${label}`, en: `Output format set to ${label}` }, lang));
     // 只在進頁面時看一次網址，之後使用者改設定不會再被覆蓋

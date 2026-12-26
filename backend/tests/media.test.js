@@ -481,4 +481,30 @@ describe('GET 前端頁面（SPA fallback）', () => {
       expect(nested.status).toBe(503);
     }
   });
+
+  // SSG（aws-v6.14.0）：有 build 時，原始 HTML 裡就要有這一頁的內容，不只是空的 <div id="root"></div>
+  it('有 build 時，首頁、工具頁、404 的原始 HTML 應已含該頁內容', async () => {
+    const hasPrerendered = fs.existsSync(path.join(PROJECT_ROOT, 'public', 'prerendered', 'index.html'));
+    if (!hasPrerendered) {
+      return;
+    }
+    const home = await request(app).get('/');
+    const video = await request(app).get('/video');
+    const missing = await request(app).get('/no-such-page');
+
+    expect(home.status).toBe(200);
+    expect(home.text).toContain('探索你的冒險工具包');
+    expect(video.text).toContain('<h1');
+    expect(video.text).toContain('影片格式轉換');
+    expect(video.text).not.toContain('<div id="root"></div>');
+    // 不存在的網址：404 + noindex，內容是「找不到頁面」，不能是首頁
+    expect(missing.status).toBe(404);
+    expect(missing.text).toContain('noindex');
+    expect(missing.text).not.toContain('探索你的冒險工具包');
+  });
+
+  it('預先產生的檔案不能直接用 /prerendered/... 打開（避免同一頁有兩個網址）', async () => {
+    const res = await request(app).get('/prerendered/about.html');
+    expectError(res, 404, '無此路由');
+  });
 });

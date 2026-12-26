@@ -304,6 +304,11 @@ async function compressToTarget(image: DecodedImage, file: File, options: LocalI
 
 // Safari（包括 iPhone 上的所有瀏覽器）目前不能輸出 WebP
 export function canEncodeWebp(): boolean {
+  // SSG（aws-v6.14.0）：build 時在 Node 畫頁面，沒有 document。先當作支援；
+  // 這個值只在使用者選了 WebP 時影響提示文字，瀏覽器載入後會重新檢查
+  if (typeof document === "undefined") {
+    return true;
+  }
   const canvas = document.createElement("canvas");
   canvas.width = 1;
   canvas.height = 1;

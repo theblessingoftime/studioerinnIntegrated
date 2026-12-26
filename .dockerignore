@@ -16,6 +16,7 @@
 
 # 建置產物與執行時產生的檔案（容器裡會重新產生）
 frontend/dist
+frontend/dist-ssr
 backend/public
 backend/uploads
 backend/output
