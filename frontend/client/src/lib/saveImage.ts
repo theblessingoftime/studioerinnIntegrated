@@ -17,6 +17,29 @@ export function fitsShareSheet(size: number): boolean {
   return size <= SHARE_SHEET_MAX_BYTES;
 }
 
+// 下載後多久才釋放 Blob 的網址：iOS 的 Safari 在下載開始前就釋放的話，會變成「WebKitBlobResource 錯誤 1」
+// （WebKit bug 211234），所以等一分鐘，讓使用者有時間按「下載」
+const DOWNLOAD_URL_LIFETIME_MS = 60 * 1000;
+
+// iPhone、iPad 下載大 PDF（aws-v6.16.1）：一定跳出「要下載…嗎？」，不打開 PDF 預覽。
+//
+// 為什麼：iPhone 的 Safari 遇到 PDF 不管 <a download>，會在同一頁打開 PDF 預覽。
+// 2026/12/27 Robert 用 iPhone 16e 實測 JPG 轉 PDF：72.31 MB 的 PDF 打開預覽後可以從分享選單存檔；
+// 165.91 MB 的 PDF 預覽打不開，顯示「WebKitBlobResource 錯誤 1」，而且原本的頁面已經離開，PDF 也沒了。
+// 把檔案類型標成一般二進位檔（application/octet-stream），Safari 認不出是 PDF，就會直接下載；
+// 檔名還是 .pdf，存好後用「檔案」App 打開一樣是 PDF。2026/12/26 影片轉 MP3 的 187.28 MB 也是走下載才成功
+export function downloadWithoutPreview(blob: Blob, filename: string) {
+  const fileBlob = new Blob([blob], { type: "application/octet-stream" });
+  const url = URL.createObjectURL(fileBlob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+}
+
 const IN_APP_NAMES = /Barcelona|Instagram|FBAN|FBAV|FB_IAB|\bLine\/|MicroMessenger|Twitter|TikTok|musical_ly|BytedanceWebview/i;
 
 export function isInAppBrowser(userAgent: string = navigator.userAgent): boolean {

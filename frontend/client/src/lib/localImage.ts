@@ -20,7 +20,8 @@ export type LocalImageErrorCode =
   | "PIXEL_LIMIT" // 超過 5,000 萬像素，後端也不收
   | "TOO_LARGE" // 超過這台裝置的畫布上限
   | "FORMAT_UNSUPPORTED" // 瀏覽器不能輸出這個格式（例如 Safari 不能輸出 WebP）
-  | "TARGET_UNREACHABLE"; // 縮到最小還是超過目標大小（上傳處理也一樣，不用問）
+  | "TARGET_UNREACHABLE" // 縮到最小還是超過目標大小（上傳處理也一樣，不用問）
+  | "TIMEOUT"; // 解碼或輸出等太久沒有結果（多半是記憶體不夠，aws-v6.16.1）
 
 export class LocalImageError extends Error {
   code: LocalImageErrorCode;
@@ -41,6 +42,8 @@ export interface LocalImageOptions {
   targetSizeKB: number;
   // 只有 PNG 用：減到幾種顏色，0 代表無損（見 lib/qualityLevels.ts 的 getPngColors）
   pngColors: number;
+  // 長邊最多幾個像素（直的、橫的都算），0 或不填代表不限制（aws-v6.16.1，JPG 轉 PDF 用）
+  maxEdge?: number;
 }
 
 export interface LocalImageResult {
@@ -63,6 +66,37 @@ const TARGET_QUALITY_MIN = 50;
 const TARGET_QUALITY_MAX = 90;
 const TARGET_MAX_SHRINKS = 6;
 const TARGET_MIN_EDGE = 200;
+
+// 解碼、輸出最多等多久（aws-v6.16.1）。
+// 2026/12/27 Robert 用 iPhone 16e 實測 JPG 轉 PDF：同一個分頁先做完 42 張、166MB 的 PDF，
+// 再做 19 張時停在「處理中 1／19」超過 15 分鐘，關掉分頁重開就正常。
+// iPhone 的 Safari 畫布記憶體很少、用過的畫布還會留一陣子，記憶體不夠時 toBlob 可能一直不回覆；
+// 沒有時間限制的話畫面就一直轉、也不顯示錯誤。60 秒對一張照片已經很寬裕（電腦上不到 1 秒）
+const STEP_TIMEOUT_MS = 60 * 1000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new LocalImageError("TIMEOUT")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+// 長邊不超過 maxEdge（等比例縮小，不放大）；0 代表不限制
+function capEdge(size: Size, maxEdge: number | undefined): Size {
+  if (!maxEdge || maxEdge <= 0) {
+    return size;
+  }
+  return fitInside(size, maxEdge, maxEdge);
+}
 
 interface Size {
   width: number;
@@ -107,8 +141,12 @@ async function decodeImage(file: Blob): Promise<DecodedImage> {
   image.src = url;
   let decoded = true;
   try {
-    await image.decode();
-  } catch {
+    await withTimeout(image.decode(), STEP_TIMEOUT_MS);
+  } catch (err) {
+    // 等太久不是「打不開」，不要再試 HEIC 解碼，直接回報
+    if (err instanceof LocalImageError && err.code === "TIMEOUT") {
+      throw err;
+    }
     decoded = false;
   } finally {
     URL.revokeObjectURL(url);
@@ -199,7 +237,7 @@ function drawResized(source: CanvasImageSource, from: Size, to: Size, background
 
 function encodeCanvas(canvas: HTMLCanvasElement, format: LocalImageFormat, quality: number): Promise<Blob> {
   const mimeType = `image/${format}`;
-  return new Promise((resolve, reject) => {
+  const encoding = new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (!blob) {
@@ -217,6 +255,7 @@ function encodeCanvas(canvas: HTMLCanvasElement, format: LocalImageFormat, quali
       quality / 100
     );
   });
+  return withTimeout(encoding, STEP_TIMEOUT_MS);
 }
 
 // 只縮小、不放大
@@ -261,7 +300,7 @@ async function compressToTarget(image: DecodedImage, file: File, options: LocalI
   if (options.maxWidth > 0 && options.maxWidth < TARGET_MAX_EDGE) {
     widthLimit = options.maxWidth;
   }
-  let canvas = drawResized(image.source, original, fitInside(original, widthLimit, TARGET_MAX_EDGE), "#ffffff");
+  let canvas = drawResized(image.source, original, capEdge(fitInside(original, widthLimit, TARGET_MAX_EDGE), options.maxEdge), "#ffffff");
 
   try {
     let best: { blob: Blob; quality: number } | null = null;
@@ -352,7 +391,7 @@ async function processDecoded(image: DecodedImage, file: File, options: LocalIma
   if (options.format === "jpeg") {
     background = "#ffffff";
   }
-  const canvas = drawResized(image.source, original, fitInside(original, options.maxWidth, 0), background);
+  const canvas = drawResized(image.source, original, capEdge(fitInside(original, options.maxWidth, 0), options.maxEdge), background);
   try {
     if (options.format === "png") {
       const pngBlob = await encodePng(canvas, options.pngColors);

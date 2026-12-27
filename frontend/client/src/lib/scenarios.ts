@@ -781,8 +781,8 @@ export const faqItems: FaqItem[] = [
         en: "Not if you choose Original. JPG and PNG files go into the PDF as they are, with no recompression, so quality stays the same. Portrait photos are still turned upright. The PDF will be about as large as all the images combined.",
       },
       {
-        zh: "HEIC、WebP 不能直接放進 PDF，會轉成高畫質的 JPG。選「標準」以下的品質，或填了目標檔案大小時，照片會重新壓縮，PDF 會比較小。",
-        en: "HEIC and WebP can't go into a PDF directly, so they're converted to high-quality JPG. With Standard or lower quality, or a target file size, photos are recompressed and the PDF is smaller.",
+        zh: "HEIC、WebP 不能直接放進 PDF，會轉成高畫質的 JPG。選「標準」以下的品質，或填了目標檔案大小時，照片會重新壓縮，PDF 會比較小；這時照片的長邊最多 3508 像素，是 A4 用 300 dpi 列印的大小，列印看不出差別。",
+        en: "HEIC and WebP can't go into a PDF directly, so they're converted to high-quality JPG. With Standard or lower quality, or a target file size, photos are recompressed and the PDF is smaller. The long side is then capped at 3508 pixels, which is A4 printed at 300 dpi, so prints look the same.",
       },
     ],
   },

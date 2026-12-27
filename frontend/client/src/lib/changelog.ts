@@ -25,6 +25,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/27",
+    category: "improvement",
+    version: "aws-v6.16.1",
+    title: { zh: "JPG 轉 PDF：iPhone 大檔下載、處理卡住、PDF 變小", en: "JPG to PDF: large downloads on iPhone, no more stalls, smaller PDFs" },
+    description: {
+      zh: "在 iPhone、iPad 上，超過 50MB 的 PDF 按「下載 PDF」會直接問你要不要下載，不會再打開預覽後顯示錯誤（PDF 合併也一樣）。照片處理超過 60 秒沒有完成時，會顯示原因，不會一直停在「處理中」。選「標準」以下的品質或填了目標大小時，照片的長邊最多 3508 像素（A4 用 300 dpi 列印的大小），PDF 會小很多；「原畫質」不變。",
+      en: "On iPhone and iPad, Download PDF for files over 50MB now asks whether to download instead of opening a preview that fails (Merge PDF too). If a photo takes over 60 seconds to process, you'll see why instead of waiting on Processing forever. With Standard or lower quality, or a target size, photos are capped at 3508 pixels on the long side (A4 at 300 dpi), making PDFs much smaller. Original quality is unchanged.",
+    },
+  },
+  {
+    date: "2026/12/27",
     category: "feature",
     version: "aws-v6.16.0",
     title: { zh: "新工具：PDF 合併", en: "New tool: Merge PDF" },

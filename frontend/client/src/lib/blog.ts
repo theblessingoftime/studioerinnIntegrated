@@ -227,8 +227,8 @@ export const blogPosts: BlogPost[] = [
           {
             lead: { zh: "標準、較小、最小：", en: "Standard, Smaller, Smallest: " },
             text: {
-              zh: "照片會重新壓縮，PDF 比較小。「拍照文件合成 PDF」預設用「標準」。",
-              en: "Photos are recompressed and the PDF is smaller. \"Turn document photos into one PDF\" uses Standard.",
+              zh: "照片會重新壓縮，長邊最多 3508 像素（A4 用 300 dpi 列印的大小），PDF 比較小。「拍照文件合成 PDF」預設用「標準」。",
+              en: "Photos are recompressed with the long side capped at 3508 pixels (A4 printed at 300 dpi), so the PDF is smaller. \"Turn document photos into one PDF\" uses Standard.",
             },
           },
           {
@@ -258,8 +258,8 @@ export const blogPosts: BlogPost[] = [
       {
         type: "paragraph",
         text: {
-          zh: "在 iPhone 上按「下載 PDF」會打開分享選單，選「儲存到檔案」。PDF 超過 50MB 時，改用 Safari 的一般下載，畫面會問你要不要下載這個檔案。",
-          en: "On iPhone, Download PDF opens the share menu; choose Save to Files. If the PDF is over 50MB, Safari's regular download is used instead, and you'll be asked whether to download the file.",
+          zh: "在 iPhone 上按「下載 PDF」會打開分享選單，選「儲存到檔案」。PDF 超過 50MB 時，畫面會問你要不要下載這個檔案，按「下載」後到「檔案」App 的「下載項目」找。",
+          en: "On iPhone, Download PDF opens the share menu; choose Save to Files. If the PDF is over 50MB, you'll be asked whether to download it; tap Download, then find it in Downloads in the Files app.",
         },
       },
       { type: "heading", text: { zh: "這個工具做不到的事", en: "What this tool can't do" } },

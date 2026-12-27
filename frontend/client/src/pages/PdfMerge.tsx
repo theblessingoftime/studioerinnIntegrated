@@ -15,7 +15,7 @@ import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { trackDownloadClick, trackEvent } from "@/lib/analytics";
-import { canShareThese, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
+import { canShareThese, downloadWithoutPreview, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { formatFileSize, triggerDownload } from "@/lib/mediaApi";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import {
@@ -70,6 +70,11 @@ const TEXT = {
   shareHint: {
     zh: "按下後會打開分享選單，選要存檔或傳送的地方（iPhone 選「儲存到檔案」）。",
     en: "This opens the share menu. Choose where to save or send it (on iPhone, choose Save to Files).",
+  },
+  // aws-v6.16.1：iPhone、iPad 超過 50 MB 直接下載，不打開預覽（lib/saveImage.ts 的 downloadWithoutPreview）
+  largeHint: {
+    zh: "檔案超過 50MB，按下後會問你「要下載…嗎？」，按「下載」後到「檔案」App 的「下載項目」找。",
+    en: "The file is over 50MB. You'll be asked whether to download it; tap Download, then find it in Downloads in the Files app.",
   },
   previewHint: {
     zh: "iPhone、iPad 會先打開 PDF，請按畫面上的分享按鈕，再選「儲存到檔案」。",
@@ -315,7 +320,8 @@ export default function PdfMerge() {
     }
   };
 
-  // 下載跟 JPG 轉 PDF 一樣：iPhone、App 內建瀏覽器先打開分享選單；超過 50 MB 改用一般下載（aws-v6.14.2）
+  // 下載跟 JPG 轉 PDF 一樣：iPhone、App 內建瀏覽器先打開分享選單；超過 50 MB 改用下載（aws-v6.14.2）。
+  // iPhone、iPad 下載大 PDF 用 downloadWithoutPreview，不打開預覽（aws-v6.16.1，原因見 lib/saveImage.ts）
   const resultFitsShareSheet = result !== null && fitsShareSheet(result.blob.size);
   const downloadPdf = async () => {
     if (!result) return;
@@ -328,12 +334,18 @@ export default function PdfMerge() {
     } else {
       trackDownloadClick("pdf_merge", "single");
     }
+    if (isApple && !resultFitsShareSheet) {
+      downloadWithoutPreview(result.blob, result.name);
+      return;
+    }
     triggerDownload(result.url, result.name);
   };
 
   let downloadHint: LocalizedText | null = null;
   if (prefersShare && resultFitsShareSheet) {
     downloadHint = TEXT.shareHint;
+  } else if (isApple && !resultFitsShareSheet) {
+    downloadHint = TEXT.largeHint;
   } else if (isInApp) {
     downloadHint = TEXT.inAppHint;
   } else if (isApple) {

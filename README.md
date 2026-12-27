@@ -176,8 +176,16 @@ v6.11.0 起減色在 Web Worker 執行（`workers/pngQuantize.worker.ts`）；�
 
 紙張：A4（橫的圖用橫式，其他用直式，圖片等比例放進頁面並置中）或「跟圖片一樣大」（1 像素 = 0.75 pt，即 96 dpi）；邊界：無或窄（10 mm）。
 一次最多 50 張（每張圖片都要留在記憶體裡）。
+重新轉成 JPEG 時長邊最多 3508 像素（`PDF_MAX_EDGE`，A4 用 300 dpi 列印的大小，v6.16.1）；原畫質不縮。
+iPhone 16e（2400 萬像素）19 張選「標準」原本是 72.31 MB，跟原檔差不多大（2026/12/27 實測）。
+`lib/localImage.ts` 的解碼與 `toBlob` 最多等 60 秒（`STEP_TIMEOUT_MS`），超過回 `TIMEOUT`：
+iPhone Safari 畫布記憶體不夠時 `toBlob` 可能一直不回覆，畫面會停在「處理中」（同一個分頁先做完 166MB 的 PDF 後實測卡住 15 分鐘）。
+圖片壓縮頁遇到 `TIMEOUT` 跟 `TOO_LARGE` 一樣，先問使用者要不要上傳處理。
 下載：iPhone／iPad 與 App 內建瀏覽器改用系統的分享選單（iPhone 的 Safari 用一般下載會先打開 PDF 預覽，2026/12/24 實測）；
-分享選單只有 https 網站才有，用 `http://192.168…` 在區域網路測試時會退回一般下載，並顯示「按分享 → 儲存到檔案」的提示。只「寫」PDF、不讀使用者的 PDF，所以用不到 pdf-lib 的 PDF 解析功能。
+分享選單只有 https 網站才有，用 `http://192.168…` 在區域網路測試時會退回一般下載，並顯示「按分享 → 儲存到檔案」的提示。
+iPhone、iPad 超過 50MB 的 PDF 用 `lib/saveImage.ts` 的 `downloadWithoutPreview`（v6.16.1，PDF 合併也是）：
+Blob 類型改成 `application/octet-stream`，Safari 才會跳出「要下載…嗎？」而不是打開 PDF 預覽（165.91 MB 預覽打不開，顯示 WebKitBlobResource 錯誤 1）；
+網址等 60 秒才釋放，太早釋放 iOS 也會出現同樣的錯誤。只「寫」PDF、不讀使用者的 PDF，所以用不到 pdf-lib 的 PDF 解析功能。
 音樂與影片仍然由後端處理。
 
 ### PDF 合併（v6.16.0）

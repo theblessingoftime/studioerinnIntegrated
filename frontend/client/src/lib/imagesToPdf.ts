@@ -35,6 +35,13 @@ const MAX_ATTEMPTS = 3;
 // 原畫質的 PNG 最多幾個像素：pdf-lib 會把 PNG 整張解開（每個像素 4 bytes）再壓縮，
 // 2,500 萬像素就要約 100MB 記憶體。超過的改成重新轉 JPEG，避免手機記憶體不夠讓分頁當掉
 const ORIGINAL_PNG_MAX_PIXELS = 25_000_000;
+// 重新轉成 JPEG 時，長邊最多幾個像素（aws-v6.16.1，Robert 2026/12/27 同意）：
+// A4 長邊 297 mm 用 300 dpi 列印是 3508 像素，再高印出來也看不出差別，只會讓 PDF 變大、手機記憶體不夠。
+// 2026/12/27 實測 iPhone 16e（2400 萬像素）19 張選「標準」，PDF 72.31 MB，平均每頁約 3.8 MB，跟原檔差不多大。
+// 「原畫質」不套用：放原檔的不縮，HEIC、WebP 這類要轉檔的也維持原本的解析度
+export const PDF_MAX_EDGE = 3508;
+// PNG 原檔先讓瀏覽器解一次（browserCanDecode）最多等多久；等太久就改走重新轉檔
+const DECODE_CHECK_TIMEOUT_MS = 30 * 1000;
 // 重做時多留一點餘裕，避免又剛好超過一點點
 const RETRY_MARGIN = 0.97;
 // 第二輪的新額度要比第一輪的額度多這個比例以上才重做：差太少畫質幾乎一樣，卻要多花一倍時間
@@ -116,12 +123,23 @@ async function browserCanDecode(file: File) {
   if (typeof createImageBitmap !== "function") {
     return false;
   }
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), DECODE_CHECK_TIMEOUT_MS);
+  });
   try {
-    const bitmap = await createImageBitmap(file);
+    const bitmap = await Promise.race([createImageBitmap(file), timeout]);
+    if (bitmap === null) {
+      return false;
+    }
     bitmap.close();
     return true;
   } catch {
     return false;
+  } finally {
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -156,12 +174,18 @@ async function prepareOriginal(image: PdfBuildImage): Promise<PreparedPage | nul
 
 async function reencode(image: PdfBuildImage, index: number, settings: PdfBuildSettings, pageBytes: number): Promise<PreparedPage> {
   try {
+    // 原畫質（而且沒填目標大小，跟 prepareImage 的 useOriginal 同一個條件）才不限制解析度
+    let maxEdge = PDF_MAX_EDGE;
+    if (settings.original && pageBytes <= 0) {
+      maxEdge = 0;
+    }
     const result = await processImageLocally(image.file, {
       format: "jpeg",
       quality: settings.quality,
       maxWidth: 0,
       targetSizeKB: pageBytes / BYTES_PER_KB,
       pngColors: 0,
+      maxEdge,
     });
     // 轉好的 JPEG 已經依 EXIF 轉正，只剩使用者自己轉的角度
     return {

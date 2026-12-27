@@ -19,7 +19,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { pdfScenarios } from "@/lib/scenarios";
 import { trackDownloadClick, trackEvent } from "@/lib/analytics";
 import { readScenarioId, readTargetSize } from "@/lib/toolLinks";
-import { canShareThese, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
+import { canShareThese, downloadWithoutPreview, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { formatFileSize, triggerDownload } from "@/lib/mediaApi";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { MAX_PDF_IMAGES, PdfBuildError, buildPdf, type PdfPhase } from "@/lib/imagesToPdf";
@@ -94,6 +94,11 @@ const TEXT = {
     zh: "按下後會打開分享選單，選要存檔或傳送的地方（iPhone 選「儲存到檔案」）。",
     en: "This opens the share menu. Choose where to save or send it (on iPhone, choose Save to Files).",
   },
+  // aws-v6.16.1：iPhone、iPad 超過 50 MB 直接下載，不打開預覽（lib/saveImage.ts 的 downloadWithoutPreview）
+  largeHint: {
+    zh: "檔案超過 50MB，按下後會問你「要下載…嗎？」，按「下載」後到「檔案」App 的「下載項目」找。",
+    en: "The file is over 50MB. You'll be asked whether to download it; tap Download, then find it in Downloads in the Files app.",
+  },
   previewHint: {
     zh: "iPhone、iPad 會先打開 PDF，請按畫面上的分享按鈕，再選「儲存到檔案」。",
     en: "iPhone and iPad open the PDF first. Tap the Share button, then choose Save to Files.",
@@ -129,6 +134,11 @@ const IMAGE_ERRORS: Partial<Record<LocalImageErrorCode, LocalizedText>> = {
   TOO_LARGE: {
     zh: "第 {n} 張圖片太大，這台裝置處理不了。請移除，或先縮小再加入。",
     en: "Image {n} is too large for this device. Remove it or shrink it first.",
+  },
+  // aws-v6.16.1：解碼或輸出等超過 60 秒（lib/localImage.ts 的 STEP_TIMEOUT_MS），多半是手機記憶體不夠
+  TIMEOUT: {
+    zh: "第 {n} 張處理太久沒有完成，可能是手機記憶體不夠。請重新整理頁面再試，或減少張數。",
+    en: "Image {n} took too long to process. Your phone may be low on memory. Reload the page and try again, or use fewer images.",
   },
   DECODE_FAILED: {
     zh: "打不開第 {n} 張圖片，請確認檔案沒有損壞，而且是 JPG、PNG、WebP 或 HEIC。",
@@ -452,8 +462,9 @@ export default function JpgToPdf() {
 
   // App 內建瀏覽器（LINE、Threads…）常常不能直接下載；iPhone 的 Safari 會先打開預覽（見 lib/saveImage.ts）。
   // 這兩種情況先打開分享選單，裡面可以選「儲存到檔案」；分享失敗才改用一般下載
-  // aws-v6.14.2：超過 50 MB 的 PDF 不打開分享選單（iPhone 打不開，按了沒反應），改用一般下載；
-  // iPhone 會先打開 PDF 預覽，再從預覽的分享按鈕存檔（見下面的 previewHint）
+  // aws-v6.14.2：超過 50 MB 的 PDF 不打開分享選單（iPhone 打不開，按了沒反應），改用下載。
+  // aws-v6.16.1：iPhone、iPad 下載大 PDF 不能用一般的 <a download>，Safari 會打開預覽，
+  // 太大（實測 165.91 MB）就打不開；改用 downloadWithoutPreview，一定跳出「要下載…嗎？」
   const resultFitsShareSheet = result !== null && fitsShareSheet(result.blob.size);
   const downloadPdf = async () => {
     if (!result) return;
@@ -466,6 +477,10 @@ export default function JpgToPdf() {
     } else {
       trackDownloadClick("pdf", "single");
     }
+    if (isApple && !resultFitsShareSheet) {
+      downloadWithoutPreview(result.blob, result.name);
+      return;
+    }
     triggerDownload(result.url, result.name);
   };
 
@@ -474,6 +489,8 @@ export default function JpgToPdf() {
   let downloadHint: LocalizedText | null = null;
   if (prefersShare && resultFitsShareSheet) {
     downloadHint = TEXT.shareHint;
+  } else if (isApple && !resultFitsShareSheet) {
+    downloadHint = TEXT.largeHint;
   } else if (isInApp) {
     downloadHint = TEXT.inAppHint;
   } else if (isApple) {

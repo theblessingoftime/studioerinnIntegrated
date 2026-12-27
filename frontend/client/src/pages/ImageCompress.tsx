@@ -100,6 +100,11 @@ const UPLOAD_REASONS: Partial<Record<LocalImageErrorCode, LocalizedText>> = {
     zh: "這張圖片太大，這台裝置處理不了，要上傳到伺服器才能處理。",
     en: "This image is too large for this device. It needs to be uploaded to our server.",
   },
+  // aws-v6.16.1：等超過 60 秒（多半是記憶體不夠），伺服器可以處理，跟 TOO_LARGE 一樣先問
+  TIMEOUT: {
+    zh: "這張圖片在這台裝置處理太久沒有完成（可能是記憶體不夠），可以上傳到伺服器處理，或重新整理頁面再試。",
+    en: "This image took too long to process on this device (it may be low on memory). You can upload it to our server, or reload the page and try again.",
+  },
   FORMAT_UNSUPPORTED: {
     zh: "這個瀏覽器不能直接轉成 WebP。改選 JPEG 再按「全部處理」，就不用上傳。",
     en: "This browser can't create WebP files. Choose JPEG and click Process All to avoid uploading.",
