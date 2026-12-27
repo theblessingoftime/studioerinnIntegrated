@@ -12,7 +12,17 @@ export interface WorkerReply<T> {
   error?: string;
 }
 
-export function runWorkerTask<T>(createWorker: () => Worker, message: unknown, transfer: Transferable[]): Promise<T> {
+// 超過時間還沒做完：Worker 已經被關掉（aws-v6.16.0）
+export class WorkerTimeoutError extends Error {
+  constructor() {
+    super("worker timed out");
+    this.name = "WorkerTimeoutError";
+  }
+}
+
+// timeoutMs（aws-v6.16.0 起，選填）：處理使用者給的檔案（例如 PDF）時，壞檔可能讓 Worker 一直算下去，
+// 畫面會一直轉圈。設了時間就在時間到時關掉 Worker、回 WorkerTimeoutError。不設 = 跟以前一樣一直等
+export function runWorkerTask<T>(createWorker: () => Worker, message: unknown, transfer: Transferable[], timeoutMs?: number): Promise<T> {
   return new Promise((resolve, reject) => {
     let worker: Worker;
     try {
@@ -21,8 +31,15 @@ export function runWorkerTask<T>(createWorker: () => Worker, message: unknown, t
       reject(err);
       return;
     }
-    worker.onmessage = (event: MessageEvent<WorkerReply<T>>) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const finish = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
       worker.terminate();
+    };
+    worker.onmessage = (event: MessageEvent<WorkerReply<T>>) => {
+      finish();
       const reply = event.data;
       if (reply.error !== undefined || reply.result === undefined) {
         reject(new Error(reply.error || "worker returned no result"));
@@ -31,9 +48,15 @@ export function runWorkerTask<T>(createWorker: () => Worker, message: unknown, t
       resolve(reply.result);
     };
     worker.onerror = (event) => {
-      worker.terminate();
+      finish();
       reject(new Error(event.message || "worker failed"));
     };
+    if (timeoutMs !== undefined) {
+      timer = setTimeout(() => {
+        worker.terminate();
+        reject(new WorkerTimeoutError());
+      }, timeoutMs);
+    }
     worker.postMessage(message, transfer);
   });
 }

@@ -63,6 +63,8 @@ export function initAnalytics() {
 //   開始 → 成功／失敗，兩者相比就知道有多少人完成。fail_reason 是程式的代碼（例如 http_413），不是錯誤訊息
 // - JPG 轉 PDF（aws-v6.11.0 起，tool = pdf）：一份 PDF 算一次轉檔（不是每張圖片各一次），
 //   output_format 固定是 pdf，另外多一個參數 page_count（頁數）
+// - PDF 合併（aws-v6.16.0 起，tool = pdf_merge）：一次合併算一次轉檔，output_format 固定是 pdf，
+//   另外有 page_count（合併後的頁數）、file_count（幾個檔案）
 //
 // ⚠️ 參數只能放「選項」這類匿名資料，絕對不能放檔名、檔案內容或任何使用者輸入的文字：
 // 隱私權政策承諾檔案不會傳給 Google。
@@ -91,6 +93,6 @@ export function getFailReason(err: unknown): string {
 
 export type DownloadMethod = "single" | "all" | "share";
 
-export function trackDownloadClick(tool: "image" | "music" | "video" | "pdf" | "mp3", method: DownloadMethod) {
+export function trackDownloadClick(tool: "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge", method: DownloadMethod) {
   trackEvent("download_click", { tool, method });
 }

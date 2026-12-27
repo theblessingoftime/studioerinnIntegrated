@@ -8,7 +8,7 @@ import { ChevronRight } from "lucide-react";
 const CONTACT_EMAIL = "hello@studioerinn.com";
 const GA_OPT_OUT_URL = "https://tools.google.com/dlpage/gaoptout";
 
-// 第一節：要跟程式的實際行為一致（圖片：lib/localImage.ts；JPG 轉 PDF：lib/imagesToPdf.ts；
+// 第一節：要跟程式的實際行為一致（圖片：lib/localImage.ts；JPG 轉 PDF：lib/imagesToPdf.ts；PDF 合併：lib/pdfMerge.ts；
 // 影片轉 MP3：lib/videoToAudio.ts；上傳的檔案：後端 utils/fileCleanup.js）
 const FILES_TEXT = {
   heading: { zh: "一、你的檔案", en: "1. Your files" },
@@ -20,6 +20,11 @@ const FILES_TEXT = {
   pdf: {
     zh: "JPG 轉 PDF：照片的處理與 PDF 的產生都在你的瀏覽器裡完成，照片和 PDF 都不會上傳到我們的伺服器。",
     en: "JPG to PDF: your photos are processed and the PDF is created entirely in your browser. Neither the photos nor the PDF are uploaded to our server.",
+  },
+  // aws-v6.16.0：PDF 合併完全在瀏覽器處理，打不開的檔案只會顯示原因，不會上傳
+  pdfMerge: {
+    zh: "PDF 合併：檢查與合併 PDF 都在你的瀏覽器裡完成，你選的 PDF 和合併後的檔案都不會上傳到我們的伺服器。",
+    en: "Merge PDF: your PDFs are checked and merged entirely in your browser. Neither the PDFs you choose nor the merged file are uploaded to our server.",
   },
   // aws-v6.12.0：影片轉 MP3 做不到時先問使用者才上傳（POST /audio/from-video）
   mp3: {
@@ -72,7 +77,7 @@ export default function Privacy() {
 
         <article className="prose prose-slate max-w-none">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("隱私權政策", "Privacy Policy")}</h1>
-          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 25 日", "Last updated: December 25, 2026")}</p>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 27 日", "Last updated: December 27, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
@@ -82,6 +87,7 @@ export default function Privacy() {
             <h2 className="text-xl font-semibold text-slate-900 mt-10 mb-4">{pickText(FILES_TEXT.heading, lang)}</h2>
             <p>{pickText(FILES_TEXT.images, lang)}</p>
             <p>{pickText(FILES_TEXT.pdf, lang)}</p>
+            <p>{pickText(FILES_TEXT.pdfMerge, lang)}</p>
             <p>{pickText(FILES_TEXT.mp3, lang)}</p>
             <p>{pickText(FILES_TEXT.uploads, lang)}</p>
 

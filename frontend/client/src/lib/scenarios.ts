@@ -17,7 +17,8 @@ import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
 // mp3：影片轉 MP3（aws-v6.12.0），目前只有常見問題，沒有情境卡
-export type ToolKey = "image" | "music" | "video" | "pdf" | "mp3";
+// pdf = JPG 轉 PDF；pdf_merge = PDF 合併（aws-v6.16.0）
+export type ToolKey = "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge";
 
 export type ScenarioSource = { label: LocalizedText; url: string };
 
@@ -797,6 +798,67 @@ export const faqItems: FaqItem[] = [
       {
         zh: "一次最多 50 張。每一張都要先在你的裝置上處理好再組成 PDF，張數太多時手機的記憶體可能不夠。",
         en: "Up to 50 photos at a time. Each one is processed on your device before the PDF is built, so too many photos can run a phone out of memory.",
+      },
+    ],
+  },
+  // ── aws-v6.16.0：PDF 合併 ──
+  {
+    id: "pdfmerge-is-upload",
+    tools: ["pdf_merge"],
+    question: { zh: "PDF 會上傳嗎？", en: "Are my PDFs uploaded?" },
+    answer: [
+      {
+        zh: "不會。檢查檔案、合併 PDF，都在你的手機或電腦上完成，檔案不會傳到我們的伺服器。",
+        en: "No. Checking the files and merging them both happen on your phone or computer. Nothing is sent to our server.",
+      },
+    ],
+  },
+  {
+    id: "pdfmerge-cannot-add",
+    tools: ["pdf_merge"],
+    question: { zh: "為什麼有些 PDF 不能合併？", en: "Why can't some PDFs be merged?" },
+    answer: [
+      {
+        zh: "要輸入密碼才能打開的 PDF，目前不支援。請先用原本開啟它的軟體移除密碼，再加入。",
+        en: "PDFs that need a password to open aren't supported yet. Remove the password in the app you normally open it with, then add it again.",
+      },
+      {
+        zh: "有些 PDF 不用密碼就能打開，但製作的人設定了「不允許組合頁面」。我們會照這個設定，不合併這種檔案。",
+        en: "Some PDFs open without a password, but their author has set them to not allow page assembly. We respect that setting and don't merge these files.",
+      },
+      {
+        zh: "檔案損壞、副檔名是 .pdf 但其實不是 PDF，也會顯示無法加入。",
+        en: "Damaged files, or files named .pdf that aren't really PDFs, are also marked as unable to add.",
+      },
+    ],
+  },
+  {
+    id: "pdfmerge-what-changes",
+    tools: ["pdf_merge"],
+    question: { zh: "合併後內容會變嗎？", en: "Does merging change the content?" },
+    answer: [
+      {
+        zh: "頁面原封不動複製，不重新壓縮，文字、圖片的畫質跟原本一樣，合併後的大小大約是所有檔案加起來。",
+        en: "Pages are copied as they are, with no recompression, so text and images look the same. The merged file is about as large as all the files combined.",
+      },
+      {
+        zh: "有兩個地方不會保留：書籤（目錄）會消失；表單已經填好的內容還看得到，但欄位不能再修改。",
+        en: "Two things aren't kept: bookmarks (the outline) are removed, and form fields still show what was filled in but can no longer be edited.",
+      },
+    ],
+  },
+  {
+    id: "pdfmerge-order-and-limit",
+    tools: ["pdf_merge"],
+    question: { zh: "可以調整順序嗎？一次最多幾個？", en: "Can I change the order? How many files at once?" },
+    answer: [
+      {
+        zh: "可以。用每個檔案旁邊的上、下箭頭調整順序，合併後的 PDF 會照清單由上到下排列。",
+        en: "Yes. Use the up and down arrows next to each file. The merged PDF follows the list from top to bottom.",
+      },
+      {
+        zh: "一次最多 20 個檔案、合計 200MB。檔案都要先放進手機或電腦的記憶體才能合併，太多太大時可能記憶體不夠。",
+        en: "Up to 20 files and 200MB in total. All files have to fit in your device's memory to be merged, so too many or too large files may run out of memory.",
       },
     ],
   },

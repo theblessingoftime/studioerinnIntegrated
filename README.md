@@ -73,8 +73,8 @@ studioerinn/
 │   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
 │   └── client/src/
-│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、MusicConverter、VideoConverter、VideoToMp3…）
-│       ├── workers/         # Web Worker：PNG 減色、組合 PDF（在背景執行緒跑，畫面不會卡住）
+│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、PdfMerge、MusicConverter、VideoConverter、VideoToMp3…）
+│       ├── workers/         # Web Worker：PNG 減色、組合 PDF、檢查與合併 PDF（在背景執行緒跑，畫面不會卡住）
 │       ├── components/      # 共用元件（上傳框、情境卡片、品質選擇器…）
 │       ├── hooks/           # 共用的頁面邏輯：useProcessAll（全部處理）、useDownloadAll／useImageDownloadAll（全部下載）
 │       └── lib/             # 網站內容的資料檔（見「要改網站內容時」）與工具函式：
@@ -180,6 +180,22 @@ v6.11.0 起減色在 Web Worker 執行（`workers/pngQuantize.worker.ts`）；�
 分享選單只有 https 網站才有，用 `http://192.168…` 在區域網路測試時會退回一般下載，並顯示「按分享 → 儲存到檔案」的提示。只「寫」PDF、不讀使用者的 PDF，所以用不到 pdf-lib 的 PDF 解析功能。
 音樂與影片仍然由後端處理。
 
+### PDF 合併（v6.16.0）
+
+`/pdf-merge` **完全在瀏覽器處理，沒有後端 API**，打不開的檔案只顯示原因，不會上傳。用 **@cantoo/pdf-lib 2.11.1**（pdf-lib 有在維護的 fork，MIT），不用 JPG 轉 PDF 的 pdf-lib 1.17.1：
+1.17.1 是 2021/11 的版本，而且打不開任何加密的 PDF，連「不用密碼就能打開、只限制編輯」的也不行（硬開會輸出壞檔，2026/12/27 實測）。JPG 轉 PDF 這版先不換。
+
+流程（主執行緒 `lib/pdfMerge.ts`，Worker 裡的實際工作 `lib/pdfMergeCore.ts`、`workers/pdfMerge.worker.ts`）：
+
+1. 加入清單時一個一個檢查：先看檔案前 1024 bytes 有沒有 `%PDF-`（不看副檔名），再送到 Worker 讀加密設定與頁數，每個檔案最多等 30 秒
+2. 加密檔的規則（Robert 2026/12/27 決定）：要密碼才能打開的先不支援；只限制編輯的照檔案的權限（`/P` 第 4 位元可修改，或 R ≥ 3 時第 11 位元可組合頁面）才合併
+3. 按「合併 PDF」時照清單順序用 `copyPages` 複製所有頁面，最多等 2 分鐘。頁面原封不動、不重新壓縮；書籤不保留，表單填好的內容看得到但欄位不能再改
+
+上限：一次最多 20 個檔、合計 200MB（`MAX_MERGE_FILES`、`MAX_MERGE_TOTAL_BYTES`，照顧 iPhone 的記憶體：143MB 的 PDF 在電腦上合併就用了約 350MB）。
+`lib/pdfMergeCore.ts` 會 import @cantoo/pdf-lib（約 250KB），主執行緒只能用 `import type`，否則套件會被打進主程式。
+`runWorkerTask`（`lib/workerTask.ts`）v6.16.0 起可以設逾時：時間到就關掉 Worker、回 `WorkerTimeoutError`，避免壞檔讓畫面一直轉。
+下載跟 JPG 轉 PDF 一樣（iPhone、App 內建瀏覽器用分享選單；超過 50MB 改一般下載）。
+
 ### 影片轉 MP3 在哪裡處理（v6.12.0）
 
 `/video-to-mp3` 先在**使用者的瀏覽器**處理（`lib/videoToAudio.ts` → `lib/videoToAudioCore.ts`，用 Mediabunny），影片不會上傳：
@@ -229,6 +245,7 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | `convert_fail` | 一個檔案處理失敗 | `tool`、`output_format`、`fail_reason`（程式代碼，例如 `http_413`） |
 | （影片轉 MP3） | 同上三個事件，`tool` = `mp3`，另有 `source`（`browser` 在瀏覽器處理／`server` 使用者同意後上傳） | `tool`、`output_format`（`mp3`／`m4a`）、`source` |
 | （JPG 轉 PDF） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每張各一次 | `tool` = `pdf`、`output_format` = `pdf`、另有 `page_count` |
+| （PDF 合併） | 一次合併算一次 `convert_start`／`success`／`fail` | `tool` = `pdf_merge`、`output_format` = `pdf`、另有 `page_count`、`file_count` |
 | `upload_needed` | 圖片或影片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
@@ -737,7 +754,7 @@ docker compose --profile nginx down
 - 授權全文與原始碼位置放在 `frontend/client/public/licenses/mediabunny-lame.txt`（網址 `/licenses/mediabunny-lame.txt`），免責聲明頁有連結
 - 升級這兩個套件時，要同步更新這個檔案裡的版本號
 
-其他前端套件（upng-js、pdf-lib、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
+其他前端套件（upng-js、pdf-lib、@cantoo/pdf-lib〔PDF 合併，v6.16.0〕、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
 
 ## 部署到正式環境時
 

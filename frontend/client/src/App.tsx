@@ -14,6 +14,7 @@ import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
 import ImageCompress from "./pages/ImageCompress";
 import JpgToPdf from "./pages/JpgToPdf";
+import PdfMerge from "./pages/PdfMerge";
 import MusicConverter from "./pages/MusicConverter";
 import VideoConverter from "./pages/VideoConverter";
 import VideoToMp3 from "./pages/VideoToMp3";
@@ -31,6 +32,7 @@ function Router() {
       <Route path="/blog/:slug" component={BlogPost} />
       <Route path="/compress" component={ImageCompress} />
       <Route path="/jpg-to-pdf" component={JpgToPdf} />
+      <Route path="/pdf-merge" component={PdfMerge} />
       <Route path="/music" component={MusicConverter} />
       <Route path="/video" component={VideoConverter} />
       <Route path="/video-to-mp3" component={VideoToMp3} />

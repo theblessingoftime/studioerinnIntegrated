@@ -67,6 +67,18 @@ export const seoPages: PageMeta[] = [
     },
   },
   {
+    // aws-v6.16.0。網址與標題 Robert 2026/12/27 選定（Google Trends：pdf合併 453，是查過最大的字）
+    path: "/pdf-merge",
+    title: {
+      zh: "PDF 合併・多個 PDF 合成一個檔案（免上傳）｜StudioErinn",
+      en: "Merge PDF: Combine PDFs into One File (No Upload) | StudioErinn",
+    },
+    description: {
+      zh: "免費把多個 PDF 照你排的順序合併成一個檔案，頁面原封不動、不重新壓縮，一次最多 20 個、合計 200MB。PDF 在你的裝置上處理，不用上傳、不用註冊，也沒有浮水印。",
+      en: "Merge several PDFs into one file for free, in the order you choose. Pages are copied as they are, with no recompression — up to 20 files and 200MB at a time. PDFs are processed on your device: no upload, no sign-up, no watermark.",
+    },
+  },
+  {
     path: "/music",
     title: {
       zh: "線上 MP3 轉檔・M4A 轉 MP3・音樂格式轉換｜StudioErinn",

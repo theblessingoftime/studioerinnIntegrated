@@ -275,12 +275,14 @@ export const blogPosts: BlogPost[] = [
           },
           {
             text: {
-              zh: "只能把圖片做成 PDF。目前不能合併現成的 PDF 檔，也不能壓縮已經做好的 PDF。",
-              en: "It only turns images into a PDF. It can't currently merge existing PDF files or compress a PDF you already have.",
+              zh: "只能把圖片做成 PDF。要把現成的 PDF 合成一個檔案，請用下面的 PDF 合併；目前還不能壓縮已經做好的 PDF。",
+              en: "It only turns images into a PDF. To combine existing PDFs into one file, use Merge PDF below. Compressing a PDF you already have isn't possible yet.",
             },
           },
         ],
       },
+      // aws-v6.16.0：PDF 合併上線，原本寫「目前不能合併現成的 PDF」改成連過去
+      { type: "link", path: "/pdf-merge", text: { zh: "前往 PDF 合併", en: "Open Merge PDF" } },
       { type: "heading", text: { zh: "資料來源", en: "Sources" } },
       {
         type: "table",

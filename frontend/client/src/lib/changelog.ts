@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/27",
     category: "feature",
+    version: "aws-v6.16.0",
+    title: { zh: "新工具：PDF 合併", en: "New tool: Merge PDF" },
+    description: {
+      zh: "新增 PDF 合併：把多個 PDF 照你排的順序合成一個檔案，頁面原封不動、不重新壓縮，一次最多 20 個、合計 200MB。PDF 在你的裝置上處理，不用上傳。要密碼才能打開的 PDF，以及製作的人設定不允許組合頁面的 PDF，目前不能合併。",
+      en: "New Merge PDF tool: combine several PDFs into one file in the order you choose, with pages copied as they are and no recompression — up to 20 files and 200MB at a time. PDFs are processed on your device, with no upload. PDFs that need a password to open, or whose author doesn't allow page assembly, can't be merged yet.",
+    },
+  },
+  {
+    date: "2026/12/27",
+    category: "feature",
     version: "aws-v6.15.0",
     title: { zh: "新增工具指南：JPG 轉 PDF", en: "New guide: JPG to PDF" },
     description: {
