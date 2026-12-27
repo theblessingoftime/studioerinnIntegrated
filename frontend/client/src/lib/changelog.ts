@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/27",
+    category: "feature",
+    version: "aws-v6.15.0",
+    title: { zh: "新增工具指南：JPG 轉 PDF", en: "New guide: JPG to PDF" },
+    description: {
+      zh: "部落格新增一篇工具指南，教你把多張照片照順序合成一個 PDF，也說明紙張選 A4 還是跟圖片一樣大、怎麼壓到網站規定的大小，以及 iPhone 的 HEIC 照片怎麼用。JPG 轉 PDF 的「拍照文件合成 PDF」情境卡和常見問題，也加上了這篇指南的連結。",
+      en: "A new guide on the blog shows how to combine photos in order into one PDF, whether to choose A4 or image-sized pages, how to fit a site's size limit, and how to use iPhone HEIC photos. The \"Turn document photos into one PDF\" card and the FAQ in JPG to PDF now link to the guide.",
+    },
+  },
+  {
     date: "2026/12/26",
     category: "improvement",
     version: "aws-v6.14.2",

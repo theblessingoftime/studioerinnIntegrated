@@ -12,7 +12,7 @@
 // - 音訊 quality 1-100 對應 64k～320k（後端 qualityToBitrate）：100 → 320k、50 → 192k、25 → 128k
 // - maxWidth 空字串 = 不縮放；影片的 "1920" / "1280" / "854" 對應 1080p / 720p / 480p
 
-import { HEIC_GUIDE_PATH, PHOTO_TOO_LARGE_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
+import { HEIC_GUIDE_PATH, JPG_TO_PDF_GUIDE_PATH, PHOTO_TOO_LARGE_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
@@ -649,6 +649,11 @@ export const pdfScenarios: Scenario<PdfPreset>[] = [
       },
     ],
     sources: [],
+    // aws-v6.15.0：工具頁連回指南（60 天 SEO 計畫策略 C：工具頁與指南互相連結）
+    guide: {
+      path: JPG_TO_PDF_GUIDE_PATH,
+      label: { zh: "完整教學：排順序、紙張大小、壓到指定大小", en: "Full guide: page order, page size and file size" },
+    },
   },
 ];
 
@@ -760,6 +765,10 @@ export const faqItems: FaqItem[] = [
         en: "With many pages and a small target, each page gets very little space and text may become hard to read. Split it into two PDFs, or check whether the site accepts larger files.",
       },
     ],
+    article: {
+      path: JPG_TO_PDF_GUIDE_PATH,
+      label: { zh: "JPG 轉 PDF 怎麼做：排順序、紙張大小、壓到指定大小", en: "JPG to PDF guide: page order, page size and file size" },
+    },
   },
   {
     id: "pdf-original-quality",

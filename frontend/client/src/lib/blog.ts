@@ -69,8 +69,242 @@ const HEIC_TO_JPG_LINK = `${COMPRESS_PATH}?scenario=heic-to-jpeg`;
 const VIDEO_TO_MP3_PATH = "/video-to-mp3";
 const SOURCE_URL_SPOTIFY_AUDIO_EPISODES = "https://support.spotify.com/creators/article/12584546836507";
 
+// JPG 轉 PDF 指南（aws-v6.15.0）。官方來源 2026/12/27 查證
+// ⚠️ scenario 的值要跟 scenarios.ts 的情境 id 一樣
+export const JPG_TO_PDF_GUIDE_PATH = "/blog/jpg-to-pdf";
+const JPG_TO_PDF_PATH = "/jpg-to-pdf";
+const SOURCE_URL_APPLE_HEIF = "https://support.apple.com/116944";
+
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "jpg-to-pdf",
+    category: "guide",
+    date: "2026/12/27",
+    // 標題 Robert 2026/12/27 從三個選項選定 A（Google Trends：jpg轉pdf 約 342、圖片轉pdf 約 52、照片轉pdf 約 43；
+    // iphone照片轉pdf、多張照片轉pdf 都是 0，所以 iPhone 寫成文章裡的一節）
+    title: {
+      zh: "JPG 轉 PDF 怎麼做？多張照片合併成一個 PDF 免上傳教學",
+      en: "How to Convert JPG to PDF: Combine Photos into One PDF Without Uploading",
+    },
+    seoTitle: {
+      zh: "JPG 轉 PDF 教學｜多張照片合併、排順序、壓到指定大小｜StudioErinn",
+      en: "JPG to PDF Guide: Combine, Reorder and Resize Photos | StudioErinn",
+    },
+    summary: {
+      zh: "把拍照的申請表、收據、作業合成一個 PDF，照片在你的手機或電腦上處理，不用上傳。也說明怎麼排順序、紙張選 A4 還是跟圖片一樣大，以及怎麼壓到網站規定的大小。",
+      en: "Combine photos of forms, receipts or homework into one PDF, processed on your phone or computer with no upload. Plus how to order the pages, choose A4 or image-sized pages, and fit a site's size limit.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "要交申請表、報名資料、收據或作業時，常常是用手機一頁一頁拍下來，但網站或收件的人只收一個 PDF 檔。把這些照片照順序合成一個 PDF，寄信、上傳、列印都比較方便。",
+          en: "When you need to hand in a form, an application, receipts or homework, you often photograph it page by page with your phone, but the site or the person receiving it wants a single PDF. Combining the photos in order into one PDF makes it easier to email, upload or print.",
+        },
+      },
+      { type: "heading", text: { zh: "三個步驟合成 PDF", en: "Three steps to one PDF" } },
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          {
+            text: {
+              zh: "點下面的連結，打開 JPG 轉 PDF 工具。「拍照文件合成 PDF」已經選好 A4 和窄邊界。",
+              en: "Use a link below to open the JPG to PDF tool. \"Turn document photos into one PDF\" already selects A4 with a narrow margin.",
+            },
+          },
+          {
+            text: {
+              zh: "選擇照片（可以一次選很多張），再用箭頭排好順序。",
+              en: "Choose your photos (you can pick several at once), then use the arrows to put them in order.",
+            },
+          },
+          {
+            text: {
+              zh: "按「產生 PDF」，再按「下載 PDF」。iPhone 會打開分享選單，選「儲存到檔案」。",
+              en: "Click Create PDF, then Download PDF. On iPhone, a share menu opens; choose Save to Files.",
+            },
+          },
+        ],
+      },
+      {
+        type: "link",
+        path: `${JPG_TO_PDF_PATH}?scenario=photo-documents-to-pdf`,
+        text: { zh: "拍照文件合成 PDF（A4、窄邊界）", en: "Turn document photos into one PDF (A4, narrow margin)" },
+      },
+      { type: "link", path: JPG_TO_PDF_PATH, text: { zh: "直接打開 JPG 轉 PDF", en: "Open JPG to PDF" } },
+      { type: "heading", text: { zh: "照片會上傳嗎？", en: "Are my photos uploaded?" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "不會。處理照片、組成 PDF，都在你的手機或電腦上完成，照片不會傳到我們的伺服器。支援 JPG、PNG、WebP、HEIC，一次最多 50 張。",
+          en: "No. Processing the photos and building the PDF both happen on your phone or computer, and your photos aren't sent to our server. JPG, PNG, WebP and HEIC are supported, up to 50 at a time.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "這台裝置處理不了某張照片時（例如解析度太大），那一張會顯示失敗，不會改成上傳。可以先把那張照片縮小，或換一張。",
+          en: "If your device can't process a photo (for example, its resolution is too high), that photo is marked as failed. It is never uploaded instead. Shrink that photo first, or use a different one.",
+        },
+      },
+      { type: "heading", text: { zh: "排順序、轉方向", en: "Ordering and rotating pages" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "順序：", en: "Order: " },
+            text: {
+              zh: "PDF 照列表由上到下排列，用每張照片旁邊的上、下箭頭調整。",
+              en: "The PDF follows the list from top to bottom. Use the up and down arrows next to each photo.",
+            },
+          },
+          {
+            lead: { zh: "方向：", en: "Rotation: " },
+            text: {
+              zh: "手機直拍的照片會自動轉正。方向還是不對的話按旋轉鈕，每按一次順時針轉 90 度，旋轉不會重新壓縮照片。",
+              en: "Portrait phone photos are turned upright automatically. If a page is still sideways, tap the rotate button to turn it 90° clockwise. Rotating doesn't recompress the photo.",
+            },
+          },
+          {
+            lead: { zh: "截圖：", en: "Screenshots: " },
+            text: {
+              zh: "在電腦上可以按 Ctrl+V（Mac 是 ⌘+V），直接貼上剛截的圖。",
+              en: "On a computer, press Ctrl+V (⌘+V on Mac) to paste a screenshot you just took.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "紙張大小和邊界怎麼選？", en: "Which page size and margin?" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "A4：", en: "A4: " },
+            text: {
+              zh: "要列印，或上傳申請文件時選這個。每張照片放一頁，橫的照片會用橫式頁面。",
+              en: "Choose this for printing or submitting documents. Each photo gets its own page, and landscape photos get a landscape page.",
+            },
+          },
+          {
+            lead: { zh: "跟圖片一樣大：", en: "Same as the image: " },
+            text: {
+              zh: "每一頁的大小跟照片一樣，適合截圖、只在螢幕上看的文件。",
+              en: "Each page matches its photo. Good for screenshots and documents read on screen.",
+            },
+          },
+          {
+            lead: { zh: "邊界：", en: "Margin: " },
+            text: {
+              zh: "選 A4 時，用「窄（1 公分）」比較不會在列印時切到字。",
+              en: "With A4, the Narrow (1 cm) margin makes it less likely that text is cut off when printed.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "這些是本站的建議。如果收件的單位有規定紙張大小或格式，請照他們的規定。",
+          en: "These are our suggestions. If the place you're submitting to sets a page size or format, follow their rules.",
+        },
+      },
+      { type: "heading", text: { zh: "畫質和檔案大小", en: "Quality and file size" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "原畫質：", en: "Original: " },
+            text: {
+              zh: "JPG 和 PNG 原封不動放進 PDF，不重新壓縮，畫質跟原圖一樣，PDF 大小約等於所有照片加起來。HEIC、WebP 會轉成高畫質的 JPG。",
+              en: "JPG and PNG files go into the PDF as they are, with no recompression, so quality stays the same and the PDF is about as large as all the photos combined. HEIC and WebP are converted to high-quality JPG.",
+            },
+          },
+          {
+            lead: { zh: "標準、較小、最小：", en: "Standard, Smaller, Smallest: " },
+            text: {
+              zh: "照片會重新壓縮，PDF 比較小。「拍照文件合成 PDF」預設用「標準」。",
+              en: "Photos are recompressed and the PDF is smaller. \"Turn document photos into one PDF\" uses Standard.",
+            },
+          },
+          {
+            lead: { zh: "目標檔案大小：", en: "Target file size: " },
+            text: {
+              zh: "網站寫「2MB 以下」時，填 2 MB。這個大小會平均分給每一頁，自動調整畫質，必要時縮小圖片；可以填 20KB 到 20MB。",
+              en: "If a site says \"under 2MB\", enter 2 MB. The size is shared evenly across the pages, and quality (and, if needed, image size) is adjusted for you. You can enter 20KB to 20MB.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "張數多、目標又小時，每一頁分到的空間太少，字會看不清楚，畫面會提醒你目標太小。這時可以把目標調高，或分成兩個 PDF。",
+          en: "With many pages and a small target, each page gets too little room to stay readable, and you'll be told the target is too small. Raise the target or split it into two PDFs.",
+        },
+      },
+      { type: "heading", text: { zh: "iPhone 拍的照片", en: "Photos taken on iPhone" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "iPhone 的相機格式設成「高效率」時，照片會存成 HEIF（副檔名 .heic）。Apple 的說明寫，在「設定 → 相機 → 格式」改成「最相容」，新拍的照片才會是 JPEG。用這個工具不用改設定，HEIC 照片可以直接選，會轉成高畫質的 JPG 放進 PDF。",
+          en: "When the iPhone camera format is set to High Efficiency, photos are saved as HEIF (.heic files). Apple explains that choosing Most Compatible under Settings > Camera > Formats makes new photos JPEG. You don't need to change this for our tool: pick your HEIC photos directly and they're converted to high-quality JPG inside the PDF.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "在 iPhone 上按「下載 PDF」會打開分享選單，選「儲存到檔案」。PDF 超過 50MB 時，改用 Safari 的一般下載，畫面會問你要不要下載這個檔案。",
+          en: "On iPhone, Download PDF opens the share menu; choose Save to Files. If the PDF is over 50MB, Safari's regular download is used instead, and you'll be asked whether to download the file.",
+        },
+      },
+      { type: "heading", text: { zh: "這個工具做不到的事", en: "What this tool can't do" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "不會自動裁掉背景，也不會把拍歪的文件拉直。拍的時候盡量正對文件、讓文件填滿畫面，效果最好。",
+              en: "It doesn't crop the background or straighten skewed pages. For the best result, hold the phone straight above the document and fill the frame.",
+            },
+          },
+          {
+            text: {
+              zh: "只能把圖片做成 PDF。目前不能合併現成的 PDF 檔，也不能壓縮已經做好的 PDF。",
+              en: "It only turns images into a PDF. It can't currently merge existing PDF files or compress a PDF you already have.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "資料來源", en: "Sources" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "來源", en: "Source" },
+          { zh: "這篇用到的內容", en: "What we used" },
+        ],
+        rows: [
+          [
+            { text: { zh: "Apple：在 Apple 裝置上使用 HEIF 或 HEVC 媒體", en: "Apple: Using HEIF or HEVC media on Apple devices" }, url: SOURCE_URL_APPLE_HEIF },
+            { text: { zh: "「高效率」與「最相容」的設定位置，以及各自存成的格式", en: "Where to find High Efficiency and Most Compatible, and the formats each saves" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2026 年 12 月 27 日。手機的設定名稱可能會隨系統更新改變。",
+          en: "Last checked: December 27, 2026. Setting names may change with system updates.",
+        },
+      },
+      { type: "link", path: JPG_TO_PDF_PATH, text: { zh: "前往 JPG 轉 PDF 工具", en: "Open the JPG to PDF tool" } },
+    ],
+  },
   {
     slug: "mp4-to-mp3",
     category: "guide",
