@@ -31,6 +31,12 @@ fs.writeFileSync(path.join(publicDir, 'index.html'), '<html></html>');
 fs.writeFileSync(path.join(publicDir, 'assets', 'index-AbC123.js'), 'console.log(1)');
 fs.writeFileSync(path.join(publicDir, 'favicon-32.png'), 'png');
 fs.writeFileSync(path.join(publicDir, 'images', 'assets', 'logo.png'), 'png');
+// aws-v6.18.0：PDF 轉 JPG 的 PDF.js 資料檔放在 assets/pdfjs-<版本>/ 的子資料夾裡（frontend/vite.config.ts 的 pdfjsAssets）
+fs.mkdirSync(path.join(publicDir, 'assets', 'pdfjs-6.5.438', 'cmaps'), { recursive: true });
+fs.mkdirSync(path.join(publicDir, 'assets', 'pdfjs-6.5.438', 'wasm'), { recursive: true });
+fs.writeFileSync(path.join(publicDir, 'assets', 'pdfjs-6.5.438', 'cmaps', 'UniCNS-UCS2-H.bcmap'), 'cmap');
+fs.writeFileSync(path.join(publicDir, 'assets', 'pdfjs-6.5.438', 'wasm', 'openjpeg.wasm'), 'wasm');
+fs.writeFileSync(path.join(publicDir, 'assets', 'pdf.worker.min-AbC123.mjs'), 'export {}');
 
 const staticApp = express();
 staticApp.use(express.static(publicDir, { setHeaders: createPublicCacheHeaders(publicDir) }));
@@ -50,6 +56,23 @@ describe('前端靜態檔案', () => {
     const res = await request(staticApp).get('/assets/index-AbC123.js');
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe(CACHE_IMMUTABLE);
+  });
+
+  it('/assets/ 底下子資料夾的檔案（PDF.js 的 cmaps）也應快取一年：網址帶版本號，升級時網址會變', async () => {
+    const res = await request(staticApp).get('/assets/pdfjs-6.5.438/cmaps/UniCNS-UCS2-H.bcmap');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe(CACHE_IMMUTABLE);
+  });
+
+  // PDF.js 的 Worker 是 ES module（.mjs）、解碼器是 WebAssembly：
+  // 類型不對時瀏覽器會拒絕執行（module Worker 要 JavaScript 類型；用串流編譯 WebAssembly 要 application/wasm）
+  it('.mjs 應回 JavaScript 類型、.wasm 應回 application/wasm', async () => {
+    const worker = await request(staticApp).get('/assets/pdf.worker.min-AbC123.mjs');
+    expect(worker.status).toBe(200);
+    expect(worker.headers['content-type']).toMatch(/^(text|application)\/javascript/);
+    const wasm = await request(staticApp).get('/assets/pdfjs-6.5.438/wasm/openjpeg.wasm');
+    expect(wasm.status).toBe(200);
+    expect(wasm.headers['content-type']).toMatch(/^application\/wasm/);
   });
 
   it('index.html 應每次確認有沒有新版（no-cache），並保留 ETag', async () => {

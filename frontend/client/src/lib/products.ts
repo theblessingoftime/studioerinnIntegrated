@@ -17,7 +17,7 @@ export interface Category {
 }
 
 export const categories: Category[] = [
-  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、JPG 轉 PDF、PDF 合併、音樂與影片轉檔、影片轉 MP3 工具", en: "Image compression, JPG to PDF, PDF merging, audio & video conversion, and video to MP3 tools" }, productCount: 6 },
+  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、JPG 轉 PDF、PDF 合併、PDF 轉 JPG、音樂與影片轉檔、影片轉 MP3 工具", en: "Image compression, JPG to PDF, PDF merging, PDF to JPG, audio & video conversion, and video to MP3 tools" }, productCount: 7 },
 ];
 
 export const products: Product[] = [
@@ -44,6 +44,14 @@ export const products: Product[] = [
     tags: [{ zh: "PDF", en: "PDF" }, { zh: "合併", en: "Merge" }],
     category: "media-tools", icon: "Files", url: "/pdf-merge",
     features: [{ zh: "多檔合併", en: "Combine files" }, { zh: "調整順序", en: "Reorder files" }, { zh: "不重新壓縮", en: "No recompression" }],
+  },
+  {
+    id: "pdf-to-jpg", slug: "pdf-to-jpg",
+    title: { zh: "PDF 轉 JPG", en: "PDF to JPG" },
+    description: { zh: "把 PDF 每一頁存成一張 JPG，可以選 150 或 300 dpi。在你的裝置上處理，不用上傳。", en: "Save every page of a PDF as a JPG, at 150 or 300 dpi. Processed on your device, with no upload." },
+    tags: [{ zh: "PDF", en: "PDF" }, { zh: "圖片", en: "Image" }, { zh: "JPG", en: "JPG" }],
+    category: "media-tools", icon: "FileImage", url: "/pdf-to-jpg",
+    features: [{ zh: "每頁一張", en: "One image per page" }, { zh: "150／300 dpi", en: "150 / 300 dpi" }, { zh: "密碼 PDF", en: "Password PDFs" }],
   },
   {
     id: "music-converter", slug: "music-converter",

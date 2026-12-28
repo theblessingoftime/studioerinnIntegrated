@@ -39,8 +39,9 @@ function createMergeWorker() {
 }
 
 // PDF 檔頭是「%PDF-」，規格允許前面有一點其他資料，所以看前 1024 bytes 有沒有出現。
-// 不看副檔名：.pdf 的圖片、Word 檔改名都會在這裡擋下
-async function looksLikePdf(file: File) {
+// 不看副檔名：.pdf 的圖片、Word 檔改名都會在這裡擋下。
+// aws-v6.18.0 起 PDF 轉 JPG（lib/pdfToJpg.ts）也用這個檢查，所以 export
+export async function looksLikePdf(file: File) {
   const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
   const marker = [0x25, 0x50, 0x44, 0x46, 0x2d];
   for (let i = 0; i + marker.length <= head.length; i += 1) {

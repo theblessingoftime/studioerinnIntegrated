@@ -79,6 +79,18 @@ export const seoPages: PageMeta[] = [
     },
   },
   {
+    // aws-v6.18.0。標題先照 JPG 轉 PDF、PDF 合併的寫法，等 Robert 確認後再定稿
+    path: "/pdf-to-jpg",
+    title: {
+      zh: "PDF 轉 JPG・每一頁存成圖片（免上傳）｜StudioErinn",
+      en: "PDF to JPG: Save Every Page as an Image (No Upload) | StudioErinn",
+    },
+    description: {
+      zh: "免費把 PDF 每一頁轉成 JPG 圖片，可選 150 dpi（螢幕、傳 LINE）或 300 dpi（列印），有密碼的 PDF 輸入密碼也能轉，一次最多 200 頁。PDF 在你的裝置上處理，不用上傳、不用註冊，也沒有浮水印。",
+      en: "Turn every page of a PDF into a JPG for free, at 150 dpi (screens, messaging) or 300 dpi (printing). Password-protected PDFs work once you enter the password, up to 200 pages at a time. Processed on your device: no upload, no sign-up, no watermark.",
+    },
+  },
+  {
     path: "/music",
     title: {
       zh: "線上 MP3 轉檔・M4A 轉 MP3・音樂格式轉換｜StudioErinn",

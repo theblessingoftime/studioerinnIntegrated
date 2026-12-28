@@ -1,5 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import fs from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { SITE_URL, canonicalUrl, notFoundMeta, seoPages } from "./client/src/lib/seo";
@@ -43,8 +44,78 @@ function seoFiles(): Plugin {
   };
 }
 
+// PDF 轉 JPG（aws-v6.18.0）用的 PDF.js 資料檔，放到 /assets/pdfjs-<版本>/（lib/pdfToJpg.ts 的 assetUrl）。
+// 為什麼自己寫：只是複製幾個資料夾，不為這件事多裝一個套件。
+// 為什麼放 /assets/ 底下、網址帶版本號：後端對 /assets/ 設快取一年（utils/cacheControl.js），
+// 檔案內容只會跟著 PDF.js 版本改變，升級後網址也會變，不會拿到舊檔。
+// 不複製 quickjs-eval（PDF 裡的 JavaScript 執行環境）：我們只畫圖，不執行 PDF 裡的程式
+const PDFJS_DIR = path.resolve(import.meta.dirname, "node_modules", "pdfjs-dist");
+const PDFJS_ASSET_FOLDERS = ["cmaps", "standard_fonts", "wasm", "iccs"];
+const PDFJS_SKIPPED_FILES = /quickjs/i;
+
+function readPdfjsVersion(): string {
+  const packageJson = JSON.parse(fs.readFileSync(path.join(PDFJS_DIR, "package.json"), "utf8"));
+  return packageJson.version;
+}
+
+function listPdfjsAssets(): string[] {
+  const files: string[] = [];
+  PDFJS_ASSET_FOLDERS.forEach((folder) => {
+    fs.readdirSync(path.join(PDFJS_DIR, folder)).forEach((name) => {
+      if (!PDFJS_SKIPPED_FILES.test(name)) {
+        files.push(`${folder}/${name}`);
+      }
+    });
+  });
+  return files;
+}
+
+function pdfjsAssets(): Plugin {
+  const prefix = `/assets/pdfjs-${readPdfjsVersion()}/`;
+  let isSsrBuild = false;
+  return {
+    name: "studioerinn-pdfjs-assets",
+    configResolved(config) {
+      isSsrBuild = Boolean(config.build.ssr);
+    },
+    // 開發模式（npm run dev）：直接從 node_modules 讀。只回應清單裡的檔案，其他網址交給下一個處理
+    configureServer(server) {
+      const allowed = new Set(listPdfjsAssets());
+      server.middlewares.use((req, res, next) => {
+        const url = req.url || "";
+        if (!url.startsWith(prefix)) {
+          next();
+          return;
+        }
+        const relative = decodeURIComponent(url.slice(prefix.length).split("?")[0]);
+        if (!allowed.has(relative)) {
+          next();
+          return;
+        }
+        if (relative.endsWith(".wasm")) {
+          res.setHeader("Content-Type", "application/wasm");
+        }
+        fs.createReadStream(path.join(PDFJS_DIR, relative)).pipe(res);
+      });
+    },
+    // build：複製到 dist/assets/pdfjs-<版本>/。SSR 的 build 用不到，跳過
+    generateBundle() {
+      if (isSsrBuild) {
+        return;
+      }
+      listPdfjsAssets().forEach((relative) => {
+        this.emitFile({
+          type: "asset",
+          fileName: `${prefix.slice(1)}${relative}`,
+          source: fs.readFileSync(path.join(PDFJS_DIR, relative)),
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), seoFiles()],
+  plugins: [react(), tailwindcss(), seoFiles(), pdfjsAssets()],
   resolve: {
     alias: [
       { find: "@", replacement: path.resolve(import.meta.dirname, "client", "src") },

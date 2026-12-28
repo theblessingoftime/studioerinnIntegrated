@@ -20,6 +20,12 @@ const LICENSE_TEXT = {
     en: "When Video to MP3 converts audio in your browser, it uses the open-source components Mediabunny and @mediabunny/mp3-encoder (MPL-2.0), with MP3 encoding by LAME (LGPL). License text and source code locations:",
   },
   mp3Link: { zh: "Mediabunny、LAME 授權說明", en: "Mediabunny and LAME licenses" },
+  // aws-v6.18.0：PDF 轉 JPG 在瀏覽器用 PDF.js（Apache-2.0），授權要求附上授權全文
+  pdfjsBody: {
+    zh: "PDF 轉 JPG 在瀏覽器裡打開 PDF 時，會使用 Mozilla 的開放原始碼元件 PDF.js（Apache-2.0 授權），以及它附帶的字型與解碼器。授權全文與原始碼位置：",
+    en: "When PDF to JPG opens a PDF in your browser, it uses Mozilla's open-source component PDF.js (Apache-2.0) and the fonts and decoders that come with it. License text and source code locations:",
+  },
+  pdfjsLink: { zh: "PDF.js 授權說明", en: "PDF.js license" },
 } satisfies Record<string, LocalizedText>;
 
 export default function Disclaimer() {
@@ -87,6 +93,10 @@ export default function Disclaimer() {
             <p>
               {pickText(LICENSE_TEXT.mp3Body, lang)}
               <a href="/licenses/mediabunny-lame.txt" className="text-indigo-600 hover:underline">{pickText(LICENSE_TEXT.mp3Link, lang)}</a>
+            </p>
+            <p>
+              {pickText(LICENSE_TEXT.pdfjsBody, lang)}
+              <a href="/licenses/pdfjs.txt" className="text-indigo-600 hover:underline">{pickText(LICENSE_TEXT.pdfjsLink, lang)}</a>
             </p>
           </div>
         </article>

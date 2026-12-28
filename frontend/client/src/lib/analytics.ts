@@ -65,6 +65,9 @@ export function initAnalytics() {
 //   output_format 固定是 pdf，另外多一個參數 page_count（頁數）
 // - PDF 合併（aws-v6.16.0 起，tool = pdf_merge）：一次合併算一次轉檔，output_format 固定是 pdf，
 //   另外有 page_count（合併後的頁數）、file_count（幾個檔案）
+// - PDF 轉 JPG（aws-v6.18.0 起，tool = pdf_to_jpg）：一份 PDF 算一次轉檔（不是每頁各一次），
+//   output_format 固定是 jpg，另外有 page_count（要轉的頁數）、dpi（150／300）；按「停止」不算失敗、不送 convert_fail。
+//   PDF 的密碼只在瀏覽器裡用，不會放進任何事件
 //
 // ⚠️ 參數只能放「選項」這類匿名資料，絕對不能放檔名、檔案內容或任何使用者輸入的文字：
 // 隱私權政策承諾檔案不會傳給 Google。
@@ -93,6 +96,6 @@ export function getFailReason(err: unknown): string {
 
 export type DownloadMethod = "single" | "all" | "share";
 
-export function trackDownloadClick(tool: "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge", method: DownloadMethod) {
+export function trackDownloadClick(tool: "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge" | "pdf_to_jpg", method: DownloadMethod) {
   trackEvent("download_click", { tool, method });
 }

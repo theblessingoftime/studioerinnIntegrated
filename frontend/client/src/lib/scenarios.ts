@@ -24,8 +24,8 @@ import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
 // mp3：影片轉 MP3（aws-v6.12.0），目前只有常見問題，沒有情境卡
-// pdf = JPG 轉 PDF；pdf_merge = PDF 合併（aws-v6.16.0）
-export type ToolKey = "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge";
+// pdf = JPG 轉 PDF；pdf_merge = PDF 合併（aws-v6.16.0）；pdf_to_jpg = PDF 轉 JPG（aws-v6.18.0）
+export type ToolKey = "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge" | "pdf_to_jpg";
 
 export type ScenarioSource = { label: LocalizedText; url: string };
 
@@ -871,6 +871,82 @@ export const faqItems: FaqItem[] = [
       {
         zh: "一次最多 20 個檔案、合計 200MB。檔案都要先放進手機或電腦的記憶體才能合併，太多太大時可能記憶體不夠。",
         en: "Up to 20 files and 200MB in total. All files have to fit in your device's memory to be merged, so too many or too large files may run out of memory.",
+      },
+    ],
+  },
+  // ── aws-v6.18.0：PDF 轉 JPG（數字跟 lib/pdfToJpg.ts 一致，改的時候要一起改）──
+  {
+    id: "pdftojpg-is-upload",
+    tools: ["pdf_to_jpg"],
+    question: { zh: "PDF 會上傳嗎？", en: "Is my PDF uploaded?" },
+    answer: [
+      {
+        zh: "不會。打開 PDF、把每一頁轉成 JPG，都在你的手機或電腦上完成，PDF 和轉好的圖片都不會傳到我們的伺服器。",
+        en: "No. Opening the PDF and turning each page into a JPG both happen on your phone or computer. Neither the PDF nor the images are sent to our server.",
+      },
+      {
+        zh: "有密碼的 PDF，密碼也只用來在你的裝置上打開檔案，不會上傳，也不會保存。",
+        en: "For password-protected PDFs, the password is only used to open the file on your device. It isn't uploaded or saved.",
+      },
+    ],
+  },
+  {
+    id: "pdftojpg-dpi",
+    tools: ["pdf_to_jpg"],
+    question: { zh: "150 dpi 和 300 dpi 要選哪個？", en: "Should I choose 150 or 300 dpi?" },
+    answer: [
+      {
+        zh: "在手機、電腦上看，或傳 LINE、Email，選 150 dpi 就夠清楚，檔案也小。要列印，或要放大看很小的字，選 300 dpi，圖片的長寬是 150 dpi 的 2 倍，檔案會大好幾倍（看內容而定，實測約 2～6 倍）。",
+        en: "For viewing on a phone or computer, or sending by message or email, 150 dpi is clear enough and keeps files small. For printing, or zooming in on small text, choose 300 dpi: images are twice as wide and tall as at 150 dpi, and files are several times larger (about 2–6 times in our tests, depending on the content).",
+      },
+      {
+        zh: "比 A4 大很多的頁面（例如 A3 用 300 dpi），圖片會超過手機能處理的大小，這時會自動降低解析度，讓整頁都放得進一張圖片。",
+        en: "Pages much larger than A4 (such as A3 at 300 dpi) would be too big for phones to handle, so the resolution is lowered automatically to fit the whole page in one image.",
+      },
+    ],
+  },
+  {
+    id: "pdftojpg-limit",
+    tools: ["pdf_to_jpg"],
+    question: { zh: "一次最多幾頁？檔案最大多大？", en: "How many pages and how large a file?" },
+    answer: [
+      {
+        zh: "一次一個 PDF，最大 200MB，最多轉 200 頁。超過 200 頁的 PDF 會轉第 1～200 頁。",
+        en: "One PDF at a time, up to 200MB, and up to 200 pages. For longer PDFs, pages 1–200 are converted.",
+      },
+      {
+        zh: "轉好的圖片要先放在裝置的記憶體裡才能下載，所以全部加起來超過 500MB 時會停下來，請改用 150 dpi 再試一次。",
+        en: "The images have to fit in your device's memory before you can download them, so conversion stops if they add up to more than 500MB. Try 150 dpi instead.",
+      },
+    ],
+  },
+  {
+    id: "pdftojpg-cannot",
+    tools: ["pdf_to_jpg"],
+    question: { zh: "為什麼有些 PDF 轉不了，或轉出來跟原本不一樣？", en: "Why can't some PDFs be converted, or look different?" },
+    answer: [
+      {
+        zh: "要密碼才能打開的 PDF，輸入正確的密碼就能轉。檔案損壞、副檔名是 .pdf 但其實不是 PDF，會顯示無法打開。",
+        en: "PDFs that need a password can be converted once you enter the right password. Damaged files, or files named .pdf that aren't really PDFs, can't be opened.",
+      },
+      {
+        zh: "PDF 裡沒有附上字型時，會用你裝置上的字型顯示，字的樣子可能跟原本稍微不同。少數用 XFA 格式做的動態表單，轉出來可能只有一頁提示文字，看不到表單內容。",
+        en: "If a PDF doesn't include its fonts, your device's fonts are used, so text may look slightly different. A few dynamic forms made in the XFA format may come out as a single page of notice text instead of the form.",
+      },
+    ],
+  },
+  {
+    id: "pdftojpg-save",
+    tools: ["pdf_to_jpg"],
+    question: { zh: "轉好的圖片怎麼存？", en: "How do I save the images?" },
+    answer: [
+      {
+        zh: "只有一頁時直接下載 JPG；多頁時打包成一個 ZIP 下載，檔名是「原檔名-p001.jpg」這樣照頁碼排列。",
+        en: "A single page downloads as a JPG. Several pages download as one ZIP, with files named like name-p001.jpg in page order.",
+      },
+      {
+        zh: "iPhone、iPad 按「儲存圖片」會打開分享選單，選「儲存影像」就會把全部圖片存到照片；也可以改按「下載 ZIP」。圖片加起來超過 50MB 時分享選單打不開，會改成下載 ZIP，存到「檔案」App。",
+        en: "On iPhone and iPad, Save Images opens the share menu; choose Save Image to put them all in Photos. You can also use Download ZIP. If the images add up to more than 50MB, the share menu can't open them, so they download as a ZIP to the Files app instead.",
       },
     ],
   },

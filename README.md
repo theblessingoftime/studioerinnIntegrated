@@ -17,6 +17,7 @@
 - libheif-js（LGPL-3.0）— 前端在瀏覽器解碼 HEIC（遇到 HEIC 才載入，見「圖片在哪裡處理」與「第三方授權」）
 - upng-js（MIT）— 前端把 PNG 減色（遇到要減色的 PNG 才載入，在 Web Worker 執行）
 - pdf-lib（MIT，1.17.1）— 前端把多張圖片組成 PDF（按「產生 PDF」才載入，在 Web Worker 執行）
+- pdfjs-dist（Mozilla 的 PDF.js，Apache-2.0，6.5.438，legacy build）— 前端把 PDF 每一頁畫成 JPG（進到 PDF 轉 JPG 頁、選了 PDF 才載入，見「PDF 轉 JPG」與「第三方授權」）
 - mediabunny（MPL-2.0，1.66.8）— 前端在瀏覽器把影片的聲音存成 MP3／M4A（進到影片轉 MP3 頁、按轉換才載入）
 - @mediabunny/mp3-encoder（含 LAME，LGPL，1.66.8）— 瀏覽器本身不會編 MP3 時才載入，在 Web Worker 執行（見「第三方授權」）
 
@@ -73,7 +74,7 @@ studioerinn/
 │   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
 │   └── client/src/
-│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、PdfMerge、MusicConverter、VideoConverter、VideoToMp3…）
+│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、PdfMerge、PdfToJpg、MusicConverter、VideoConverter、VideoToMp3…）
 │       ├── workers/         # Web Worker：PNG 減色、組合 PDF、檢查與合併 PDF（在背景執行緒跑，畫面不會卡住）
 │       ├── components/      # 共用元件（上傳框、情境卡片、品質選擇器…）
 │       ├── hooks/           # 共用的頁面邏輯：useProcessAll（全部處理）、useDownloadAll／useImageDownloadAll（全部下載）
@@ -86,6 +87,7 @@ studioerinn/
 │           ├── pdfLayout.ts     # PDF 每一頁的紙張大小、圖片位置與旋轉（A4／跟圖片一樣大、邊界）
 │           ├── pdfAssemble.ts   # 用 pdf-lib 把 JPEG／PNG 組成 PDF（Worker 與主執行緒共用）
 │           ├── pdfEmbedError.ts # 「某一頁放不進 PDF」的錯誤（不 import pdf-lib）
+│           ├── pdfToJpg.ts      # PDF 轉 JPG：用 PDF.js 打開 PDF（含密碼）、每一頁畫成 JPG
 │           ├── workerTask.ts    # 把一件工作交給 Web Worker、做完就關掉
 │           ├── videoToAudio.ts  # 影片轉 MP3／M4A 的入口：先判斷這台瀏覽器能不能做，能做才載入下一個檔案
 │           ├── videoToAudioCore.ts # 用 Mediabunny 在瀏覽器取出影片的聲音（只在需要時載入）
@@ -204,6 +206,32 @@ Blob 類型改成 `application/octet-stream`，Safari 才會跳出「要下載�
 `runWorkerTask`（`lib/workerTask.ts`）v6.16.0 起可以設逾時：時間到就關掉 Worker、回 `WorkerTimeoutError`，避免壞檔讓畫面一直轉。
 下載跟 JPG 轉 PDF 一樣（iPhone、App 內建瀏覽器用分享選單；超過 50MB 改一般下載）。
 
+### PDF 轉 JPG（v6.18.0）
+
+`/pdf-to-jpg` **完全在瀏覽器處理，沒有後端 API**，打不開的檔案只顯示原因，不會上傳。用 **pdfjs-dist 6.5.438**（Mozilla 的 PDF.js，Apache-2.0）的 **legacy build**：
+一般版直接呼叫 `Map.prototype.getOrInsertComputed`、`Math.sumPrecise` 這類很新的 JavaScript 功能，舊版 iPhone 沒有就會壞掉；legacy 版自己補上，只多約 20KB（2026/12/28 評估）。
+
+流程（`lib/pdfToJpg.ts`，頁面 `pages/PdfToJpg.tsx`）：
+
+1. 選檔後先看前 1024 bytes 有沒有 `%PDF-`（跟 PDF 合併共用 `lib/pdfMerge.ts` 的 `looksLikePdf`），再交給 PDF.js 打開，最多等 30 秒。PDF.js 在第一次選檔時才下載（主程式約 156KB、Worker 約 395KB，gzip 後）
+2. 要密碼時（`PasswordException`）顯示密碼框，使用者輸入後重新打開；密碼錯誤再顯示一次。密碼只交給瀏覽器裡的 PDF.js，不送出、不保存。只限制編輯、不用密碼就能打開的 PDF 直接轉
+3. 按「轉成 JPG」時一頁一頁畫到同一個畫布、`toBlob` 存成 JPG（品質 0.9），每頁最多等 60 秒；做完一頁才檢查「停止」
+
+規則（Robert 2026/12/28 決定）：解析度 150 dpi（預設）／300 dpi；PDF 最大 200MB（跟 PDF 合併一樣）；一次最多 200 頁。
+超過 200 頁的 PDF 只轉第 1～200 頁，按轉換前頁面上會先說明。
+另外兩個保護：單張圖片最多 4096 × 4096 像素（`MAX_PAGE_PIXELS`，iOS 18 以前的 Safari 畫布上限，A3 以上的大頁面自動降低解析度）；
+轉出來的圖片合計超過 500MB 就停止（`MAX_OUTPUT_BYTES`，圖片都要放在記憶體裡才能打包，300 dpi 的照片 PDF 每頁約 5MB）。
+
+PDF.js 的資料檔由 `vite.config.ts` 的 `pdfjsAssets` 外掛在 build 時從 node_modules 複製到 `dist/assets/pdfjs-<版本>/`（開發模式直接讀 node_modules）：
+`cmaps/`（沒有內嵌字型的中文 PDF 要靠它排字，2026/12/28 實測沒有它中文整段消失）、`standard_fonts/`、`wasm/`（JPEG 2000、JBIG2 解碼，含沒有 WebAssembly 時的備援 JS）、`iccs/`。
+不複製 `quickjs-eval`（執行 PDF 裡的 JavaScript 用，我們只畫圖）；也不用 PDF.js 的檢視器（viewer），所以跟 `enableScripting` 有關的 CVE-2026-16633 不適用，而且 6.5.438 已經是修正後的版本。
+放在 `/assets/` 底下、網址帶版本號，後端會設快取一年（`utils/cacheControl.js`）；升級 PDF.js 時網址自動改變。CSP 不用改（v6.9.0 的 `'wasm-unsafe-eval'` 已經夠用）。
+
+下載：一頁直接下載 JPG，多頁用 `lib/zip.ts` 在瀏覽器裡打包成 ZIP（`原檔名-p001.jpg`…）。
+iPhone、iPad 與 App 內建瀏覽器多一個「儲存圖片」按鈕，用分享選單一次存到照片（合計超過 50MB 時分享選單打不開，只留下載 ZIP；App 內建瀏覽器不能下載 ZIP，只留分享）。
+
+`npm ci` 會一起裝 pdfjs-dist 的選用套件 `@napi-rs/canvas`（給 Node 用的畫布），只在前端 build 階段的映像裡，不會進最後的映像檔，網頁也不會用到。
+
 ### 影片轉 MP3 在哪裡處理（v6.12.0）
 
 `/video-to-mp3` 先在**使用者的瀏覽器**處理（`lib/videoToAudio.ts` → `lib/videoToAudioCore.ts`，用 Mediabunny），影片不會上傳：
@@ -254,6 +282,7 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | （影片轉 MP3） | 同上三個事件，`tool` = `mp3`，另有 `source`（`browser` 在瀏覽器處理／`server` 使用者同意後上傳） | `tool`、`output_format`（`mp3`／`m4a`）、`source` |
 | （JPG 轉 PDF） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每張各一次 | `tool` = `pdf`、`output_format` = `pdf`、另有 `page_count` |
 | （PDF 合併） | 一次合併算一次 `convert_start`／`success`／`fail` | `tool` = `pdf_merge`、`output_format` = `pdf`、另有 `page_count`、`file_count` |
+| （PDF 轉 JPG） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每頁各一次；按「停止」不送 `convert_fail` | `tool` = `pdf_to_jpg`、`output_format` = `jpg`、另有 `page_count`、`dpi` |
 | `upload_needed` | 圖片或影片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
@@ -761,6 +790,12 @@ docker compose --profile nginx down
 - 沒有修改這兩個套件；MP3 編碼器是獨立的檔案（Worker），瀏覽器本身不會編 MP3 時才載入
 - 授權全文與原始碼位置放在 `frontend/client/public/licenses/mediabunny-lame.txt`（網址 `/licenses/mediabunny-lame.txt`），免責聲明頁有連結
 - 升級這兩個套件時，要同步更新這個檔案裡的版本號
+
+PDF 轉 JPG 用的 PDF.js 是 **Apache-2.0**，要附上授權全文；它附帶的 cmaps（Adobe，BSD-3-Clause）、標準字型（Foxit：BSD 類；Liberation：GPL-2.0 加字型例外）、
+JBIG2／JPEG 2000 解碼器（BSD）、qcms（MIT）各自的授權檔，build 時跟著複製到 `/assets/pdfjs-<版本>/` 底下：
+
+- 授權全文與每個元件的授權檔位置放在 `frontend/client/public/licenses/pdfjs.txt`（網址 `/licenses/pdfjs.txt`），免責聲明頁有連結
+- 升級 pdfjs-dist 時，要同步更新這個檔案裡的版本號與 `/assets/pdfjs-<版本>/` 路徑
 
 其他前端套件（upng-js、pdf-lib、@cantoo/pdf-lib〔PDF 合併，v6.16.0〕、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
 

@@ -21,6 +21,7 @@
     "lucide-react": "^0.453.0",
     "mediabunny": "1.66.8",
     "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "sonner": "^2.0.7",

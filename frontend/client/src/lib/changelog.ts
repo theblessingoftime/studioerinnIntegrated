@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/28",
     category: "feature",
+    version: "aws-v6.18.0",
+    title: { zh: "新增工具：PDF 轉 JPG", en: "New tool: PDF to JPG" },
+    description: {
+      zh: "新增 PDF 轉 JPG：把 PDF 的每一頁存成一張 JPG，可以選 150 dpi（螢幕、傳 LINE）或 300 dpi（列印），有密碼的 PDF 輸入密碼也能轉，一次最多 200 頁。PDF 在你的裝置上處理，不用上傳；多頁會打包成 ZIP，iPhone 可以直接存到照片。",
+      en: "New PDF to JPG tool: save every page of a PDF as a JPG at 150 dpi (screens, messaging) or 300 dpi (printing). Password-protected PDFs work once you enter the password, up to 200 pages at a time. The PDF is processed on your device with no upload; multiple pages download as a ZIP, and on iPhone you can save them straight to Photos.",
+    },
+  },
+  {
+    date: "2026/12/28",
+    category: "feature",
     version: "aws-v6.17.0",
     title: { zh: "新增工具指南：PDF 合併", en: "New guide: Merge PDF" },
     description: {
