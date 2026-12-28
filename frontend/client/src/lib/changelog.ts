@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/28",
+    category: "feature",
+    version: "aws-v6.17.0",
+    title: { zh: "新增工具指南：PDF 合併", en: "New guide: Merge PDF" },
+    description: {
+      zh: "部落格新增一篇工具指南，教你把多個 PDF 照順序合成一個檔案，也說明哪些 PDF 加不進去、合併後什麼會變，以及在 iPhone 上怎麼存檔。PDF 合併的常見問題加上了這篇指南的連結；影片轉 MP3 的常見問題也加上 MP4 轉 MP3 指南的連結。",
+      en: "A new guide on the blog shows how to merge several PDFs in order into one file, which PDFs can't be added, what changes after merging, and how to save on iPhone. The Merge PDF FAQ now links to the guide, and the Video to MP3 FAQ now links to the MP4 to MP3 guide.",
+    },
+  },
+  {
     date: "2026/12/27",
     category: "improvement",
     version: "aws-v6.16.1",

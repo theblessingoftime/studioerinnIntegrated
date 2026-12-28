@@ -12,7 +12,14 @@
 // - 音訊 quality 1-100 對應 64k～320k（後端 qualityToBitrate）：100 → 320k、50 → 192k、25 → 128k
 // - maxWidth 空字串 = 不縮放；影片的 "1920" / "1280" / "854" 對應 1080p / 720p / 480p
 
-import { HEIC_GUIDE_PATH, JPG_TO_PDF_GUIDE_PATH, PHOTO_TOO_LARGE_GUIDE_PATH, TRAFFIC_REPORT_GUIDE_PATH } from "@/lib/blog";
+import {
+  HEIC_GUIDE_PATH,
+  JPG_TO_PDF_GUIDE_PATH,
+  MP4_TO_MP3_GUIDE_PATH,
+  PDF_MERGE_GUIDE_PATH,
+  PHOTO_TOO_LARGE_GUIDE_PATH,
+  TRAFFIC_REPORT_GUIDE_PATH,
+} from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
@@ -831,6 +838,11 @@ export const faqItems: FaqItem[] = [
         en: "Damaged files, or files named .pdf that aren't really PDFs, are also marked as unable to add.",
       },
     ],
+    // aws-v6.17.0：連到 PDF 合併指南
+    article: {
+      path: PDF_MERGE_GUIDE_PATH,
+      label: { zh: "PDF 合併怎麼做：排順序、加不進去的原因、iPhone 存檔", en: "Merge PDF guide: ordering, files that can't be added, saving on iPhone" },
+    },
   },
   {
     id: "pdfmerge-what-changes",
@@ -892,6 +904,11 @@ export const faqItems: FaqItem[] = [
         en: "In a few cases the browser can't do it, such as an older browser (like Safari before iOS 26) or an AVI or WMV video. You'll see Needs upload, and the video is uploaded only after you tap Upload. Uploaded videos are deleted right after conversion, and the result within about 90 minutes. Uploaded videos can be up to 200MB and 2 hours long.",
       },
     ],
+    // aws-v6.17.0：工具頁連回 MP4 轉 MP3 指南（12/25 上線時只有指南連到工具頁）
+    article: {
+      path: MP4_TO_MP3_GUIDE_PATH,
+      label: { zh: "MP4 轉 MP3 怎麼做：MP3、M4A 和音質怎麼選", en: "MP4 to MP3 guide: choosing MP3 or M4A and the quality" },
+    },
   },
   {
     id: "mp3-or-m4a",

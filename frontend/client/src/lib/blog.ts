@@ -66,6 +66,8 @@ const SOURCE_URL_LINE_OA_IMAGE =
 const HEIC_TO_JPG_LINK = `${COMPRESS_PATH}?scenario=heic-to-jpeg`;
 
 // 影片轉 MP3 指南（aws-v6.13.0）。官方來源 2026/12/25 查證
+// aws-v6.17.0：匯出給 scenarios.ts，讓影片轉 MP3 的常見問題連到這篇
+export const MP4_TO_MP3_GUIDE_PATH = "/blog/mp4-to-mp3";
 const VIDEO_TO_MP3_PATH = "/video-to-mp3";
 const SOURCE_URL_SPOTIFY_AUDIO_EPISODES = "https://support.spotify.com/creators/article/12584546836507";
 
@@ -75,8 +77,212 @@ export const JPG_TO_PDF_GUIDE_PATH = "/blog/jpg-to-pdf";
 const JPG_TO_PDF_PATH = "/jpg-to-pdf";
 const SOURCE_URL_APPLE_HEIF = "https://support.apple.com/116944";
 
+// PDF 合併指南（aws-v6.17.0）。內容只寫工具本身的行為（pages/PdfMerge.tsx、lib/pdfMerge.ts），沒有引用外部規定
+// ⚠️ 上限（20 個、200MB）、iPhone 50MB 的說法跟程式綁在一起，改程式時這裡要一起改
+export const PDF_MERGE_GUIDE_PATH = "/blog/pdf-merge";
+const PDF_MERGE_PATH = "/pdf-merge";
+
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "pdf-merge",
+    category: "guide",
+    date: "2026/12/28",
+    // 標題 Robert 2026/12/28 選定 A（Google Trends 2026/12/27：pdf合併／合併pdf 約 449，Google 視為同一個字；
+    // pdf合併免費 約 4；多個pdf合併、pdf合併線上、pdf合併手機、iphone pdf合併、pdf合併軟體 都是 0）
+    title: {
+      zh: "PDF 合併怎麼做？多個 PDF 合成一個檔案免上傳教學",
+      en: "How to Merge PDFs: Combine Several PDFs into One File Without Uploading",
+    },
+    seoTitle: {
+      zh: "PDF 合併教學｜多個 PDF 合成一個、排順序、不重新壓縮｜StudioErinn",
+      en: "Merge PDF Guide: Combine, Reorder, No Recompression | StudioErinn",
+    },
+    summary: {
+      zh: "把申請表、證明文件、收據等多個 PDF 照順序合成一個檔案，在你的手機或電腦上處理，不用上傳。也說明哪些 PDF 加不進去、合併後什麼會變，以及 iPhone 怎麼存檔。",
+      en: "Combine forms, certificates and receipts into one PDF in the order you choose, processed on your phone or computer with no upload. Plus which PDFs can't be added, what changes after merging, and how to save on iPhone.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "報名、申請或報帳時，手上常常有好幾份 PDF：申請表、證明文件、收據各一個檔案，但網站或收件的人只收一個檔案。把它們照順序合成一個 PDF，上傳、寄信、列印都比較方便。",
+          en: "When you apply, register or file expenses, you often have several PDFs: a form, a certificate, a receipt, each in its own file. But the site or the person receiving them wants a single file. Merging them in order into one PDF makes uploading, emailing and printing easier.",
+        },
+      },
+      { type: "heading", text: { zh: "三個步驟合併 PDF", en: "Three steps to merge PDFs" } },
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          {
+            text: {
+              zh: "點下面的連結，打開 PDF 合併工具。",
+              en: "Use the link below to open the Merge PDF tool.",
+            },
+          },
+          {
+            text: {
+              zh: "選擇 PDF（可以一次選很多個），再用箭頭排好順序。",
+              en: "Choose your PDFs (you can pick several at once), then use the arrows to put them in order.",
+            },
+          },
+          {
+            text: {
+              zh: "按「合併 PDF」，再按「下載 PDF」。",
+              en: "Click Merge PDF, then Download PDF.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: PDF_MERGE_PATH, text: { zh: "前往 PDF 合併", en: "Open Merge PDF" } },
+      { type: "heading", text: { zh: "PDF 會上傳嗎？", en: "Are my PDFs uploaded?" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "不會。檢查檔案、合併 PDF，都在你的手機或電腦上完成，檔案不會傳到我們的伺服器。",
+          en: "No. Checking the files and merging them both happen on your phone or computer. Nothing is sent to our server.",
+        },
+      },
+      { type: "heading", text: { zh: "排順序和合併結果", en: "Ordering and the merged file" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "順序：", en: "Order: " },
+            text: {
+              zh: "合併後的 PDF 照清單由上到下排列，用每個檔案旁邊的上、下箭頭調整。",
+              en: "The merged PDF follows the list from top to bottom. Use the up and down arrows next to each file.",
+            },
+          },
+          {
+            lead: { zh: "結果：", en: "Result: " },
+            text: {
+              zh: "合併完成後會顯示總頁數和檔案大小。下載的檔名是「第一個檔案的名稱-merged.pdf」。",
+              en: "When it's done, you'll see the total pages and file size. The download is named after the first file, followed by -merged.pdf.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "合併後什麼不變、什麼會變", en: "What stays the same and what changes" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "不變：", en: "Unchanged: " },
+            text: {
+              zh: "頁面原封不動複製，不重新壓縮，文字和圖片的畫質跟原本一樣。合併後的大小，大約是所有檔案加起來。",
+              en: "Pages are copied as they are, with no recompression, so text and images look the same. The merged file is about as large as all the files combined.",
+            },
+          },
+          {
+            lead: { zh: "會變：", en: "Changed: " },
+            text: {
+              zh: "書籤（目錄）會消失；表單已經填好的內容還看得到，但欄位不能再修改。",
+              en: "Bookmarks (the outline) are removed, and form fields still show what was filled in but can no longer be edited.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "為什麼有些 PDF 加不進去？", en: "Why can't some PDFs be added?" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "選好檔案後，工具會先檢查每個 PDF。加不進去的檔案會標成紅色，要先移除才能合併。",
+          en: "After you choose your files, each PDF is checked first. Files that can't be added are marked in red and need to be removed before you can merge.",
+        },
+      },
+      // 手機上表格第二欄會被截斷（12/25 MP4 指南也遇過），改成清單
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "要密碼才能打開：", en: "Needs a password to open: " },
+            text: { zh: "目前不支援。請先用原本開啟它的軟體移除密碼，再加入。", en: "Not supported yet. Remove the password in the app you normally open it with, then add it again." },
+          },
+          {
+            lead: { zh: "不允許組合頁面：", en: "Page assembly not allowed: " },
+            text: { zh: "這個 PDF 不用密碼就能打開，但製作的人設定了不允許組合頁面。我們照這個設定，不合併這種檔案。", en: "The PDF opens without a password, but its author doesn't allow page assembly. We respect that setting and don't merge it." },
+          },
+          {
+            lead: { zh: "檔案損壞、沒有任何頁面、不是 PDF：", en: "Damaged, no pages, or not a PDF: " },
+            text: { zh: "這個檔案打不開，或副檔名是 .pdf 但其實不是 PDF。請移除它，換一個檔案。", en: "The file can't be opened, or it's named .pdf but isn't really a PDF. Remove it and use another file." },
+          },
+          {
+            lead: { zh: "檢查太久沒有完成：", en: "Checking took too long: " },
+            text: { zh: "檔案可能有問題。請移除它再試一次。", en: "The file may have a problem. Remove it and try again." },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "一次可以合併多少？", en: "How many files at once?" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "一次最多 20 個檔案、合計 200MB，至少要 2 個才能合併。所有檔案都要先放進手機或電腦的記憶體，太多太大時可能記憶體不夠。如果合併很久都沒有完成，畫面會告訴你，這時請減少檔案再試一次。",
+          en: "Up to 20 files and 200MB in total, and at least 2 to merge. All files have to fit in your device's memory, so too many or too large files may run out of memory. If merging takes too long, you'll be told; try again with fewer files.",
+        },
+      },
+      { type: "heading", text: { zh: "在 iPhone 上存檔", en: "Saving on iPhone" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "50MB 以下：", en: "Up to 50MB: " },
+            text: {
+              zh: "按「下載 PDF」會打開分享選單，選「儲存到檔案」。",
+              en: "Download PDF opens the share menu; choose Save to Files.",
+            },
+          },
+          {
+            lead: { zh: "超過 50MB：", en: "Over 50MB: " },
+            text: {
+              zh: "畫面會問你要不要下載這個檔案，按「下載」後，到「檔案」App 的「下載項目」找。",
+              en: "You'll be asked whether to download the file. Tap Download, then find it in Downloads in the Files app.",
+            },
+          },
+          {
+            lead: { zh: "在 LINE 等 App 裡打開時：", en: "Inside apps like LINE: " },
+            text: {
+              zh: "按了沒有反應的話，請改用 Safari 或 Chrome 打開這個網頁再下載。",
+              en: "If nothing happens, open this page in Safari or Chrome and download again.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "這個工具做不到的事", en: "What this tool can't do" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "不能壓縮 PDF。合併後的大小大約是所有檔案加起來，如果超過網站規定的上限，目前沒有辦法用這個工具縮小。",
+              en: "It can't compress PDFs. The merged file is about as large as all the files combined, and if that's over a site's limit, this tool can't make it smaller yet.",
+            },
+          },
+          {
+            text: {
+              zh: "不能刪除、旋轉或調整單一頁面的順序，只能調整整個檔案的順序。",
+              en: "It can't delete, rotate or reorder individual pages. You can only reorder whole files.",
+            },
+          },
+          {
+            text: {
+              zh: "不能直接加入照片。要把照片和 PDF 合在一起，請先用 JPG 轉 PDF 把照片做成 PDF，再回來合併。",
+              en: "It doesn't accept photos. To combine photos with PDFs, turn the photos into a PDF with JPG to PDF first, then merge.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: JPG_TO_PDF_PATH, text: { zh: "前往 JPG 轉 PDF", en: "Open JPG to PDF" } },
+      { type: "link", path: JPG_TO_PDF_GUIDE_PATH, text: { zh: "JPG 轉 PDF 怎麼做（教學）", en: "How to convert JPG to PDF (guide)" } },
+      { type: "link", path: PDF_MERGE_PATH, text: { zh: "前往 PDF 合併工具", en: "Open the Merge PDF tool" } },
+    ],
+  },
   {
     slug: "jpg-to-pdf",
     category: "guide",
@@ -283,6 +489,8 @@ export const blogPosts: BlogPost[] = [
       },
       // aws-v6.16.0：PDF 合併上線，原本寫「目前不能合併現成的 PDF」改成連過去
       { type: "link", path: "/pdf-merge", text: { zh: "前往 PDF 合併", en: "Open Merge PDF" } },
+      // aws-v6.17.0：PDF 合併指南上線，一起連過去
+      { type: "link", path: PDF_MERGE_GUIDE_PATH, text: { zh: "PDF 合併怎麼做（教學）", en: "How to merge PDFs (guide)" } },
       { type: "heading", text: { zh: "資料來源", en: "Sources" } },
       {
         type: "table",
