@@ -25,6 +25,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/28",
+    category: "improvement",
+    version: "aws-v6.19.0",
+    title: { zh: "PDF 轉 JPG：可以指定要轉哪幾頁", en: "PDF to JPG: choose which pages to convert" },
+    description: {
+      zh: "PDF 轉 JPG 新增「指定頁碼」，例如填「1-3, 8」只轉這幾頁，只要一頁時不用轉完整份。超過 200 頁的 PDF 也能分次轉，例如第二次填 201-300。",
+      en: "PDF to JPG now lets you choose pages, such as 1-3, 8, so you don't have to convert the whole file for one page. PDFs over 200 pages can be converted in batches, for example 201-300 the second time.",
+    },
+  },
+  {
+    date: "2026/12/28",
     category: "feature",
     version: "aws-v6.18.0",
     title: { zh: "新增工具：PDF 轉 JPG", en: "New tool: PDF to JPG" },

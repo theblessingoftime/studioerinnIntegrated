@@ -19,6 +19,7 @@ import { canShareThese, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImag
 import { formatFileSize, triggerDownload } from "@/lib/mediaApi";
 import { pickText, type LocalizedText } from "@/lib/i18n";
 import { createZip } from "@/lib/zip";
+import { parsePageRange } from "@/lib/pageRange";
 import {
   MAX_PDF_TO_JPG_BYTES,
   MAX_PDF_TO_JPG_PAGES,
@@ -26,6 +27,7 @@ import {
   PdfToJpgError,
   closePdf,
   convertPdfPages,
+  getDefaultPages,
   getPageFileName,
   getZipFileName,
   openPdf,
@@ -83,6 +85,25 @@ const TEXT = {
   },
   zipFailed: { zh: "打包失敗，請再試一次。", en: "Couldn't create the ZIP. Please try again." },
   removeFile: { zh: "換一個 PDF", en: "Choose another PDF" },
+  // aws-v6.19.0：指定頁碼（lib/pageRange.ts）
+  pagesLabel: { zh: "要轉哪些頁", en: "Pages to convert" },
+  pagesAll: { zh: "全部", en: "All pages" },
+  pagesRange: { zh: "指定頁碼", en: "Choose pages" },
+  rangeLabel: { zh: "頁碼", en: "Page numbers" },
+  rangePlaceholder: { zh: "例如 1-3, 8, 201-250", en: "e.g. 1-3, 8, 201-250" },
+  rangeHint: {
+    zh: "用逗號分開，連續的頁用 - 連起來。",
+    en: "Separate with commas; use - for a run of pages.",
+  },
+  rangeInvalid: { zh: "看不懂「{part}」，請用 1-3, 8 這種寫法。", en: "Couldn't read \"{part}\". Use a format like 1-3, 8." },
+  rangeOutOfRange: {
+    zh: "「{part}」超出範圍，這個 PDF 只有第 1～{count} 頁。",
+    en: "\"{part}\" is out of range. This PDF has pages 1–{count}.",
+  },
+  rangeTooMany: {
+    zh: `選了 {selected} 頁，一次最多 ${MAX_PDF_TO_JPG_PAGES} 頁，請分次轉換。`,
+    en: `{selected} pages selected. Up to ${MAX_PDF_TO_JPG_PAGES} pages at a time, so please convert in batches.`,
+  },
 } satisfies Record<string, LocalizedText>;
 
 const DPI_TEXT: Record<PdfToJpgDpi, { label: LocalizedText; hint: LocalizedText }> = {
@@ -145,10 +166,14 @@ type ConvertStatus = "idle" | "converting" | "done" | "error";
 interface ConvertResult {
   pages: JpgPage[];
   totalBytes: number;
-  // 第一頁的預覽圖網址，換檔案、離開頁面時釋放
+  // 第一張的預覽圖網址，換檔案、離開頁面時釋放
   previewUrl: string;
   dpi: PdfToJpgDpi;
+  // 這份 PDF 的總頁數：決定檔名的頁碼補幾個 0（lib/pdfToJpg.ts 的 getPageFileName）
+  pageCount: number;
 }
+
+type PageMode = "all" | "range";
 
 export default function PdfToJpg() {
   const { t, lang } = useLanguage();
@@ -159,6 +184,8 @@ export default function PdfToJpg() {
   const [password, setPassword] = useState("");
   const [wrongPassword, setWrongPassword] = useState(false);
   const [dpi, setDpi] = useState<PdfToJpgDpi>(150);
+  const [pageMode, setPageMode] = useState<PageMode>("all");
+  const [rangeText, setRangeText] = useState("");
   const [convertStatus, setConvertStatus] = useState<ConvertStatus>("idle");
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [result, setResult] = useState<ConvertResult | null>(null);
@@ -233,6 +260,8 @@ export default function PdfToJpg() {
     setOpenError(null);
     setPassword("");
     setWrongPassword(false);
+    setPageMode("all");
+    setRangeText("");
   };
 
   // 打開 PDF；要密碼時停在密碼框，使用者按「打開」再用同一個函式重試
@@ -304,27 +333,55 @@ export default function PdfToJpg() {
     clearResult();
   };
 
-  let pagesToConvert = 0;
-  if (opened) {
-    pagesToConvert = Math.min(opened.pageCount, MAX_PDF_TO_JPG_PAGES);
+  // 選的頁改了，之前轉的圖片也不再對應
+  const choosePageMode = (value: PageMode) => {
+    if (value === pageMode || isConverting) return;
+    setPageMode(value);
+    clearResult();
+  };
+
+  const changeRangeText = (value: string) => {
+    setRangeText(value);
+    clearResult();
+  };
+
+  // 這次要轉的頁。指定頁碼有問題時 selectedPages 是空的，rangeError 說明原因（還沒填不算錯，只是不能按轉換）
+  let selectedPages: number[] = [];
+  let rangeError: string | null = null;
+  if (opened && pageMode === "all") {
+    selectedPages = getDefaultPages(opened.pageCount);
+  } else if (opened) {
+    const parsed = parsePageRange(rangeText, opened.pageCount);
+    if (parsed.ok && parsed.pages.length > MAX_PDF_TO_JPG_PAGES) {
+      rangeError = pickText(TEXT.rangeTooMany, lang).replace("{selected}", String(parsed.pages.length));
+    } else if (parsed.ok) {
+      selectedPages = parsed.pages;
+    } else if (parsed.error === "INVALID") {
+      rangeError = pickText(TEXT.rangeInvalid, lang).replace("{part}", parsed.detail);
+    } else if (parsed.error === "OUT_OF_RANGE") {
+      rangeError = pickText(TEXT.rangeOutOfRange, lang).replace("{part}", parsed.detail).replace("{count}", String(opened.pageCount));
+    }
   }
+  const pagesToConvert = selectedPages.length;
 
   const convert = async () => {
-    if (!opened || !file || isConverting) return;
+    if (!opened || !file || isConverting || pagesToConvert === 0) return;
     cancelRef.current = false;
     clearResult();
     setConvertStatus("converting");
     setProgress({ done: 0, total: pagesToConvert });
-    const eventParams = { tool: "pdf_to_jpg", output_format: "jpg", page_count: pagesToConvert, dpi };
+    // page_selection：all = 全部；range = 指定頁碼（aws-v6.19.0），看有多少人用到指定頁碼
+    const eventParams = { tool: "pdf_to_jpg", output_format: "jpg", page_count: pagesToConvert, dpi, page_selection: pageMode };
     trackEvent("convert_start", eventParams);
     try {
       const pages = await convertPdfPages(opened, {
         dpi,
+        pages: selectedPages,
         onProgress: (done, total) => setProgress({ done, total }),
         isCancelled: () => cancelRef.current,
       });
       const totalBytes = pages.reduce((sum, page) => sum + page.blob.size, 0);
-      setResult({ pages, totalBytes, previewUrl: URL.createObjectURL(pages[0].blob), dpi });
+      setResult({ pages, totalBytes, previewUrl: URL.createObjectURL(pages[0].blob), dpi, pageCount: opened.pageCount });
       setConvertStatus("done");
       trackEvent("convert_success", eventParams);
     } catch (err) {
@@ -349,7 +406,7 @@ export default function PdfToJpg() {
 
   const resultFiles = () => {
     if (!result || !file) return [];
-    return result.pages.map((page) => new File([page.blob], getPageFileName(file.name, page.pageNumber), { type: "image/jpeg" }));
+    return result.pages.map((page) => new File([page.blob], getPageFileName(file.name, page.pageNumber, result.pageCount), { type: "image/jpeg" }));
   };
 
   const canShareResult = result !== null && prefersShare && fitsShareSheet(result.totalBytes);
@@ -368,7 +425,7 @@ export default function PdfToJpg() {
     if (!result || !file) return;
     if (result.pages.length === 1) {
       const url = URL.createObjectURL(result.pages[0].blob);
-      triggerDownload(url, getPageFileName(file.name, 1));
+      triggerDownload(url, getPageFileName(file.name, result.pages[0].pageNumber, result.pageCount));
       setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
       return;
     }
@@ -532,8 +589,8 @@ export default function PdfToJpg() {
                       {opened.pageCount > MAX_PDF_TO_JPG_PAGES && (
                         <p className="text-sm text-amber-700 bg-amber-50 border border-amber-100 rounded-md px-3 py-2">
                           {t(
-                            `這個 PDF 有 ${opened.pageCount} 頁，一次最多轉 ${MAX_PDF_TO_JPG_PAGES} 頁，會轉第 1～${MAX_PDF_TO_JPG_PAGES} 頁。`,
-                            `This PDF has ${opened.pageCount} pages. Up to ${MAX_PDF_TO_JPG_PAGES} pages are converted at a time, so pages 1–${MAX_PDF_TO_JPG_PAGES} will be converted.`
+                            `這個 PDF 有 ${opened.pageCount} 頁，一次最多轉 ${MAX_PDF_TO_JPG_PAGES} 頁。選「全部」會轉第 1～${MAX_PDF_TO_JPG_PAGES} 頁，其他頁請用「指定頁碼」，例如 ${MAX_PDF_TO_JPG_PAGES + 1}-${Math.min(opened.pageCount, MAX_PDF_TO_JPG_PAGES * 2)}。`,
+                            `This PDF has ${opened.pageCount} pages. Up to ${MAX_PDF_TO_JPG_PAGES} pages are converted at a time. All pages converts pages 1–${MAX_PDF_TO_JPG_PAGES}; for the rest, use Choose pages, e.g. ${MAX_PDF_TO_JPG_PAGES + 1}-${Math.min(opened.pageCount, MAX_PDF_TO_JPG_PAGES * 2)}.`
                           )}
                         </p>
                       )}
@@ -566,11 +623,66 @@ export default function PdfToJpg() {
                         </div>
                       </fieldset>
 
+                      {/* aws-v6.19.0：全部，或指定頁碼（lib/pageRange.ts） */}
+                      <fieldset disabled={isConverting}>
+                        <legend className="text-sm font-medium text-slate-900 mb-2">{pickText(TEXT.pagesLabel, lang)}</legend>
+                        <div className="flex flex-wrap gap-x-6 gap-y-2">
+                          <label className="flex items-center gap-2 text-sm text-slate-900 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="pdf-to-jpg-pages"
+                              value="all"
+                              checked={pageMode === "all"}
+                              onChange={() => choosePageMode("all")}
+                              className="accent-indigo-600"
+                            />
+                            {pickText(TEXT.pagesAll, lang)}
+                            <span className="text-slate-500">
+                              {t(
+                                `（第 1～${Math.min(opened.pageCount, MAX_PDF_TO_JPG_PAGES)} 頁）`,
+                                ` (pages 1–${Math.min(opened.pageCount, MAX_PDF_TO_JPG_PAGES)})`
+                              )}
+                            </span>
+                          </label>
+                          <label className="flex items-center gap-2 text-sm text-slate-900 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="pdf-to-jpg-pages"
+                              value="range"
+                              checked={pageMode === "range"}
+                              onChange={() => choosePageMode("range")}
+                              className="accent-indigo-600"
+                            />
+                            {pickText(TEXT.pagesRange, lang)}
+                          </label>
+                        </div>
+                        {pageMode === "range" && (
+                          <div className="mt-3 space-y-1.5">
+                            <label className="sr-only" htmlFor="pdf-page-range">{pickText(TEXT.rangeLabel, lang)}</label>
+                            <input
+                              id="pdf-page-range"
+                              type="text"
+                              autoComplete="off"
+                              value={rangeText}
+                              onChange={(event) => changeRangeText(event.target.value)}
+                              placeholder={pickText(TEXT.rangePlaceholder, lang)}
+                              aria-invalid={rangeError !== null}
+                              aria-describedby="pdf-page-range-hint"
+                              className="w-full h-10 rounded-md border border-slate-300 px-3 text-base focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                            />
+                            {rangeError && (
+                              <p className="text-sm text-red-600" role="alert">{rangeError}</p>
+                            )}
+                            <p id="pdf-page-range-hint" className="text-xs text-slate-500">{pickText(TEXT.rangeHint, lang)}</p>
+                          </div>
+                        )}
+                      </fieldset>
+
                       {!isConverting && (
-                        <Button onClick={convert} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700">
+                        <Button onClick={convert} disabled={pagesToConvert === 0} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700">
                           <FileImage className="w-4 h-4 mr-2" />
                           {pickText(TEXT.convert, lang)}
-                          {t(`（${pagesToConvert} 頁）`, ` (${pagesToConvert} pages)`)}
+                          {pagesToConvert > 0 && t(`（${pagesToConvert} 頁）`, ` (${pagesToConvert} pages)`)}
                         </Button>
                       )}
 

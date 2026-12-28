@@ -12,6 +12,7 @@
 // 2. convertPdfPages：一頁一頁畫到畫布 → toBlob 存成 JPG
 //
 // Robert 2026/12/28 決定：解析度 150／300 dpi；一次最多 200 頁；PDF 最大 200MB（跟 PDF 合併一樣）；有開啟密碼的 PDF 給密碼框。
+// aws-v6.19.0：可以指定頁碼（lib/pageRange.ts），超過 200 頁的 PDF 也轉得到後面的頁；一次還是最多 200 頁。
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { looksLikePdf } from "./pdfMerge";
 
@@ -223,32 +224,46 @@ export interface JpgPage {
   height: number;
 }
 
+// 沒有指定頁碼時要轉的頁：第 1 頁到第 min(總頁數, 200) 頁
+export function getDefaultPages(pageCount: number): number[] {
+  const pages: number[] = [];
+  const last = Math.min(pageCount, MAX_PDF_TO_JPG_PAGES);
+  for (let page = 1; page <= last; page += 1) {
+    pages.push(page);
+  }
+  return pages;
+}
+
 export interface ConvertOptions {
   dpi: PdfToJpgDpi;
+  // 要轉的頁碼（從 1 開始、由小到大，最多 MAX_PDF_TO_JPG_PAGES 頁；頁面先檢查過）
+  pages: number[];
   // 每做完一頁呼叫一次（done 從 1 開始）
   onProgress: (done: number, total: number) => void;
   // 使用者按「停止」時回傳 true，做完目前這一頁就停
   isCancelled: () => boolean;
 }
 
-// 轉第 1 頁到第 min(總頁數, 200) 頁
 export async function convertPdfPages(opened: OpenedPdf, options: ConvertOptions): Promise<JpgPage[]> {
-  const total = Math.min(opened.pageCount, MAX_PDF_TO_JPG_PAGES);
+  // 畫面已經擋過，這裡再確認一次：頁數不能超過上限、每一頁都要在這份 PDF 裡
+  const wanted = options.pages.slice(0, MAX_PDF_TO_JPG_PAGES).filter((page) => page >= 1 && page <= opened.pageCount);
+  const total = wanted.length;
   const pages: JpgPage[] = [];
   let outputBytes = 0;
   const canvas = document.createElement("canvas");
   try {
-    for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
+    for (let index = 0; index < total; index += 1) {
       if (options.isCancelled()) {
         throw new PdfToJpgError("CANCELLED", null);
       }
+      const pageNumber = wanted[index];
       const page = await renderPage(opened, pageNumber, options.dpi, canvas);
       outputBytes += page.blob.size;
       if (outputBytes > MAX_OUTPUT_BYTES) {
         throw new PdfToJpgError("OUTPUT_TOO_LARGE", pageNumber);
       }
       pages.push(page);
-      options.onProgress(pageNumber, total);
+      options.onProgress(index + 1, total);
     }
   } finally {
     releaseCanvas(canvas);
@@ -281,7 +296,8 @@ async function renderPage(opened: OpenedPdf, pageNumber: number, dpi: PdfToJpgDp
   }
 }
 
-// 下載的檔名：原檔名-p001.jpg（最多 200 頁，固定 3 位數，檔案總管排序才會照頁碼）
+// 下載的檔名：原檔名-p001.jpg。頁碼補零到跟總頁數一樣的位數（最少 3 位），
+// 檔案總管照名稱排序時才會照頁碼（1,000 頁以上的 PDF 是 p0201、p1000）
 export function getBaseName(fileName: string) {
   const dot = fileName.lastIndexOf(".");
   if (dot > 0) {
@@ -290,8 +306,9 @@ export function getBaseName(fileName: string) {
   return fileName;
 }
 
-export function getPageFileName(fileName: string, pageNumber: number) {
-  return `${getBaseName(fileName)}-p${String(pageNumber).padStart(3, "0")}.jpg`;
+export function getPageFileName(fileName: string, pageNumber: number, pageCount: number) {
+  const digits = Math.max(3, String(pageCount).length);
+  return `${getBaseName(fileName)}-p${String(pageNumber).padStart(digits, "0")}.jpg`;
 }
 
 export function getZipFileName(fileName: string) {

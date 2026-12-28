@@ -911,12 +911,28 @@ export const faqItems: FaqItem[] = [
     question: { zh: "一次最多幾頁？檔案最大多大？", en: "How many pages and how large a file?" },
     answer: [
       {
-        zh: "一次一個 PDF，最大 200MB，最多轉 200 頁。超過 200 頁的 PDF 會轉第 1～200 頁。",
-        en: "One PDF at a time, up to 200MB, and up to 200 pages. For longer PDFs, pages 1–200 are converted.",
+        zh: "一次一個 PDF，最大 200MB，一次最多轉 200 頁。超過 200 頁的 PDF，選「全部」會轉第 1～200 頁；其他頁選「指定頁碼」，例如填 201-300 再轉一次。",
+        en: "One PDF at a time, up to 200MB, and up to 200 pages per conversion. For longer PDFs, All pages converts pages 1–200; for the rest, use Choose pages, e.g. 201-300, and convert again.",
       },
       {
         zh: "轉好的圖片要先放在裝置的記憶體裡才能下載，所以全部加起來超過 500MB 時會停下來，請改用 150 dpi 再試一次。",
         en: "The images have to fit in your device's memory before you can download them, so conversion stops if they add up to more than 500MB. Try 150 dpi instead.",
+      },
+    ],
+  },
+  // aws-v6.19.0：指定頁碼（lib/pageRange.ts）
+  {
+    id: "pdftojpg-pages",
+    tools: ["pdf_to_jpg"],
+    question: { zh: "可以只轉其中幾頁嗎？", en: "Can I convert only some pages?" },
+    answer: [
+      {
+        zh: "可以。選「指定頁碼」，填要轉的頁，用逗號分開，連續的頁用 - 連起來。例如「1-3, 8」會轉第 1、2、3、8 頁；只要第 5 頁就填「5」。",
+        en: "Yes. Choose pages and enter the ones you want, separated by commas, with - for a run of pages. For example, 1-3, 8 converts pages 1, 2, 3 and 8; for just page 5, enter 5.",
+      },
+      {
+        zh: "轉出來的圖片照頁碼排列，檔名也是原本的頁碼，例如第 8 頁是「原檔名-p008.jpg」。",
+        en: "The images are in page order and named by their original page number, so page 8 is name-p008.jpg.",
       },
     ],
   },

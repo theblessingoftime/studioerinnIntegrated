@@ -88,6 +88,7 @@ studioerinn/
 │           ├── pdfAssemble.ts   # 用 pdf-lib 把 JPEG／PNG 組成 PDF（Worker 與主執行緒共用）
 │           ├── pdfEmbedError.ts # 「某一頁放不進 PDF」的錯誤（不 import pdf-lib）
 │           ├── pdfToJpg.ts      # PDF 轉 JPG：用 PDF.js 打開 PDF（含密碼）、每一頁畫成 JPG
+│           ├── pageRange.ts     # 解析頁碼範圍（1-3, 8），PDF 轉 JPG 用、之後 PDF 分割可共用
 │           ├── workerTask.ts    # 把一件工作交給 Web Worker、做完就關掉
 │           ├── videoToAudio.ts  # 影片轉 MP3／M4A 的入口：先判斷這台瀏覽器能不能做，能做才載入下一個檔案
 │           ├── videoToAudioCore.ts # 用 Mediabunny 在瀏覽器取出影片的聲音（只在需要時載入）
@@ -218,7 +219,9 @@ Blob 類型改成 `application/octet-stream`，Safari 才會跳出「要下載�
 3. 按「轉成 JPG」時一頁一頁畫到同一個畫布、`toBlob` 存成 JPG（品質 0.9），每頁最多等 60 秒；做完一頁才檢查「停止」
 
 規則（Robert 2026/12/28 決定）：解析度 150 dpi（預設）／300 dpi；PDF 最大 200MB（跟 PDF 合併一樣）；一次最多 200 頁。
-超過 200 頁的 PDF 只轉第 1～200 頁，按轉換前頁面上會先說明。
+v6.19.0 起可以選「全部」或「指定頁碼」（`lib/pageRange.ts`，例如 `1-3, 8, 201-250`）：全部 = 第 1～200 頁；
+超過 200 頁的 PDF 用指定頁碼分次轉（一次選超過 200 頁會擋下並說明）。頁碼接受全形數字與符號、頓號、`~`，`5-3` 視為 `3-5`，
+結果由小到大、不重複；檔名用原本的頁碼，補零到跟總頁數一樣的位數（最少 3 位）。
 另外兩個保護：單張圖片最多 4096 × 4096 像素（`MAX_PAGE_PIXELS`，iOS 18 以前的 Safari 畫布上限，A3 以上的大頁面自動降低解析度）；
 轉出來的圖片合計超過 500MB 就停止（`MAX_OUTPUT_BYTES`，圖片都要放在記憶體裡才能打包，300 dpi 的照片 PDF 每頁約 5MB）。
 
@@ -282,7 +285,7 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | （影片轉 MP3） | 同上三個事件，`tool` = `mp3`，另有 `source`（`browser` 在瀏覽器處理／`server` 使用者同意後上傳） | `tool`、`output_format`（`mp3`／`m4a`）、`source` |
 | （JPG 轉 PDF） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每張各一次 | `tool` = `pdf`、`output_format` = `pdf`、另有 `page_count` |
 | （PDF 合併） | 一次合併算一次 `convert_start`／`success`／`fail` | `tool` = `pdf_merge`、`output_format` = `pdf`、另有 `page_count`、`file_count` |
-| （PDF 轉 JPG） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每頁各一次；按「停止」不送 `convert_fail` | `tool` = `pdf_to_jpg`、`output_format` = `jpg`、另有 `page_count`、`dpi` |
+| （PDF 轉 JPG） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每頁各一次；按「停止」不送 `convert_fail` | `tool` = `pdf_to_jpg`、`output_format` = `jpg`、另有 `page_count`、`dpi`、`page_selection`（`all`／`range`，v6.19.0） |
 | `upload_needed` | 圖片或影片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
