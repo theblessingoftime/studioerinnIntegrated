@@ -10,6 +10,8 @@
 export interface WorkerReply<T> {
   result?: T;
   error?: string;
+  // aws-v6.21.0：做到一半回報進度（PDF 壓縮）。有這個欄位的訊息不是最後結果
+  progress?: unknown;
 }
 
 // 超過時間還沒做完：Worker 已經被關掉（aws-v6.16.0）
@@ -22,7 +24,15 @@ export class WorkerTimeoutError extends Error {
 
 // timeoutMs（aws-v6.16.0 起，選填）：處理使用者給的檔案（例如 PDF）時，壞檔可能讓 Worker 一直算下去，
 // 畫面會一直轉圈。設了時間就在時間到時關掉 Worker、回 WorkerTimeoutError。不設 = 跟以前一樣一直等
-export function runWorkerTask<T>(createWorker: () => Worker, message: unknown, transfer: Transferable[], timeoutMs?: number): Promise<T> {
+// onProgress（aws-v6.21.0 起，選填）：Worker 送來 { progress } 時呼叫，而且計時重新開始，
+// 所以 timeoutMs 變成「多久沒有任何進度就放棄」，大檔案慢慢做也不會被誤判成卡住
+export function runWorkerTask<T>(
+  createWorker: () => Worker,
+  message: unknown,
+  transfer: Transferable[],
+  timeoutMs?: number,
+  onProgress?: (progress: unknown) => void
+): Promise<T> {
   return new Promise((resolve, reject) => {
     let worker: Worker;
     try {
@@ -38,9 +48,26 @@ export function runWorkerTask<T>(createWorker: () => Worker, message: unknown, t
       }
       worker.terminate();
     };
+    const startTimer = () => {
+      if (timeoutMs === undefined) {
+        return;
+      }
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+      timer = setTimeout(() => {
+        worker.terminate();
+        reject(new WorkerTimeoutError());
+      }, timeoutMs);
+    };
     worker.onmessage = (event: MessageEvent<WorkerReply<T>>) => {
-      finish();
       const reply = event.data;
+      if (reply.progress !== undefined && onProgress !== undefined) {
+        startTimer();
+        onProgress(reply.progress);
+        return;
+      }
+      finish();
       if (reply.error !== undefined || reply.result === undefined) {
         reject(new Error(reply.error || "worker returned no result"));
         return;
@@ -51,12 +78,7 @@ export function runWorkerTask<T>(createWorker: () => Worker, message: unknown, t
       finish();
       reject(new Error(event.message || "worker failed"));
     };
-    if (timeoutMs !== undefined) {
-      timer = setTimeout(() => {
-        worker.terminate();
-        reject(new WorkerTimeoutError());
-      }, timeoutMs);
-    }
+    startTimer();
     worker.postMessage(message, transfer);
   });
 }

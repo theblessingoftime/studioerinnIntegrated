@@ -91,6 +91,18 @@ export const seoPages: PageMeta[] = [
     },
   },
   {
+    // aws-v6.21.0。標題先照 PDF 合併、PDF 轉 JPG 的寫法，等 Robert 確認後再定稿（Google Trends：pdf壓縮 38，pdf合併＝76）
+    path: "/pdf-compress",
+    title: {
+      zh: "PDF 壓縮・把 PDF 檔案變小（免上傳）｜StudioErinn",
+      en: "Compress PDF: Make PDF Files Smaller (No Upload) | StudioErinn",
+    },
+    description: {
+      zh: "免費把 PDF 裡的照片和掃描頁重新壓縮，讓檔案變小，可選高畫質、標準、最小；文字不動，壓縮後還能選取。一次一個、最大 200MB。PDF 在你的裝置上處理，不用上傳、不用註冊，也沒有浮水印。",
+      en: "Shrink a PDF for free by recompressing its photos and scanned pages, at High quality, Standard, or Smallest. Text is left as it is and can still be selected. One file at a time, up to 200MB. Processed on your device: no upload, no sign-up, no watermark.",
+    },
+  },
+  {
     path: "/music",
     title: {
       zh: "線上 MP3 轉檔・M4A 轉 MP3・音樂格式轉換｜StudioErinn",

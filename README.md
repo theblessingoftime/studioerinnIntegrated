@@ -74,7 +74,7 @@ studioerinn/
 │   └── nginx/               # Nginx 反向代理設定（EC2 主機與本機測試共用）
 ├── frontend/                # 前端原始碼（Vite + React），build 後複製到 backend/public/
 │   └── client/src/
-│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、PdfMerge、PdfToJpg、MusicConverter、VideoConverter、VideoToMp3…）
+│       ├── pages/           # 每一頁一個元件（ImageCompress、JpgToPdf、PdfMerge、PdfToJpg、PdfCompress、MusicConverter、VideoConverter、VideoToMp3…）
 │       ├── workers/         # Web Worker：PNG 減色、組合 PDF、檢查與合併 PDF（在背景執行緒跑，畫面不會卡住）
 │       ├── components/      # 共用元件（上傳框、情境卡片、品質選擇器…）
 │       ├── hooks/           # 共用的頁面邏輯：useProcessAll（全部處理）、useDownloadAll／useImageDownloadAll（全部下載）
@@ -235,6 +235,33 @@ iPhone、iPad 與 App 內建瀏覽器多一個「儲存圖片」按鈕，用分�
 
 `npm ci` 會一起裝 pdfjs-dist 的選用套件 `@napi-rs/canvas`（給 Node 用的畫布），只在前端 build 階段的映像裡，不會進最後的映像檔，網頁也不會用到。
 
+### PDF 壓縮（v6.21.0）
+
+`/pdf-compress` **完全在瀏覽器處理，沒有後端 API**，跟 PDF 合併一樣用 **@cantoo/pdf-lib**，不新增套件。
+做法（2026/12/29 評估，Robert 選做法 A）：**只重新壓縮 PDF 裡的圖片**（縮小尺寸、重新存成 JPG），文字、線條、字型、表單、書籤、連結都不動，
+壓縮後還能選取文字。不做「整頁重畫成圖片」：文字會不能選取，純文字檔反而變大（實測 40KB → 13MB）；也不在伺服器跑 Ghostscript（AGPL、要上傳）。
+
+流程（主執行緒 `lib/pdfCompress.ts`，Worker 裡的實際工作 `lib/pdfCompressCore.ts`、`workers/pdfCompress.worker.ts`）：
+
+1. 選檔後檢查：`%PDF-` 檔頭 → Worker 讀加密設定、頁數、可以壓縮的圖片數、有沒有數位簽章（最多等 30 秒）
+2. 加密檔：要密碼才能打開的不支援；只限制編輯的要允許「修改內容」（`/P` 第 4 位元）才壓縮，
+   存檔前用**同樣的權限重新加密**（開啟密碼空白、管理密碼隨機產生不保存），不然 pdf-lib 存出來會變成沒有加密、把作者的限制拿掉（2026/12/29 雲端測試發現）
+3. 有數位簽章（`/FT /Sig` 有值或 `/Type /Sig`）：提醒「壓縮後簽章會失效」，勾選確認後才能壓縮（Robert 決定讓使用者自己決定）
+4. 壓縮：每張圖片解碼 → OffscreenCanvas 縮小（每次最多縮一半）→ `convertToBlob` 存成 JPG；新的圖片至少小 10% 才換。
+   JPG 先拿掉 EXIF（PDF 不看 EXIF 方向，瀏覽器解碼會照 EXIF 轉，留著照片會躺下來）；沒壓縮的像素支援 PNG 預測（Predictor 10～15）
+5. 跳過、照原樣保留：JPEG 2000、JBIG2、CCITT、CMYK／索引色／Lab、每個顏色不是 8 位元、SMask／ImageMask／Mask／Decode、小於 20KB 的圖片、寫在頁面內容裡的小圖
+6. 存檔用 `useObjectStreams: true`；壓縮後沒有變小就不給下載，請使用者用原檔
+
+| 程度 | 圖片長邊上限 | JPG 品質 | 整頁圖換算 A4 |
+|---|---|---|---|
+| 高畫質（`high`） | 2400 px | 0.82 | 約 205 dpi |
+| 標準（`standard`，預設） | 1800 px | 0.72 | 約 154 dpi |
+| 最小（`small`） | 1300 px | 0.60 | 約 111 dpi |
+
+上限：一次 1 個檔、最大 200MB（`MAX_COMPRESS_BYTES`）；沒壓縮的像素最多 4096 × 4096（iPhone 畫布上限）。
+`runWorkerTask` v6.21.0 起可以接收 `{ progress }`：每張圖片回報一次進度，逾時改成「多久沒有進度就放棄」（2 分鐘）。
+OffscreenCanvas 在 iPhone 是 iOS 16.4 起才有，沒有的瀏覽器會顯示請更新。
+
 ### 影片轉 MP3 在哪裡處理（v6.12.0）
 
 `/video-to-mp3` 先在**使用者的瀏覽器**處理（`lib/videoToAudio.ts` → `lib/videoToAudioCore.ts`，用 Mediabunny），影片不會上傳：
@@ -286,6 +313,7 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | （JPG 轉 PDF） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每張各一次 | `tool` = `pdf`、`output_format` = `pdf`、另有 `page_count` |
 | （PDF 合併） | 一次合併算一次 `convert_start`／`success`／`fail` | `tool` = `pdf_merge`、`output_format` = `pdf`、另有 `page_count`、`file_count` |
 | （PDF 轉 JPG） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每頁各一次；按「停止」不送 `convert_fail` | `tool` = `pdf_to_jpg`、`output_format` = `jpg`、另有 `page_count`、`dpi`、`page_selection`（`all`／`range`，v6.19.0） |
+| （PDF 壓縮） | 一份 PDF 算一次 `convert_start`／`success`／`fail`（v6.21.0） | `tool` = `pdf_compress`、`output_format` = `pdf`、另有 `page_count`、`level`（`high`／`standard`／`small`）；`convert_success` 多 `reduced`（1 有變小／0 沒有） |
 | `upload_needed` | 圖片或影片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
@@ -800,7 +828,7 @@ JBIG2／JPEG 2000 解碼器（BSD）、qcms（MIT）各自的授權檔，build �
 - 授權全文與每個元件的授權檔位置放在 `frontend/client/public/licenses/pdfjs.txt`（網址 `/licenses/pdfjs.txt`），免責聲明頁有連結
 - 升級 pdfjs-dist 時，要同步更新這個檔案裡的版本號與 `/assets/pdfjs-<版本>/` 路徑
 
-其他前端套件（upng-js、pdf-lib、@cantoo/pdf-lib〔PDF 合併，v6.16.0〕、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
+其他前端套件（upng-js、pdf-lib、@cantoo/pdf-lib〔PDF 合併 v6.16.0、PDF 壓縮 v6.21.0〕、pako 等）是 MIT 授權。後端的 heic-decode 也用 libheif-js，但只在伺服器執行、不會傳給使用者。
 
 ## 部署到正式環境時
 

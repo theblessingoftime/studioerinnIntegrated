@@ -9,7 +9,7 @@ const CONTACT_EMAIL = "hello@studioerinn.com";
 const GA_OPT_OUT_URL = "https://tools.google.com/dlpage/gaoptout";
 
 // 第一節：要跟程式的實際行為一致（圖片：lib/localImage.ts；JPG 轉 PDF：lib/imagesToPdf.ts；PDF 合併：lib/pdfMerge.ts；
-// PDF 轉 JPG：lib/pdfToJpg.ts；
+// PDF 轉 JPG：lib/pdfToJpg.ts；PDF 壓縮：lib/pdfCompress.ts；
 // 影片轉 MP3：lib/videoToAudio.ts；上傳的檔案：後端 utils/fileCleanup.js）
 const FILES_TEXT = {
   heading: { zh: "一、你的檔案", en: "1. Your files" },
@@ -31,6 +31,11 @@ const FILES_TEXT = {
   pdfToJpg: {
     zh: "PDF 轉 JPG：打開 PDF、把每一頁轉成圖片都在你的瀏覽器裡完成，PDF 和轉好的圖片都不會上傳到我們的伺服器。有密碼的 PDF，你輸入的密碼只用來在瀏覽器裡打開檔案，不會上傳，也不會保存。",
     en: "PDF to JPG: the PDF is opened and each page is turned into an image entirely in your browser. Neither the PDF nor the images are uploaded to our server. For password-protected PDFs, the password you enter is only used to open the file in your browser. It isn't uploaded or saved.",
+  },
+  // aws-v6.21.0：PDF 壓縮完全在瀏覽器處理，處理不了只顯示原因，不會上傳
+  pdfCompress: {
+    zh: "PDF 壓縮：檢查與壓縮 PDF 都在你的瀏覽器裡完成，你選的 PDF 和壓縮後的檔案都不會上傳到我們的伺服器。",
+    en: "Compress PDF: your PDF is checked and compressed entirely in your browser. Neither the PDF you choose nor the compressed file is uploaded to our server.",
   },
   // aws-v6.12.0：影片轉 MP3 做不到時先問使用者才上傳（POST /audio/from-video）
   mp3: {
@@ -83,7 +88,7 @@ export default function Privacy() {
 
         <article className="prose prose-slate max-w-none">
           <h1 className="text-3xl font-bold text-slate-900 mb-2">{t("隱私權政策", "Privacy Policy")}</h1>
-          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 27 日", "Last updated: December 27, 2026")}</p>
+          <p className="text-sm text-slate-400 mb-6">{t("最後更新：2026 年 12 月 29 日", "Last updated: December 29, 2026")}</p>
 
           <div className="space-y-6 text-slate-600 leading-relaxed">
             <p>
@@ -95,6 +100,7 @@ export default function Privacy() {
             <p>{pickText(FILES_TEXT.pdf, lang)}</p>
             <p>{pickText(FILES_TEXT.pdfMerge, lang)}</p>
             <p>{pickText(FILES_TEXT.pdfToJpg, lang)}</p>
+            <p>{pickText(FILES_TEXT.pdfCompress, lang)}</p>
             <p>{pickText(FILES_TEXT.mp3, lang)}</p>
             <p>{pickText(FILES_TEXT.uploads, lang)}</p>
 

@@ -25,8 +25,8 @@ import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
 
 // mp3：影片轉 MP3（aws-v6.12.0），目前只有常見問題，沒有情境卡
-// pdf = JPG 轉 PDF；pdf_merge = PDF 合併（aws-v6.16.0）；pdf_to_jpg = PDF 轉 JPG（aws-v6.18.0）
-export type ToolKey = "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge" | "pdf_to_jpg";
+// pdf = JPG 轉 PDF；pdf_merge = PDF 合併（aws-v6.16.0）；pdf_to_jpg = PDF 轉 JPG（aws-v6.18.0）；pdf_compress = PDF 壓縮（aws-v6.21.0）
+export type ToolKey = "image" | "music" | "video" | "pdf" | "mp3" | "pdf_merge" | "pdf_to_jpg" | "pdf_compress";
 
 export type ScenarioSource = { label: LocalizedText; url: string };
 
@@ -969,6 +969,67 @@ export const faqItems: FaqItem[] = [
       {
         zh: "iPhone、iPad 按「儲存圖片」會打開分享選單，選「儲存影像」就會把全部圖片存到照片；也可以改按「下載 ZIP」。圖片加起來超過 50MB 時分享選單打不開，會改成下載 ZIP，存到「檔案」App。",
         en: "On iPhone and iPad, Save Images opens the share menu; choose Save Image to put them all in Photos. You can also use Download ZIP. If the images add up to more than 50MB, the share menu can't open them, so they download as a ZIP to the Files app instead.",
+      },
+    ],
+  },
+  // ── aws-v6.21.0：PDF 壓縮（數字跟 lib/pdfCompress.ts、lib/pdfCompressCore.ts 一致，改的時候要一起改）──
+  {
+    id: "pdfcompress-is-upload",
+    tools: ["pdf_compress"],
+    question: { zh: "PDF 會上傳嗎？", en: "Is my PDF uploaded?" },
+    answer: [
+      {
+        zh: "不會。檢查檔案、壓縮 PDF，都在你的手機或電腦上完成，原檔和壓縮後的檔案都不會傳到我們的伺服器。",
+        en: "No. Checking and compressing both happen on your phone or computer. Neither the original nor the compressed file is sent to our server.",
+      },
+    ],
+  },
+  {
+    id: "pdfcompress-what-changes",
+    tools: ["pdf_compress"],
+    question: { zh: "壓縮會改變什麼？文字還能選取嗎？", en: "What does compressing change? Can I still select text?" },
+    answer: [
+      {
+        zh: "只重新壓縮 PDF 裡的照片和掃描頁：縮小尺寸、重新存成 JPG。文字、線條、字型都不動，壓縮後還能選取、搜尋文字；表單、書籤、連結也會保留。",
+        en: "Only the photos and scanned pages inside the PDF are recompressed: they're resized and saved again as JPG. Text, lines, and fonts stay as they are, so you can still select and search text. Forms, bookmarks, and links are kept too.",
+      },
+      {
+        zh: "圖片的畫質會稍微下降。「高畫質」圖片長邊最多 2400 像素，適合列印；「標準」1800 像素；「最小」1300 像素，掃描的小字可能比較模糊。黑白掃描的頁面會存成彩色 JPG，看起來一樣。",
+        en: "Images lose a little quality. High quality keeps images up to 2400 pixels on the long side, good for printing; Standard keeps 1800; Smallest keeps 1300, where small scanned text may look softer. Black-and-white scans are saved as color JPGs but look the same.",
+      },
+    ],
+  },
+  {
+    id: "pdfcompress-not-smaller",
+    tools: ["pdf_compress"],
+    question: { zh: "為什麼有些 PDF 壓不小？", en: "Why don't some PDFs get smaller?" },
+    answer: [
+      {
+        zh: "PDF 的大小多半來自照片和掃描頁。內容主要是文字、表格、線條的 PDF 本來就很小，幾乎壓不小。",
+        en: "A PDF's size mostly comes from its photos and scanned pages. PDFs that are mostly text, tables, or lines are already small and barely shrink.",
+      },
+      {
+        zh: "圖片已經壓縮過、解析度不高的，也很難再變小。少數特殊格式的圖片（例如 JPEG 2000、JBIG2、印刷用的 CMYK 色彩）會照原樣保留。壓縮後沒有變小時，網頁會直接告訴你，建議使用原本的檔案。",
+        en: "Images that are already compressed or low resolution won't shrink much either. A few special image formats (such as JPEG 2000, JBIG2, and CMYK print colors) are kept as they are. If the PDF doesn't get smaller, the page tells you and suggests using the original.",
+      },
+    ],
+  },
+  {
+    id: "pdfcompress-cannot",
+    tools: ["pdf_compress"],
+    question: { zh: "哪些 PDF 不能壓縮？一次最多多大？", en: "Which PDFs can't be compressed? How large can a file be?" },
+    answer: [
+      {
+        zh: "要輸入密碼才能打開的 PDF，目前不支援，請先用原本開啟它的軟體移除密碼。製作的人設定了「不允許修改」的 PDF，我們會照這個設定不壓縮；只限制其他功能（例如不能列印）的，壓縮後會保留原本的限制。",
+        en: "PDFs that need a password to open aren't supported yet; remove the password in the app you normally use first. If the author doesn't allow changes, we respect that and don't compress the file. If only other things are restricted (such as printing), the compressed file keeps the same restrictions.",
+      },
+      {
+        zh: "有數位簽章的 PDF 可以壓縮，但壓縮會改動檔案，簽章會失效，網頁會先提醒你確認。要送出有簽章的正式文件，請用原本的檔案。",
+        en: "PDFs with a digital signature can be compressed, but compressing changes the file, so the signature will no longer be valid. The page asks you to confirm first. If you need to submit the signed document, use the original.",
+      },
+      {
+        zh: "一次壓縮 1 個 PDF，最大 200MB。整個檔案都要先放進手機或電腦的記憶體才能處理。",
+        en: "One PDF at a time, up to 200MB. The whole file has to fit in your device's memory to be processed.",
       },
     ],
   },

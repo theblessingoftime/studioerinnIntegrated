@@ -8,6 +8,7 @@
 // - JPG 轉 PDF：全部在瀏覽器處理，不會上傳（lib/imagesToPdf.ts）
 // - PDF 合併：全部在瀏覽器處理，不會上傳（lib/pdfMerge.ts，aws-v6.16.0）
 // - PDF 轉 JPG：全部在瀏覽器處理，不會上傳（lib/pdfToJpg.ts，aws-v6.18.0）
+// - PDF 壓縮：全部在瀏覽器處理，不會上傳（lib/pdfCompress.ts，aws-v6.21.0）
 // - 影片轉 MP3：在瀏覽器處理（lib/videoToAudio.ts），瀏覽器做不到時先問使用者才上傳（/audio/from-video）
 // - 音樂、影片的原始檔：controller 處理完（成功或失敗）就刪，見 backend/utils/fileCleanup.js 的 cleanupTemp
 // - 轉檔結果：FILE_RETENTION_MINUTES（60）＋ CLEANUP_INTERVAL_MINUTES（30）＝最長約 90 分鐘
@@ -46,6 +47,11 @@ const TEXT = {
     zh: "PDF 在你的裝置上轉成圖片，PDF 和轉好的圖片都不會上傳。",
     en: "Your PDF is turned into images on your device. Neither the PDF nor the images are uploaded.",
   },
+  // PDF 壓縮：完全不上傳（lib/pdfCompress.ts）
+  pdfCompressNote: {
+    zh: "PDF 在你的裝置上檢查與壓縮，原檔和壓縮後的檔案都不會上傳。",
+    en: "Your PDF is checked and compressed on your device. Neither the original nor the compressed file is uploaded.",
+  },
   mp3Note: {
     zh: "影片直接在你的裝置上處理，不會上傳。少數瀏覽器做不到、需要上傳的情況，會先問你。",
     en: "Videos are processed on your device and not uploaded. If your browser can't handle one and it needs to be uploaded, we ask you first.",
@@ -66,6 +72,8 @@ export function FileRetentionNote({ tool }: { tool: ToolKey }) {
     note = TEXT.pdfMergeNote;
   } else if (tool === "pdf_to_jpg") {
     note = TEXT.pdfToJpgNote;
+  } else if (tool === "pdf_compress") {
+    note = TEXT.pdfCompressNote;
   }
   // 只有音樂、影片會用到伺服器
   const usesServer = tool === "music" || tool === "video";

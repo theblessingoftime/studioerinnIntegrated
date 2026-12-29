@@ -17,7 +17,7 @@ export interface Category {
 }
 
 export const categories: Category[] = [
-  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、JPG 轉 PDF、PDF 合併、PDF 轉 JPG、音樂與影片轉檔、影片轉 MP3 工具", en: "Image compression, JPG to PDF, PDF merging, PDF to JPG, audio & video conversion, and video to MP3 tools" }, productCount: 7 },
+  { id: "media-tools", title: { zh: "媒體處理工具", en: "Media Tools" }, description: { zh: "圖片壓縮、JPG 轉 PDF、PDF 合併、PDF 轉 JPG、PDF 壓縮、音樂與影片轉檔、影片轉 MP3 工具", en: "Image compression, JPG to PDF, PDF merging, PDF to JPG, PDF compression, audio & video conversion, and video to MP3 tools" }, productCount: 8 },
 ];
 
 export const products: Product[] = [
@@ -52,6 +52,14 @@ export const products: Product[] = [
     tags: [{ zh: "PDF", en: "PDF" }, { zh: "圖片", en: "Image" }, { zh: "JPG", en: "JPG" }],
     category: "media-tools", icon: "FileImage", url: "/pdf-to-jpg",
     features: [{ zh: "每頁一張", en: "One image per page" }, { zh: "150／300 dpi", en: "150 / 300 dpi" }, { zh: "密碼 PDF", en: "Password PDFs" }],
+  },
+  {
+    id: "pdf-compress", slug: "pdf-compress",
+    title: { zh: "PDF 壓縮", en: "Compress PDF" },
+    description: { zh: "重新壓縮 PDF 裡的照片和掃描頁，讓檔案變小，文字還能選取。在你的裝置上處理，不用上傳。", en: "Shrink a PDF by recompressing its photos and scanned pages. Text can still be selected. Processed on your device, with no upload." },
+    tags: [{ zh: "PDF", en: "PDF" }, { zh: "壓縮", en: "Compress" }],
+    category: "media-tools", icon: "FileDown", url: "/pdf-compress",
+    features: [{ zh: "三種壓縮程度", en: "Three levels" }, { zh: "文字可選取", en: "Text stays selectable" }, { zh: "免上傳", en: "No upload" }],
   },
   {
     id: "music-converter", slug: "music-converter",

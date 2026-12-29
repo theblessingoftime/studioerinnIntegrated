@@ -34,8 +34,8 @@ export function allowsAssembly(permissions: number, revision: number) {
   return false;
 }
 
-// 讀加密設定裡的 /P、/R。沒有加密回傳 null
-function readEncryptPermissions(doc: PDFDocument): { permissions: number; revision: number } | null {
+// 讀加密設定裡的 /P、/R。沒有加密回傳 null（aws-v6.21.0 起 PDF 壓縮也用，所以 export）
+export function readEncryptPermissions(doc: PDFDocument): { permissions: number; revision: number } | null {
   const encryptRef = doc.context.trailerInfo.Encrypt;
   if (!encryptRef) {
     return null;
@@ -58,7 +58,7 @@ function readEncryptPermissions(doc: PDFDocument): { permissions: number; revisi
   return { permissions, revision };
 }
 
-function isPasswordError(err: unknown) {
+export function isPasswordError(err: unknown) {
   return String(err).indexOf("NEEDS PASSWORD") >= 0;
 }
 

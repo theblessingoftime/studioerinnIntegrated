@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2026/12/29",
     category: "feature",
+    version: "aws-v6.21.0",
+    title: { zh: "新增 PDF 壓縮", en: "New: Compress PDF" },
+    description: {
+      zh: "新的 PDF 壓縮工具：重新壓縮 PDF 裡的照片和掃描頁，讓檔案變小，可以選高畫質、標準、最小。文字不動，壓縮後還能選取。PDF 在你的裝置上處理，不用上傳。",
+      en: "A new Compress PDF tool recompresses the photos and scanned pages inside a PDF to make it smaller, at High quality, Standard, or Smallest. Text is left as it is and can still be selected. The PDF is processed on your device, with no upload.",
+    },
+  },
+  {
+    date: "2026/12/29",
+    category: "feature",
     version: "aws-v6.20.0",
     title: { zh: "新增工具指南：PDF 轉 JPG", en: "New guide: PDF to JPG" },
     description: {
