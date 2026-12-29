@@ -82,8 +82,236 @@ const SOURCE_URL_APPLE_HEIF = "https://support.apple.com/116944";
 export const PDF_MERGE_GUIDE_PATH = "/blog/pdf-merge";
 const PDF_MERGE_PATH = "/pdf-merge";
 
+// PDF 轉 JPG 指南（aws-v6.20.0）。內容只寫工具本身的行為（pages/PdfToJpg.tsx、lib/pdfToJpg.ts、lib/pageRange.ts），沒有引用外部規定
+// ⚠️ 上限（200MB、200 頁、500MB）、150／300 dpi 的像素、iPhone 50MB 的說法跟程式綁在一起，改程式時這裡要一起改
+export const PDF_TO_JPG_GUIDE_PATH = "/blog/pdf-to-jpg";
+const PDF_TO_JPG_PATH = "/pdf-to-jpg";
+
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "pdf-to-jpg",
+    category: "guide",
+    date: "2026/12/29",
+    // 標題 Robert 2026/12/29 選定（Google Trends 2026/12/28，pdf合併＝76：pdf轉jpg 58、pdf to jpg 12、pdf轉圖片 9、pdf轉png 5、pdf轉jpeg 0）
+    title: {
+      zh: "PDF 轉 JPG 怎麼做？每一頁存成圖片免上傳教學",
+      en: "How to Convert PDF to JPG: Save Every Page as an Image Without Uploading",
+    },
+    seoTitle: {
+      zh: "PDF 轉 JPG 教學｜每一頁轉成圖片、選解析度、指定頁碼｜StudioErinn",
+      en: "PDF to JPG Guide: Every Page as an Image, Resolution and Page Ranges | StudioErinn",
+    },
+    summary: {
+      zh: "把 PDF 的每一頁轉成 JPG 圖片，在你的手機或電腦上處理，不用上傳。說明 150 和 300 dpi 怎麼選、怎麼只轉其中幾頁、有密碼的 PDF 怎麼辦，以及在 iPhone 上怎麼存到照片。",
+      en: "Turn every page of a PDF into a JPG on your phone or computer, with no upload. Covers choosing 150 or 300 dpi, converting only some pages, password-protected PDFs, and saving to Photos on iPhone.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "有些網站的上傳欄位只收圖片，不收 PDF；想把文件的某一頁傳到 LINE 讓對方直接看，或放進簡報、貼文裡，也都要先變成圖片。PDF 轉 JPG 會把每一頁存成一張 JPG，一頁一個檔案。",
+          en: "Some upload forms only accept images, not PDFs. If you want to send one page of a document in a chat so it opens right away, or put it in slides or a post, it also needs to be an image first. PDF to JPG saves every page as its own JPG file.",
+        },
+      },
+      { type: "heading", text: { zh: "三個步驟轉成 JPG", en: "Three steps to JPG" } },
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          {
+            text: {
+              zh: "點下面的連結，打開 PDF 轉 JPG 工具，選擇一個 PDF。",
+              en: "Use the link below to open the PDF to JPG tool and choose a PDF.",
+            },
+          },
+          {
+            text: {
+              zh: "選解析度（150 dpi 或 300 dpi）；只要其中幾頁的話，在「要轉哪些頁」選「指定頁碼」。",
+              en: "Pick a resolution (150 or 300 dpi). If you only need some pages, select Choose pages under Pages to convert.",
+            },
+          },
+          {
+            text: {
+              zh: "按「轉成 JPG」。完成後，只有一頁時按「下載 JPG」，多頁時按「下載 ZIP」。",
+              en: "Click Convert to JPG. When it's done, use Download JPG for a single page or Download ZIP for several.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: PDF_TO_JPG_PATH, text: { zh: "前往 PDF 轉 JPG", en: "Open PDF to JPG" } },
+      { type: "heading", text: { zh: "PDF 會上傳嗎？", en: "Is my PDF uploaded?" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "不會。打開 PDF、把每一頁畫成圖片，都在你的手機或電腦上完成，PDF 和轉好的圖片都不會傳到我們的伺服器。",
+          en: "No. Opening the PDF and drawing each page as an image both happen on your phone or computer. Neither the PDF nor the images are sent to our server.",
+        },
+      },
+      { type: "heading", text: { zh: "解析度要選 150 還是 300 dpi？", en: "150 or 300 dpi?" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "150 dpi（建議）：", en: "150 dpi (recommended): " },
+            text: {
+              zh: "A4 一頁大約 1240×1753 像素，在手機、電腦上看，或傳 LINE、Email 都夠清楚，檔案也小。",
+              en: "An A4 page comes out at about 1240×1753 pixels, clear enough for phones, computers, messaging and email, with small files.",
+            },
+          },
+          {
+            lead: { zh: "300 dpi（列印）：", en: "300 dpi (printing): " },
+            text: {
+              zh: "A4 一頁大約 2480×3507 像素，適合列印或要放大看很小的字。長寬是 150 dpi 的 2 倍，檔案會大好幾倍（看內容而定，實測約 2～6 倍）。",
+              en: "An A4 page comes out at about 2480×3507 pixels, for printing or zooming in on small text. It's twice as wide and tall as 150 dpi, and files are several times larger (about 2–6 times in our tests, depending on the content).",
+            },
+          },
+          {
+            lead: { zh: "比 A4 大很多的頁面：", en: "Pages much larger than A4: " },
+            text: {
+              zh: "例如 A3、海報用 300 dpi，圖片會超過手機能處理的大小，這時會自動降低解析度，讓整頁都放得進一張圖片。",
+              en: "Such as A3 or posters at 300 dpi, the image would be too large for phones, so the resolution is lowered automatically to fit the whole page in one image.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "只轉其中幾頁", en: "Converting only some pages" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "選「指定頁碼」，填要轉的頁，用逗號分開，連續的頁用 - 連起來：",
+          en: "Choose pages and enter the ones you want, separated by commas, with - for a run of pages:",
+        },
+      },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          { lead: { zh: "「5」：", en: "5: " }, text: { zh: "只轉第 5 頁。", en: "only page 5." } },
+          { lead: { zh: "「1-3, 8」：", en: "1-3, 8: " }, text: { zh: "轉第 1、2、3、8 頁。", en: "pages 1, 2, 3 and 8." } },
+          {
+            lead: { zh: "「201-400」：", en: "201-400: " },
+            text: {
+              zh: "一次最多轉 200 頁。超過 200 頁的 PDF，選「全部」會轉第 1～200 頁，剩下的再用指定頁碼轉一次。",
+              en: "up to 200 pages are converted at a time. For longer PDFs, All pages converts pages 1–200; convert the rest with a page range.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "轉出來的圖片照頁碼排列，檔名用原本的頁碼，例如第 8 頁是「原檔名-p008.jpg」，之後比較好找。",
+          en: "The images are in page order and named by their original page number, so page 8 is name-p008.jpg and easy to find later.",
+        },
+      },
+      { type: "heading", text: { zh: "有密碼的 PDF", en: "Password-protected PDFs" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "要密碼才能打開：", en: "Needs a password to open: " },
+            text: {
+              zh: "選好檔案後會出現密碼欄，輸入正確的密碼就能轉。密碼只用來在你的裝置上打開這個 PDF，不會上傳，也不會保存。",
+              en: "A password box appears after you choose the file; enter the right password to convert it. The password is only used to open the PDF on your device. It isn't uploaded or saved.",
+            },
+          },
+          {
+            lead: { zh: "不用密碼就能打開，但限制列印或編輯：", en: "Opens without a password but limits printing or editing: " },
+            text: {
+              zh: "可以直接轉，不用輸入密碼。",
+              en: "It converts directly, no password needed.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "轉好的圖片怎麼存", en: "Saving the images" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "電腦：", en: "Computer: " },
+            text: {
+              zh: "一頁時下載一張 JPG；多頁時下載一個 ZIP，解壓縮後就是每一頁的 JPG。",
+              en: "One page downloads as a JPG; several pages download as one ZIP, which unzips into a JPG per page.",
+            },
+          },
+          {
+            lead: { zh: "iPhone、iPad：", en: "iPhone and iPad: " },
+            text: {
+              zh: "按「儲存圖片」會打開分享選單，選「儲存影像」就會把全部圖片存到照片；也可以改按「下載 ZIP」存到「檔案」App。",
+              en: "Save Images opens the share menu; choose Save Image to put them all in Photos. You can also use Download ZIP to save to the Files app.",
+            },
+          },
+          {
+            lead: { zh: "圖片加起來超過 50MB：", en: "Images over 50MB in total: " },
+            text: {
+              zh: "分享選單打不開這麼大的檔案，會改成下載 ZIP。想直接存到照片，可以改用 150 dpi，或用指定頁碼分幾次轉。",
+              en: "The share menu can't open files that large, so they download as a ZIP instead. To save straight to Photos, use 150 dpi or convert in a few batches with page ranges.",
+            },
+          },
+          {
+            lead: { zh: "在 LINE 等 App 裡打開時：", en: "Inside apps like LINE: " },
+            text: {
+              zh: "按了沒有反應的話，請改用 Safari 或 Chrome 打開這個網頁再下載。",
+              en: "If nothing happens, open this page in Safari or Chrome and download again.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "這個工具做不到的事", en: "What this tool can't do" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "不能轉成 Word 或可以編輯的文字。轉出來的是圖片，圖片裡的字不能選取、複製或搜尋。",
+              en: "It can't convert to Word or editable text. The output is images, so the text in them can't be selected, copied or searched.",
+            },
+          },
+          {
+            text: {
+              zh: "只輸出 JPG，不能選 PNG 或其他格式。",
+              en: "It only outputs JPG, not PNG or other formats.",
+            },
+          },
+          {
+            text: {
+              zh: "掃描或拍照做成的 PDF，清晰度取決於原本掃描的品質，選 300 dpi 也不會比原檔清楚。",
+              en: "For PDFs made from scans or photos, sharpness depends on the original scan; 300 dpi won't make it clearer than the source.",
+            },
+          },
+          {
+            text: {
+              zh: "一次一個 PDF、最大 200MB、一次最多 200 頁；轉好的圖片全部加起來超過 500MB 時會停下來，請改用 150 dpi 再試一次。",
+              en: "One PDF at a time, up to 200MB and 200 pages per conversion. If the images add up to more than 500MB, conversion stops; try 150 dpi instead.",
+            },
+          },
+          {
+            text: {
+              zh: "PDF 裡沒有附上字型時，會用你裝置上的字型顯示，字的樣子可能跟原本稍微不同；少數用 XFA 格式做的動態表單，轉出來可能只看到一頁提示文字。",
+              en: "If a PDF doesn't include its fonts, your device's fonts are used, so text may look slightly different. A few dynamic forms made in the XFA format may come out as a single page of notice text.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "相關工具", en: "Related tools" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "要反過來把照片做成 PDF，用 JPG 轉 PDF；要把好幾個 PDF 合成一個檔案，用 PDF 合併。",
+          en: "To go the other way and turn photos into a PDF, use JPG to PDF. To combine several PDFs into one file, use Merge PDF.",
+        },
+      },
+      { type: "link", path: JPG_TO_PDF_GUIDE_PATH, text: { zh: "JPG 轉 PDF 怎麼做（教學）", en: "How to convert JPG to PDF (guide)" } },
+      { type: "link", path: PDF_MERGE_GUIDE_PATH, text: { zh: "PDF 合併怎麼做（教學）", en: "How to merge PDFs (guide)" } },
+      { type: "link", path: PDF_TO_JPG_PATH, text: { zh: "前往 PDF 轉 JPG 工具", en: "Open the PDF to JPG tool" } },
+    ],
+  },
   {
     slug: "pdf-merge",
     category: "guide",
@@ -491,6 +719,8 @@ export const blogPosts: BlogPost[] = [
       { type: "link", path: "/pdf-merge", text: { zh: "前往 PDF 合併", en: "Open Merge PDF" } },
       // aws-v6.17.0：PDF 合併指南上線，一起連過去
       { type: "link", path: PDF_MERGE_GUIDE_PATH, text: { zh: "PDF 合併怎麼做（教學）", en: "How to merge PDFs (guide)" } },
+      // aws-v6.20.0：反方向的 PDF 轉 JPG 指南
+      { type: "link", path: PDF_TO_JPG_GUIDE_PATH, text: { zh: "PDF 轉 JPG 怎麼做（教學）", en: "How to convert PDF to JPG (guide)" } },
       { type: "heading", text: { zh: "資料來源", en: "Sources" } },
       {
         type: "table",

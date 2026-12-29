@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/29",
+    category: "feature",
+    version: "aws-v6.20.0",
+    title: { zh: "新增工具指南：PDF 轉 JPG", en: "New guide: PDF to JPG" },
+    description: {
+      zh: "部落格新增一篇工具指南，教你把 PDF 的每一頁轉成 JPG，說明 150 和 300 dpi 怎麼選、怎麼只轉其中幾頁、有密碼的 PDF 怎麼辦，以及在 iPhone 上怎麼存到照片。PDF 轉 JPG 的常見問題和 JPG 轉 PDF 指南都加上了這篇的連結。",
+      en: "A new guide on the blog shows how to turn every page of a PDF into a JPG: choosing 150 or 300 dpi, converting only some pages, password-protected PDFs, and saving to Photos on iPhone. The PDF to JPG FAQ and the JPG to PDF guide now link to it.",
+    },
+  },
+  {
     date: "2026/12/28",
     category: "improvement",
     version: "aws-v6.19.0",

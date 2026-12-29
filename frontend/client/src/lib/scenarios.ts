@@ -17,6 +17,7 @@ import {
   JPG_TO_PDF_GUIDE_PATH,
   MP4_TO_MP3_GUIDE_PATH,
   PDF_MERGE_GUIDE_PATH,
+  PDF_TO_JPG_GUIDE_PATH,
   PHOTO_TOO_LARGE_GUIDE_PATH,
   TRAFFIC_REPORT_GUIDE_PATH,
 } from "@/lib/blog";
@@ -904,6 +905,11 @@ export const faqItems: FaqItem[] = [
         en: "Pages much larger than A4 (such as A3 at 300 dpi) would be too big for phones to handle, so the resolution is lowered automatically to fit the whole page in one image.",
       },
     ],
+    // aws-v6.20.0：連到 PDF 轉 JPG 指南
+    article: {
+      path: PDF_TO_JPG_GUIDE_PATH,
+      label: { zh: "PDF 轉 JPG 怎麼做：解析度、指定頁碼、iPhone 存到照片", en: "PDF to JPG guide: resolution, page ranges, saving to Photos on iPhone" },
+    },
   },
   {
     id: "pdftojpg-limit",
