@@ -16,8 +16,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // 載入後再換成使用者存的語言：選英文的人會先看到中文一下下，再換成英文
   const [lang, setLang] = useState<Language>("zh");
 
+  // localStorage 在少數情況會丟錯（瀏覽器關掉網站資料、某些 App 內建瀏覽器）：
+  // 讀不到就維持中文、存不了就只換這一次的畫面，不能讓整個網站壞掉
   useEffect(() => {
-    const stored = localStorage.getItem("studioerinn-lang");
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem("studioerinn-lang");
+    } catch {
+      return;
+    }
     if (stored === "en") {
       setLang("en");
     }
@@ -25,7 +32,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLangCallback = useCallback((newLang: Language) => {
     setLang(newLang);
-    localStorage.setItem("studioerinn-lang", newLang);
+    try {
+      localStorage.setItem("studioerinn-lang", newLang);
+    } catch {
+      // 存不了也沒關係：這次瀏覽還是會換語言，只是下次打開不會記得
+    }
   }, []);
 
   const t = useCallback((zh: string, en: string) => {
