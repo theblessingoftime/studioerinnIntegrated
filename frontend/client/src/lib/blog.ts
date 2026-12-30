@@ -77,6 +77,12 @@ export const JPG_TO_PDF_GUIDE_PATH = "/blog/jpg-to-pdf";
 const JPG_TO_PDF_PATH = "/jpg-to-pdf";
 const SOURCE_URL_APPLE_HEIF = "https://support.apple.com/116944";
 
+// 交通檢舉影片文章的官方來源（aws-v6.21.1，2026/12/30 查證）：手機上怎麼剪影片、保留原始影片
+// ⚠️ scenario 的值要跟 scenarios.ts 的情境 id 一樣
+const DASHCAM_SCENARIO_LINK = "/video?scenario=dashcam-traffic-report";
+const SOURCE_URL_APPLE_EDIT_VIDEO = "https://support.apple.com/104968";
+const SOURCE_URL_GOOGLE_PHOTOS_EDIT_VIDEO = "https://support.google.com/photos/answer/10729480?hl=zh-Hant";
+
 // PDF 合併指南（aws-v6.17.0）。內容只寫工具本身的行為（pages/PdfMerge.tsx、lib/pdfMerge.ts），沒有引用外部規定
 // ⚠️ 上限（20 個、200MB）、iPhone 50MB 的說法跟程式綁在一起，改程式時這裡要一起改
 export const PDF_MERGE_GUIDE_PATH = "/blog/pdf-merge";
@@ -1463,8 +1469,8 @@ export const blogPosts: BlogPost[] = [
           {
             lead: { zh: "檔案太大：", en: "The file is too large: " },
             text: {
-              zh: "先擷取需要的片段，多數縣市的系統也建議這樣做。",
-              en: "cut out the part you need first. Most of these systems recommend this too.",
+              zh: "先擷取需要的片段，多數縣市的系統也建議這樣做。手機就能剪：iPhone 在「照片」App 打開影片，點「編輯」、拖動時間軸兩端、點「完成」，再選擇存成新的剪輯片段；Android 可以用 Google 相簿打開影片，點「編輯」、拖動剪輯控點，再點「儲存」（會另存一份副本）。這兩種做法都會留著原始影片；其他手機內建的相簿 App，按鈕名稱可能不同。",
+              en: "cut out the part you need first. Most of these systems recommend this too. You can do it on your phone: on an iPhone, open the video in Photos, tap Edit, drag both ends of the timeline, tap Done, then choose to save it as a new clip. On Android, open the video in Google Photos, tap Edit, drag the trim handles, then tap Save (it saves a copy). Both keep the original video. Other phones' built-in gallery apps may use different button names.",
             },
           },
           {
@@ -1569,13 +1575,45 @@ export const blogPosts: BlogPost[] = [
           },
           {
             text: {
+              zh: "檔案還是太大時，可以在「目標檔案大小」填 20MB（新北市建議）或 50MB（桃園市單檔上限）。工具會自動調整畫質，必要時降低解析度；壓完請先確認車牌還看得清楚，看不清楚就先剪短，不要再壓得更小。",
+              en: "If the file is still too large, enter 20MB (New Taipei's recommendation) or 50MB (Taoyuan's per-file limit) in Target File Size. The tool adjusts the quality automatically and lowers the resolution if needed. Check that the license plate is still readable afterwards; if it isn't, trim the video first instead of compressing it further.",
+            },
+          },
+          {
+            text: {
               zh: "檔案會上傳到我們的伺服器處理，最長約 90 分鐘內自動刪除。",
               en: "Files are uploaded to our server for processing and deleted automatically within about 90 minutes.",
             },
           },
         ],
       },
-      { type: "link", path: "/video", text: { zh: "前往影片轉檔工具", en: "Open the video converter" } },
+      { type: "heading", text: { zh: "資料來源", en: "Sources" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "來源", en: "Source" },
+          { zh: "這篇用到的內容", en: "What we used" },
+        ],
+        rows: [
+          [
+            { text: { zh: "Apple：如何在 iPhone 上編輯影片", en: "Apple: How to edit videos on your iPhone" }, url: SOURCE_URL_APPLE_EDIT_VIDEO },
+            { text: { zh: "在「照片」App 剪影片，存成新的剪輯片段時會保留原始影片", en: "Trimming in Photos; saving as a new clip keeps the original" } },
+          ],
+          [
+            { text: { zh: "Google 相簿說明：編輯影片", en: "Google Photos Help: Edit videos" }, url: SOURCE_URL_GOOGLE_PHOTOS_EDIT_VIDEO },
+            { text: { zh: "在 Android 上剪影片，儲存時會另存副本", en: "Trimming on Android; saving keeps a copy" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2026 年 12 月 30 日（各縣市的限制是 12 月 18 日查證）。手機 App 的按鈕名稱可能會隨系統更新改變。",
+          en: "Last checked: December 30, 2026 (city limits checked on December 18). Button names in phone apps may change with system updates.",
+        },
+      },
+      // aws-v6.21.1：帶情境參數，工具頁自動套用檢舉情境，GA4 的 scenario_apply 也會記成 source = link
+      { type: "link", path: DASHCAM_SCENARIO_LINK, text: { zh: "用檢舉情境打開影片工具", en: "Open the video tool with the traffic report preset" } },
     ],
   },
 ];

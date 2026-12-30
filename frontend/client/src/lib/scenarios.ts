@@ -518,8 +518,8 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
         en: "Always keep the original. The National Highway Police note that courts may ask for the original footage if the case goes to court.",
       },
       {
-        zh: "不要降低解析度，車牌才看得清楚。臺北市建議只擷取違規片段；本工具不能剪輯長度，請先用手機或剪輯軟體剪好。",
-        en: "Don't lower the resolution, so the license plate stays readable. Taipei suggests submitting only the relevant clip; this tool can't trim, so cut it with your phone or an editor first.",
+        zh: "不要降低解析度，車牌才看得清楚。臺北市建議只擷取違規片段；本工具不能剪輯長度，請先用手機剪好：iPhone 用「照片」App、Android 用 Google 相簿，都能另存剪好的片段、留著原始影片。",
+        en: "Don't lower the resolution, so the license plate stays readable. Taipei suggests submitting only the relevant clip; this tool can't trim, so cut it on your phone first: Photos on iPhone or Google Photos on Android can both save the trimmed clip separately and keep the original.",
       },
     ],
     sources: [SOURCE_TAIPEI_REPORT, SOURCE_NTPC_REPORT, SOURCE_FREEWAY_REPORT],

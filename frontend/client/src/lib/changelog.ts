@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026/12/30",
+    category: "improvement",
+    version: "aws-v6.21.1",
+    title: { zh: "交通檢舉影片文章：補上手機剪片段的方法", en: "Traffic report guide: how to trim on your phone" },
+    description: {
+      zh: "交通違規檢舉影片的文章補上用 iPhone、Android 手機剪出需要片段的方法，以及檔案還是太大時怎麼用「目標檔案大小」。文章最後的按鈕會直接套用檢舉情境打開影片工具。",
+      en: "The traffic report video guide now explains how to trim the clip you need on an iPhone or Android phone, and how to use Target File Size if the file is still too large. The button at the end opens the video tool with the traffic report preset applied.",
+    },
+  },
+  {
     date: "2026/12/29",
     category: "feature",
     version: "aws-v6.21.0",
