@@ -305,7 +305,7 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 |---|---|---|
 | `page_view` | 換頁（GA4 加強型評估自動送） | — |
 | `scenario_apply` | 套用情境卡片的設定 | `tool`、`scenario_id`、`source`（`card` 按「套用」／`link` 從文章連結點進來） |
-| `download_click` | 按下下載按鈕（不代表檔案已存好） | `tool`、`method`（`single` 單檔／`all` 全部下載／`share` App 內建瀏覽器的分享選單） |
+| `download_click` | 按下下載按鈕（不代表檔案已存好） | `tool`、`method`（`single` 單檔／`all` 全部下載／`share` 分享選單：iPhone、iPad 與 App 內建瀏覽器；超過 50MB 改一般下載，記成 `single`） |
 | `convert_start` | 開始處理一個檔案 | `tool`、`output_format` |
 | `convert_success` | 一個檔案處理成功 | `tool`、`output_format` |
 | `convert_fail` | 一個檔案處理失敗 | `tool`、`output_format`、`fail_reason`（程式代碼，例如 `http_413`） |
@@ -319,6 +319,23 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
 `/compress?target=500KB` 填入目標檔案大小；`/video?scenario=情境id` 套用影片的情境卡片、
 `/video-to-mp3?format=m4a`（或 `mp3`）選好輸出格式（v6.13.0）。參數不合格就忽略；SEO 只看網址路徑，不受影響。
+
+GA4 後台已登記的自訂維度（事件範圍）：`tool`、`scenario_id`、`output_format`、`source`、`method`、`fail_reason`。
+其他參數（`level`、`reduced`、`dpi`、`page_selection`）有送，但還沒登記，報表看不到；登記後才開始算、不會回補。
+
+#### 排除自己的測試（內部人員標記，v6.21.1）
+
+GA4 內建的「內部流量」只能用 IP 判斷，但管理者的 IP 不固定，所以改用瀏覽器標記：
+
+1. 在自己的每個瀏覽器（電腦、手機、常用的 App 內建瀏覽器）各打開一次 `https://studioerinn.com/?internal=1`。
+   網站會在這個瀏覽器的 localStorage 存 `studioerinn-internal`，並把 `internal` 從網址拿掉
+2. 之後這個瀏覽器送 GA4 時多帶 `traffic_type=internal`（`lib/analytics.ts` 的 `readInternalFlag`）
+3. GA4「資料篩選器 → Internal Traffic」比對 `traffic_type` = `internal`，狀態維持**測試中**：資料照收，
+   看報表時用「測試資料篩選器名稱」維度把自己濾掉。改成「有效」後被排除的資料救不回來，不要隨便改
+4. `?internal=0` 拿掉標記；無痕視窗、清除網站資料後標記就不在了，要再開一次
+
+確認有沒有生效：電腦版開發者工具 Network 搜尋 `collect`，網址裡有 `tt=internal`；或隔天在 GA4 探索加「測試資料篩選器名稱」維度。
+一般訪客的網址不會帶這個參數，對他們沒有任何改變（所以隱私權政策不需要另外寫）。
 
 ### 要改網站內容時
 

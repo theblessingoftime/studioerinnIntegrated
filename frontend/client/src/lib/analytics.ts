@@ -16,6 +16,47 @@ const MEASUREMENT_ID = "G-GV51KTY1Z2";
 // 只有正式網址才送資料，本機開發（localhost）的瀏覽不會混進正式數據
 const PRODUCTION_HOSTNAME = "studioerinn.com";
 
+// 「內部人員」標記（aws-v6.21.1）：讓 GA4 分得出網站管理者自己的測試
+//
+// 為什麼不用 GA4 內建的 IP 規則：管理者在家、咖啡廳、手機熱點的 IP 都不固定。
+// 改成在自己的每個瀏覽器打開一次 https://studioerinn.com/?internal=1，網站就在這個瀏覽器記一個標記，
+// 之後送 GA4 時多帶 traffic_type = internal。GA4「資料篩選器 → Internal Traffic」比對的就是這個值
+// （名稱與值要一模一樣），篩選器維持「測試中」：資料照收，看報表時用「測試資料篩選器名稱」維度把自己濾掉。
+// ?internal=0 會拿掉標記。一般訪客的網址不會帶這個參數，對他們來說什麼都沒變。
+// 無痕視窗、清除網站資料後標記就不在了，要再開一次。
+const INTERNAL_STORAGE_KEY = "studioerinn-internal";
+const INTERNAL_TRAFFIC_TYPE = "internal";
+
+function readInternalFlag(): boolean {
+  const url = new URL(window.location.href);
+  const param = url.searchParams.get("internal");
+
+  try {
+    if (param === "1") {
+      localStorage.setItem(INTERNAL_STORAGE_KEY, "1");
+    }
+    if (param === "0") {
+      localStorage.removeItem(INTERNAL_STORAGE_KEY);
+    }
+  } catch {
+    // 瀏覽器不讓存（關掉網站資料等）：當成一般訪客
+  }
+
+  // 把 internal 從網址拿掉（其他參數像 ?scenario= 保留）：
+  // 免得不小心把帶標記的網址分享出去，GA4 記到的網址也是乾淨的。
+  // 在畫面畫出來、gtag.js 載入之前做，所以路由看到的就是乾淨的網址，也不會多記一次換頁
+  if (param !== null) {
+    url.searchParams.delete("internal");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }
+
+  try {
+    return localStorage.getItem(INTERNAL_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 declare global {
   interface Window {
     dataLayer: unknown[];
@@ -39,7 +80,11 @@ export function initAnalytics() {
     window.dataLayer.push(arguments);
   };
   window.gtag("js", new Date());
-  window.gtag("config", MEASUREMENT_ID);
+  if (readInternalFlag()) {
+    window.gtag("config", MEASUREMENT_ID, { traffic_type: INTERNAL_TRAFFIC_TYPE });
+  } else {
+    window.gtag("config", MEASUREMENT_ID);
+  }
 
   // async：不擋住畫面顯示，gtag.js 下載完才開始送資料（在那之前的指令先排在 dataLayer 裡）
   const script = document.createElement("script");
@@ -54,7 +99,8 @@ export function initAnalytics() {
 // - scenario_apply：套用情境卡片的設定，參數 tool、scenario_id、source
 //   source：card = 按卡片的「套用」；link = 從文章連結點進來（網址帶 ?scenario=，aws-v6.10.0 起）
 // - download_click：按下下載按鈕，參數 tool、method（aws-v6.10.0 起）
-//   method：single = 單檔「下載」；all = 「全部下載」；share = App 內建瀏覽器改用分享選單儲存圖片
+//   method：single = 單檔「下載」；all = 「全部下載」；share = 用分享選單儲存
+//   （iPhone、iPad 與 App 內建瀏覽器；aws-v6.11.0 起 iPhone Safari 也用分享選單；超過 50MB 改一般下載，記成 single）
 //   記的是「按下按鈕」，不代表檔案真的存好了（瀏覽器下載成功與否網頁收不到）
 // - convert_start：開始處理一個檔案，參數 tool、output_format
 // - convert_success：一個檔案轉檔成功，參數 tool、output_format
