@@ -329,7 +329,9 @@ GA4 內建的「內部流量」只能用 IP 判斷，但管理者的 IP 不固�
 
 1. 在自己的每個瀏覽器（電腦、手機、常用的 App 內建瀏覽器）各打開一次 `https://studioerinn.com/?internal=1`。
    網站會在這個瀏覽器的 localStorage 存 `studioerinn-internal`，並把 `internal` 從網址拿掉
-2. 之後這個瀏覽器送 GA4 時多帶 `traffic_type=internal`（`lib/analytics.ts` 的 `readInternalFlag`）
+2. 之後這個瀏覽器送 GA4 時多帶 `traffic_type=internal`（`lib/analytics.ts` 的 `readInternalFlag`）。
+   寫法是 `gtag("set", { traffic_type: "internal" })`，**一定要排在 `gtag("js")` 前面**；
+   放在 `config` 的參數裡 gtag.js 不會送出（aws-v6.21.1 的寫法，2026/12/30 實測 collect 沒有 `tt`，v6.21.2 修正）
 3. GA4「資料篩選器 → Internal Traffic」比對 `traffic_type` = `internal`，狀態維持**測試中**：資料照收，
    看報表時用「測試資料篩選器名稱」維度把自己濾掉。改成「有效」後被排除的資料救不回來，不要隨便改
 4. `?internal=0` 拿掉標記；無痕視窗、清除網站資料後標記就不在了，要再開一次

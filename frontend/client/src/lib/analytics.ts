@@ -79,12 +79,14 @@ export function initAnalytics() {
     // eslint-disable-next-line prefer-rest-params
     window.dataLayer.push(arguments);
   };
-  window.gtag("js", new Date());
+  // traffic_type 要用 set，而且要排在 gtag("js") 前面（aws-v6.21.2 修正）：
+  // aws-v6.21.1 把它放在 config 的參數裡，2026/12/30 正式網站實測 collect 請求沒有 tt=internal，gtag.js 不吃這種寫法；
+  // 同一天在正式網站用測試 ID 實測「set 放在 js 前面」，第一個 page_view 就帶 tt=internal
   if (readInternalFlag()) {
-    window.gtag("config", MEASUREMENT_ID, { traffic_type: INTERNAL_TRAFFIC_TYPE });
-  } else {
-    window.gtag("config", MEASUREMENT_ID);
+    window.gtag("set", { traffic_type: INTERNAL_TRAFFIC_TYPE });
   }
+  window.gtag("js", new Date());
+  window.gtag("config", MEASUREMENT_ID);
 
   // async：不擋住畫面顯示，gtag.js 下載完才開始送資料（在那之前的指令先排在 dataLayer 裡）
   const script = document.createElement("script");
