@@ -91,11 +91,12 @@ export const seoPages: PageMeta[] = [
     },
   },
   {
-    // aws-v6.21.0。標題先照 PDF 合併、PDF 轉 JPG 的寫法，等 Robert 確認後再定稿（Google Trends：pdf壓縮 38，pdf合併＝76）
+    // aws-v6.21.0 上線；標題 Robert 2026/12/29 選 B（Google Trends 台灣、過去 12 個月，pdf合併＝76：
+    // pdf壓縮＝壓縮pdf 38、pdf縮小 4、pdf檔案大小 1、pdf變小 0，所以用「縮小…檔案大小」不用「變小」）
     path: "/pdf-compress",
     title: {
-      zh: "PDF 壓縮・把 PDF 檔案變小（免上傳）｜StudioErinn",
-      en: "Compress PDF: Make PDF Files Smaller (No Upload) | StudioErinn",
+      zh: "PDF 壓縮・縮小 PDF 檔案大小（免上傳）｜StudioErinn",
+      en: "Compress PDF: Reduce PDF File Size (No Upload) | StudioErinn",
     },
     description: {
       zh: "免費把 PDF 裡的照片和掃描頁重新壓縮，讓檔案變小，可選高畫質、標準、最小；文字不動，壓縮後還能選取。一次一個、最大 200MB。PDF 在你的裝置上處理，不用上傳、不用註冊，也沒有浮水印。",
