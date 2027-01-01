@@ -95,8 +95,23 @@ const PDF_TO_JPG_PATH = "/pdf-to-jpg";
 
 // PDF 壓縮指南（aws-v6.23.0）。內容只寫工具本身的行為（pages/PdfCompress.tsx、lib/pdfCompress.ts、lib/pdfCompressCore.ts），沒有引用外部規定
 // ⚠️ 2400／1800／1300 像素、小一成才換、200MB、iOS 16.4、iPhone 50MB 的說法跟程式綁在一起，改程式時這裡要一起改
+// aws-v6.24.0：加上壓到指定大小（長邊最少 1000 像素＝pdfCompressCore.ts 的 TARGET_MIN_EDGE、170 KB 提醒＝lib/pdfSplitHint.ts）
+const RENT_SUBSIDY_PDF_COMPRESS_LINK = "/pdf-compress?scenario=rent-subsidy-pdf";
+const IBON_PDF_COMPRESS_LINK = "/pdf-compress?scenario=ibon-print-pdf";
+const FAMIPORT_PDF_COMPRESS_LINK = "/pdf-compress?scenario=famiport-print-pdf";
 export const PDF_COMPRESS_GUIDE_PATH = "/blog/pdf-compress";
 const PDF_COMPRESS_PATH = "/pdf-compress";
+
+// 超商雲端列印指南（aws-v6.24.0）。官方來源 2027/1/1 查證（ibon 主站 www.ibon.com.tw 當天維護中，規格在 print.ibon.com.tw 查到）
+// ⚠️ 15MB、20MB、8／30 個檔案跟 scenarios.ts 的 ibon-print、famiport-print 情境卡綁在一起，官方改了兩邊一起改
+// ⚠️ scenario 的值要跟 scenarios.ts 的情境 id 一樣
+export const CONVENIENCE_PRINT_GUIDE_PATH = "/blog/ibon-famiport-print";
+export const SOURCE_URL_IBON_UPLOAD = "https://print.ibon.com.tw/ibonprinter";
+export const SOURCE_URL_IBON_FAQ = "https://print.ibon.com.tw/faq";
+export const SOURCE_URL_FAMIPORT_PRINT = "https://print.famiport.com.tw/";
+export const SOURCE_URL_FAMIPORT_FAQ = "https://print.famiport.com.tw/q-and-a";
+const IBON_SCENARIO_LINK = `${JPG_TO_PDF_PATH}?scenario=ibon-print`;
+const FAMIPORT_SCENARIO_LINK = `${JPG_TO_PDF_PATH}?scenario=famiport-print`;
 
 // 租屋補助上傳文件指南（aws-v6.22.0）。官方來源 2027/1/1 查證；SE-LOG-170 決定每 3 個月重新查證一次（下次約 2027/4/1）
 // ⚠️ 5MB、格式、必要證明跟 scenarios.ts 的 rent-subsidy-documents 情境卡綁在一起，官方改了兩邊一起改
@@ -116,6 +131,187 @@ const SOURCE_URL_SOCIAL_HOUSING_NOTICE = "https://www.mnd.gov.tw/File/53942";
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
   {
+    slug: "ibon-famiport-print",
+    category: "guide",
+    date: "2027/01/01",
+    // 標題 Robert 2027/1/1 選 A（Google Trends 台灣、過去 12 個月，pdf合併＝76：ibon列印 約 89、7-11列印 約 46、
+    // 全家列印 約 41、超商列印 約 5、ibon列印pdf 約 1、ibon檔案太大 0）。決策紀錄 SE-LOG-173、SE-LOG-174
+    title: {
+      zh: "ibon、全家雲端列印怎麼上傳？手機檔案準備教學",
+      en: "How to Upload Files for ibon and FamilyMart Cloud Printing: Preparing Files on Your Phone",
+    },
+    seoTitle: {
+      zh: "ibon 列印、全家列印教學｜雲端上傳檔案大小、格式、照片合成 PDF｜StudioErinn",
+      en: "ibon and FamiPort Printing Guide: Upload Size Limits, Formats, and Combining Photos into a PDF | StudioErinn",
+    },
+    summary: {
+      zh: "到 7-11 ibon 或全家 FamiPort 列印前，先把手機裡的檔案準備好：整理兩家官方的檔案數量、大小、格式限制，iPhone 的 HEIC 照片、好幾張照片、好幾個 PDF 和檔案太大時怎麼處理。",
+      en: "Before printing at a 7-Eleven ibon or FamilyMart FamiPort kiosk in Taiwan, get the files on your phone ready: the official limits on number of files, size and formats, and what to do with iPhone HEIC photos, several photos, several PDFs, or files that are too large.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "家裡沒有印表機時，很多人會用超商的雲端列印：先用手機或電腦上傳檔案、拿到取件碼或 QR Code，再到門市的機台列印、到櫃檯付款。上傳時常遇到的問題是格式不支援、檔案太多或太大。這篇整理 7-11 ibon 和全家 FamiPort 官方的限制，以及上傳前怎麼把檔案準備好。",
+          en: "Without a printer at home, many people in Taiwan use convenience store cloud printing: upload a file from a phone or computer, get a pickup code or QR code, then print at the store's kiosk and pay at the counter. The usual problems are unsupported formats and too many or too large files. This guide sums up the official limits for 7-Eleven ibon and FamilyMart FamiPort, and how to prepare your files before uploading.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "StudioErinn 跟 7-11、全家沒有合作關係。我們的工具只幫你在手機或電腦上把檔案整理好；列印時，檔案還是要上傳到 ibon 或 FamiPort 的系統。",
+          en: "StudioErinn isn't affiliated with 7-Eleven or FamilyMart. Our tools only help you prepare files on your phone or computer; to print, you still upload them to the ibon or FamiPort system.",
+        },
+      },
+      { type: "heading", text: { zh: "兩家的官方上傳限制", en: "Official upload limits" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "項目", en: "Item" },
+          { zh: "7-11 ibon 雲端列印網", en: "7-Eleven ibon cloud printing" },
+          { zh: "全家 FamiPort 雲端列印", en: "FamilyMart FamiPort cloud printing" },
+        ],
+        rows: [
+          [
+            { text: { zh: "檔案數量與大小", en: "Files and size" } },
+            { text: { zh: "單筆最多 8 個檔案，總大小 15MB 以內", en: "Up to 8 files per upload, 15MB in total" }, url: SOURCE_URL_IBON_UPLOAD },
+            { text: { zh: "最多 30 個檔案，總大小不得超過 20MB", en: "Up to 30 files, 20MB in total" }, url: SOURCE_URL_FAMIPORT_FAQ },
+          ],
+          [
+            { text: { zh: "圖檔格式", en: "Image formats" } },
+            { text: { zh: "jpg、jpeg、bmp、gif、png；HEIC、WebP 不支援", en: "jpg, jpeg, bmp, gif, png; HEIC and WebP aren't supported" }, url: SOURCE_URL_IBON_FAQ },
+            { text: { zh: "jpg、jpeg、bmp、gif、png、tif", en: "jpg, jpeg, bmp, gif, png, tif" }, url: SOURCE_URL_FAMIPORT_FAQ },
+          ],
+          [
+            { text: { zh: "文件格式", en: "Document formats" } },
+            { text: { zh: "Microsoft Office 系列、txt、ini、pdf", en: "Microsoft Office files, txt, ini, pdf" }, url: SOURCE_URL_IBON_UPLOAD },
+            { text: { zh: "doc、docx、ppt、pptx、xls、xlsx、txt、ini、csv、pdf", en: "doc, docx, ppt, pptx, xls, xlsx, txt, ini, csv, pdf" }, url: SOURCE_URL_FAMIPORT_FAQ },
+          ],
+          [
+            { text: { zh: "檔案保留多久", en: "How long files are kept" } },
+            { text: { zh: "3 天（72 小時）", en: "3 days (72 hours)" }, url: SOURCE_URL_IBON_FAQ },
+            { text: { zh: "產生列印碼後 5 天", en: "5 days after the print code is created" }, url: SOURCE_URL_FAMIPORT_FAQ },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "ibon 用 Email 上傳時，附件總容量限制是 10MB；官方也建議單一文件控制在 20 頁以內，機台下載和預覽才會順暢。兩家都建議 Word、PowerPoint 這類文件先存成 PDF 再上傳，避免跑版。列印價錢會調整，請以機台顯示和官網為準。",
+          en: "For ibon uploads by email, attachments are limited to 10MB in total, and ibon recommends keeping a single document within 20 pages so the kiosk can download and preview it smoothly. Both services suggest saving Word and PowerPoint files as PDF before uploading to keep the layout intact. Prices change, so check the kiosk and the official sites.",
+        },
+      },
+      { type: "heading", text: { zh: "常見卡關和處理方法", en: "Common problems and fixes" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "iPhone 照片是 HEIC：", en: "iPhone photos are HEIC: " },
+            text: {
+              zh: "ibon 官方寫明不支援 HEIC，全家的支援格式也沒有 HEIC。用下面的 HEIC 轉 JPG 轉一下就能上傳；要合成 PDF 的話，JPG 轉 PDF 可以直接選 HEIC 照片，不用先轉。",
+              en: "ibon says HEIC isn't supported, and FamiPort doesn't list it either. Convert with HEIC to JPG below; if you're making a PDF, JPG to PDF accepts HEIC photos directly.",
+            },
+          },
+          {
+            lead: { zh: "好幾張照片或拍照的文件：", en: "Several photos or photographed pages: " },
+            text: {
+              zh: "用 JPG 轉 PDF 照順序合成一份 A4 PDF，在機台上一次印完，也不會超過 ibon 的 8 個檔案。下面兩個按鈕會分別套用 ibon（15MB）和 FamiPort（20MB）的情境。",
+              en: "Combine them in order into one A4 PDF with JPG to PDF, so you print everything at once and stay within ibon's 8-file limit. The two buttons below apply the ibon (15MB) and FamiPort (20MB) presets.",
+            },
+          },
+          {
+            lead: { zh: "好幾個 PDF：", en: "Several PDFs: " },
+            text: {
+              zh: "用 PDF 合併照順序合成一個，合併後確認大小沒有超過限制。",
+              en: "Combine them in order with Merge PDF, then check the size is still within the limit.",
+            },
+          },
+          {
+            lead: { zh: "檔案太大：", en: "Files too large: " },
+            text: {
+              zh: "PDF 用 PDF 壓縮，可以直接套用 ibon（15MB）或 FamiPort（20MB）的情境，壓到限制以內；照片用圖片壓縮，或放進 JPG 轉 PDF 填目標檔案大小。",
+              en: "For a PDF, use Compress PDF with the ibon (15MB) or FamiPort (20MB) preset to get it within the limit; for photos, use Compress Image or JPG to PDF with a target file size.",
+            },
+          },
+          {
+            lead: { zh: "Word、PowerPoint 跑版：", en: "Word or PowerPoint layout problems: " },
+            text: {
+              zh: "照官方建議，先在 Word、PowerPoint 或手機的 Office App 另存成 PDF 再上傳。本站沒有 Office 轉 PDF 的工具。",
+              en: "As both services suggest, save the file as PDF in Word, PowerPoint or the Office app first. StudioErinn doesn't convert Office files to PDF.",
+            },
+          },
+          {
+            lead: { zh: "文件超過 20 頁：", en: "Documents over 20 pages: " },
+            text: {
+              zh: "ibon 建議單一文件 20 頁以內，頁數多的文件可以分成幾個檔案上傳。本站目前還沒有 PDF 分割工具。",
+              en: "ibon recommends 20 pages or fewer per document, so split longer ones into several files. StudioErinn doesn't have a PDF split tool yet.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: IBON_SCENARIO_LINK, text: { zh: "用 ibon 情境打開 JPG 轉 PDF（15MB）", en: "Open JPG to PDF with the ibon preset (15MB)" } },
+      { type: "link", path: FAMIPORT_SCENARIO_LINK, text: { zh: "用 FamiPort 情境打開 JPG 轉 PDF（20MB）", en: "Open JPG to PDF with the FamiPort preset (20MB)" } },
+      { type: "link", path: HEIC_TO_JPG_LINK, text: { zh: "一鍵把 HEIC 轉成 JPG", en: "Convert HEIC to JPG" } },
+      { type: "link", path: PDF_MERGE_PATH, text: { zh: "打開 PDF 合併", en: "Open Merge PDF" } },
+      { type: "link", path: IBON_PDF_COMPRESS_LINK, text: { zh: "PDF 太大：用 ibon 情境打開 PDF 壓縮（15MB）", en: "PDF too large: open Compress PDF with the ibon preset (15MB)" } },
+      { type: "link", path: FAMIPORT_PDF_COMPRESS_LINK, text: { zh: "PDF 太大：用 FamiPort 情境打開 PDF 壓縮（20MB）", en: "PDF too large: open Compress PDF with the FamiPort preset (20MB)" } },
+      { type: "heading", text: { zh: "上傳前檢查、保護隱私", en: "Before uploading, and privacy" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          { text: { zh: "打開整理好的檔案，確認每一頁都在、順序正確、字看得清楚。", en: "Open the prepared file and check every page is there, in order and readable." } },
+          {
+            text: {
+              zh: "JPG 轉 PDF、PDF 合併、PDF 壓縮都在你的手機或電腦上處理，不會傳到我們的伺服器；但要列印，還是得上傳到 ibon 或 FamiPort。",
+              en: "JPG to PDF, Merge PDF and Compress PDF run on your phone or computer and don't send files to our server, but to print you still upload them to ibon or FamiPort.",
+            },
+          },
+          {
+            text: {
+              zh: "取件碼和 QR Code 就是下載憑證，拿到的人都能印出你的檔案。有個人資料的文件不要把取件碼貼到公開的地方；ibon 上傳時也可以勾選「不開放 ibon 下載權限」。",
+              en: "The pickup code and QR code work as download keys: anyone who has them can print your file. Don't post codes for documents with personal information anywhere public; ibon also lets you turn off download permission when uploading.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "資料來源", en: "Sources" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "來源", en: "Source" },
+          { zh: "這篇用到的內容", en: "What we used" },
+        ],
+        rows: [
+          [
+            { text: { zh: "ibon 雲端列印網：檔案上傳", en: "ibon cloud printing: file upload (Chinese)" }, url: SOURCE_URL_IBON_UPLOAD },
+            { text: { zh: "8 個檔案、15MB、支援格式、建議轉 PDF", en: "8 files, 15MB, formats, saving as PDF" } },
+          ],
+          [
+            { text: { zh: "ibon 雲端列印網：常見問題", en: "ibon cloud printing: FAQ (Chinese)" }, url: SOURCE_URL_IBON_FAQ },
+            { text: { zh: "不支援 HEIC、WebP；Email 10MB；建議 20 頁以內；保留 72 小時；取件碼與下載權限", en: "No HEIC or WebP; 10MB by email; 20 pages recommended; kept 72 hours; pickup codes and download permission" } },
+          ],
+          [
+            { text: { zh: "FamiPort 雲端列印", en: "FamiPort cloud printing (Chinese)" }, url: SOURCE_URL_FAMIPORT_PRINT },
+            { text: { zh: "可使用容量 20MB、支援格式", en: "20MB capacity, formats" } },
+          ],
+          [
+            { text: { zh: "FamiPort 雲端列印：列印 Q&A", en: "FamiPort cloud printing: Q&A (Chinese)" }, url: SOURCE_URL_FAMIPORT_FAQ },
+            { text: { zh: "保留 5 天、最多 30 個檔案、支援格式、建議轉 PDF", en: "Kept 5 days, up to 30 files, formats, saving as PDF" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2027 年 1 月 1 日。規定可能會改，上傳前請以 ibon 和 FamiPort 官網的說明為準。",
+          en: "Last checked: January 1, 2027. Rules may change, so check the ibon and FamiPort sites before uploading.",
+        },
+      },
+    ],
+  },
+  {
     slug: "pdf-compress",
     category: "guide",
     date: "2027/01/01",
@@ -131,8 +327,8 @@ export const blogPosts: BlogPost[] = [
       en: "Compress PDF Guide: Reduce File Size, Choose a Level, and Why Some PDFs Won't Shrink | StudioErinn",
     },
     summary: {
-      zh: "PDF 太大傳不上去、寄不出去？只重新壓縮裡面的照片和掃描頁，文字還能選取，在你的手機或電腦上處理、不用上傳。說明三種壓縮程度怎麼選、為什麼有些 PDF 壓不小，以及還是太大時怎麼辦。",
-      en: "PDF too large to upload or email? Recompress only the photos and scanned pages inside, keep text selectable, and do it on your phone or computer with no upload. Covers choosing a compression level, why some PDFs won't shrink, and what to do if it's still too large.",
+      zh: "PDF 太大傳不上去、寄不出去？只重新壓縮裡面的照片和掃描頁，文字還能選取，在你的手機或電腦上處理、不用上傳。說明三種壓縮程度怎麼選、怎麼壓到網站規定的大小，以及為什麼有些 PDF 壓不小。",
+      en: "PDF too large to upload or email? Recompress only the photos and scanned pages inside, keep text selectable, and do it on your phone or computer with no upload. Covers choosing a compression level, reaching the size a site requires, and why some PDFs won't shrink.",
     },
     blocks: [
       {
@@ -155,8 +351,8 @@ export const blogPosts: BlogPost[] = [
           },
           {
             text: {
-              zh: "選壓縮程度（不確定就用「標準」），按「壓縮 PDF」。",
-              en: "Choose a compression level (Standard if you're not sure), then tap Compress PDF.",
+              zh: "選壓縮程度（不確定就用「標準」）。網站有規定大小時，在「目標檔案大小」填進去，例如 5 MB。按「壓縮 PDF」。",
+              en: "Choose a compression level (Standard if you're not sure). If the site has a size limit, enter it in Target File Size, such as 5 MB. Then tap Compress PDF.",
             },
           },
           {
@@ -261,12 +457,49 @@ export const blogPosts: BlogPost[] = [
           en: "If the PDF doesn't get smaller, the page won't offer a download and suggests using the original file.",
         },
       },
-      { type: "heading", text: { zh: "壓完還是太大怎麼辦", en: "Still too large?" } },
+      { type: "heading", text: { zh: "壓到網站規定的大小", en: "Reaching a required size" } },
       {
         type: "paragraph",
         text: {
-          zh: "PDF 壓縮目前不能指定要壓到幾 MB，只能選壓縮程度。壓完還是超過上傳限制時，可以這樣做：",
-          en: "Compress PDF can't aim for a specific size yet; you can only choose a level. If the result is still over the limit, try these:",
+          zh: "上傳的網站寫「5MB 以下」這類規定時，在「目標檔案大小」填 5 MB。這時上面選的壓縮程度就是畫質上限：",
+          en: "If the upload site says something like \"under 5MB\", enter 5 MB in Target File Size. The compression level you chose then becomes the quality limit:",
+        },
+      },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "用那個程度壓完就在目標以內，畫質就停在那個程度，不會壓得更小。",
+              en: "If the PDF is within the target at that level, it stays at that quality and isn't squeezed further.",
+            },
+          },
+          {
+            text: {
+              zh: "還超過目標，會先降低圖片畫質、再縮小圖片，最多重做三輪。",
+              en: "If it's still over, image quality is lowered first and then images are made smaller, for up to three rounds.",
+            },
+          },
+          {
+            text: {
+              zh: "為了讓字還看得清楚，圖片最小只縮到長邊 1000 像素（整頁約等於 A4 85 dpi）。到這個底線還壓不到，或文字、字型本身就超過目標時，網頁會告訴你壓不到，不會給你一個太糊的檔案。",
+              en: "To keep text readable, images are never made smaller than 1000 pixels on the long side (about 85 dpi for a full A4 page). If that still isn't enough, or the text and fonts alone exceed the target, the page tells you it can't be reached instead of giving you a blurry file.",
+            },
+          },
+          {
+            text: {
+              zh: "目標會分給每一頁：每頁分到不到 170 KB 時，掃描或拍照的小字可能會糊，網頁會提醒你分成幾份。",
+              en: "The target is shared across the pages. When each page gets less than 170 KB, small text in scans or photos may blur, and the page suggests splitting into several parts.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "壓不到目標時，可以這樣做：",
+          en: "If the target can't be reached, try these:",
         },
       },
       {
@@ -275,20 +508,14 @@ export const blogPosts: BlogPost[] = [
         items: [
           {
             text: {
-              zh: "改選「最小」再壓一次，壓完記得檢查小字。",
-              en: "Choose Smallest and compress again, then check the small text.",
-            },
-          },
-          {
-            text: {
-              zh: "如果是掃描或拍照的文件，手邊也有紙本，可以用手機把每一頁拍下來，再用 JPG 轉 PDF 填「目標檔案大小」，直接壓到需要的大小。",
-              en: "If it's a scanned or photographed document and you have the paper copy, photograph each page with your phone and use JPG to PDF with a target file size to get exactly the size you need.",
-            },
-          },
-          {
-            text: {
               zh: "如果上傳的地方可以選多個檔案，把文件分成幾個 PDF 分別上傳。",
               en: "If the upload form accepts several files, split the document into a few PDFs and upload them separately.",
+            },
+          },
+          {
+            text: {
+              zh: "如果是掃描或拍照的文件，手邊也有紙本，可以用手機把每一頁重新拍，再用 JPG 轉 PDF 填「目標檔案大小」。拍的時候讓文件填滿畫面，同樣大小下字會比較清楚。",
+              en: "If it's a scanned or photographed document and you have the paper copy, photograph each page again and use JPG to PDF with a target file size. Fill the frame with the page so text stays clearer at the same size.",
             },
           },
         ],
@@ -509,8 +736,8 @@ export const blogPosts: BlogPost[] = [
           {
             lead: { zh: "太大：", en: "Too large: " },
             text: {
-              zh: "用 PDF 壓縮縮小裡面的圖片，文字不會變成圖片。PDF 壓縮不能指定大小，壓完請看一下有沒有在 5MB 以內。",
-              en: "Use Compress PDF to shrink the images inside; text stays as text. Compress PDF can't aim for a set size, so check that the result is under 5MB.",
+              zh: "用下面的按鈕打開 PDF 壓縮，會自動套用租屋補助情境、目標 5MB，只縮小裡面的圖片，文字不會變成圖片。",
+              en: "Use the button below to open Compress PDF with the rent subsidy preset and a 5MB target. Only the images inside are shrunk; text stays as text.",
             },
           },
           {
@@ -522,7 +749,7 @@ export const blogPosts: BlogPost[] = [
           },
         ],
       },
-      { type: "link", path: PDF_COMPRESS_PATH, text: { zh: "打開 PDF 壓縮", en: "Open Compress PDF" } },
+      { type: "link", path: RENT_SUBSIDY_PDF_COMPRESS_LINK, text: { zh: "用租屋補助情境打開 PDF 壓縮（5MB）", en: "Open Compress PDF with the rent subsidy preset (5MB)" } },
       // aws-v6.23.0：連到 PDF 壓縮指南（壓縮程度、壓不小的原因）
       { type: "link", path: PDF_COMPRESS_GUIDE_PATH, text: { zh: "PDF 壓縮怎麼選程度、為什麼壓不小", en: "Compress PDF guide: levels and why some PDFs won't shrink" } },
       { type: "link", path: PDF_MERGE_PATH, text: { zh: "打開 PDF 合併", en: "Open Merge PDF" } },

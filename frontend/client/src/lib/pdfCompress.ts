@@ -16,6 +16,7 @@ export type { PdfCompressLevel, PdfCompressProgress } from "./pdfCompressCore";
 export const MAX_COMPRESS_BYTES = 200 * 1024 * 1024;
 export const PDF_COMPRESS_LEVELS: readonly PdfCompressLevel[] = ["high", "standard", "small"];
 
+
 // 檢查最多等 30 秒（跟 PDF 合併一樣）。壓縮是「多久沒有進度就放棄」：一張圖片最多等 2 分鐘
 // （電腦上一張 1,200 萬像素照片不到 1 秒；手機慢很多，存檔那一步也算在最後一張之後）
 const INSPECT_TIMEOUT_MS = 30 * 1000;
@@ -28,6 +29,8 @@ export interface PdfCompressInspection {
   pageCount: number;
   imageCount: number;
   hasSignature: boolean;
+  // 壓不到的部分（文字、字型、跳過的圖片）約幾 bytes
+  fixedBytes: number;
 }
 
 export type PdfCompressErrorCode = "TIMEOUT" | "UNSUPPORTED" | "FAILED";
@@ -46,6 +49,8 @@ export interface PdfCompressOutput {
   blob: Blob;
   imageCount: number;
   changedCount: number;
+  // 有填目標大小時：有沒有壓到目標以內
+  reachable: boolean;
 }
 
 function createCompressWorker() {
@@ -53,7 +58,7 @@ function createCompressWorker() {
 }
 
 export async function inspectPdfForCompressFile(file: File): Promise<PdfCompressInspection> {
-  const empty = { pageCount: 0, imageCount: 0, hasSignature: false };
+  const empty = { pageCount: 0, imageCount: 0, hasSignature: false, fixedBytes: file.size };
   if (!(await looksLikePdf(file))) {
     return { status: "not_pdf", ...empty };
   }
@@ -68,16 +73,18 @@ export async function inspectPdfForCompressFile(file: File): Promise<PdfCompress
   }
 }
 
+// targetBytes：壓到指定大小（aws-v6.24.0），level 是畫質上限；0 = 不指定
 export async function compressPdfFile(
   file: File,
   level: PdfCompressLevel,
+  targetBytes: number,
   onProgress: (progress: PdfCompressProgress) => void
 ): Promise<PdfCompressOutput> {
   const buffer = await file.arrayBuffer();
   try {
-    const result = await runWorkerTask<{ buffer: ArrayBuffer; imageCount: number; changedCount: number }>(
+    const result = await runWorkerTask<{ buffer: ArrayBuffer; imageCount: number; changedCount: number; reachable: boolean }>(
       createCompressWorker,
-      { kind: "compress", file: buffer, level },
+      { kind: "compress", file: buffer, level, targetBytes },
       [buffer],
       COMPRESS_IDLE_TIMEOUT_MS,
       (progress) => onProgress(progress as PdfCompressProgress)
@@ -86,6 +93,7 @@ export async function compressPdfFile(
       blob: new Blob([result.buffer], { type: "application/pdf" }),
       imageCount: result.imageCount,
       changedCount: result.changedCount,
+      reachable: result.reachable,
     };
   } catch (err) {
     if (err instanceof WorkerTimeoutError) {

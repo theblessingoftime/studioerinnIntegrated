@@ -13,6 +13,7 @@
 // - maxWidth 空字串 = 不縮放；影片的 "1920" / "1280" / "854" 對應 1080p / 720p / 480p
 
 import {
+  CONVENIENCE_PRINT_GUIDE_PATH,
   HEIC_GUIDE_PATH,
   JPG_TO_PDF_GUIDE_PATH,
   MP4_TO_MP3_GUIDE_PATH,
@@ -22,10 +23,15 @@ import {
   PHOTO_TOO_LARGE_GUIDE_PATH,
   RENT_SUBSIDY_GUIDE_PATH,
   RENT_SUBSIDY_MANUAL_URL,
+  SOURCE_URL_FAMIPORT_FAQ,
+  SOURCE_URL_FAMIPORT_PRINT,
+  SOURCE_URL_IBON_FAQ,
+  SOURCE_URL_IBON_UPLOAD,
   TRAFFIC_REPORT_GUIDE_PATH,
 } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
 import type { QualityLevelKey } from "@/lib/qualityLevels";
+import type { PdfCompressLevel } from "@/lib/pdfCompressCore";
 
 // mp3：影片轉 MP3（aws-v6.12.0），目前只有常見問題，沒有情境卡
 // pdf = JPG 轉 PDF；pdf_merge = PDF 合併（aws-v6.16.0）；pdf_to_jpg = PDF 轉 JPG（aws-v6.18.0）；pdf_compress = PDF 壓縮（aws-v6.21.0）
@@ -68,6 +74,12 @@ export type PdfPreset = {
   // 只能填頁面上的 4 個等級（lib/qualityLevels.ts）；有指定目標大小時用不到，填 standard
   qualityLevel: QualityLevelKey;
   // 整份 PDF 壓到多少 KB 以下；0 = 不指定
+  targetSizeKB: number;
+};
+
+// PDF 壓縮（aws-v6.24.0）：壓縮程度是畫質上限，targetSizeKB 是整份 PDF 的目標大小（0 = 不指定）
+export type PdfCompressPreset = {
+  level: PdfCompressLevel;
   targetSizeKB: number;
 };
 
@@ -667,6 +679,64 @@ export const pdfScenarios: Scenario<PdfPreset>[] = [
       label: { zh: "完整教學：排順序、紙張大小、壓到指定大小", en: "Full guide: page order, page size and file size" },
     },
   },
+  // aws-v6.24.0：超商雲端列印（決策紀錄 SE-LOG-174；Robert 2027/1/1 要求 ibon、FamiPort 分成兩張）
+  // 數字的出處是兩家的雲端列印網，2027/1/1 查證；跟文章 /blog/ibon-famiport-print 綁在一起
+  {
+    id: "ibon-print",
+    region: "TW",
+    title: { zh: "7-11 ibon 列印：照片合成 A4 PDF", en: "7-Eleven ibon printing: photos as one A4 PDF" },
+    description: {
+      zh: "ibon 雲端列印網單筆最多 8 個檔案、總大小 15MB。把要印的照片或拍照的文件照順序合成一份 A4 PDF、壓到 15MB 以內，上傳一次就能在機台印完。",
+      en: "ibon cloud printing takes up to 8 files and 15MB per upload. Combine the photos or photographed pages you want to print into one A4 PDF under 15MB, so a single upload prints everything at the kiosk.",
+    },
+    preset: { pageSize: "a4", margin: "narrow", qualityLevel: "standard", targetSizeKB: 15000 },
+    notes: [
+      {
+        zh: "ibon 不支援 iPhone 的 HEIC 照片，這裡可以直接選 HEIC，轉出來的 PDF 就能上傳。",
+        en: "ibon doesn't accept iPhone HEIC photos, but you can choose HEIC photos here and upload the resulting PDF.",
+      },
+      {
+        zh: "ibon 建議單一文件 20 頁以內，機台下載和預覽比較順；張數多時可以分成幾份 PDF。",
+        en: "ibon recommends 20 pages or fewer per document for smooth downloading and previewing at the kiosk; split into several PDFs if you have more.",
+      },
+    ],
+    sources: [
+      { label: { zh: "ibon 雲端列印網：檔案上傳說明", en: "ibon cloud printing: upload rules" }, url: SOURCE_URL_IBON_UPLOAD },
+      { label: { zh: "ibon 雲端列印網：常見問題", en: "ibon cloud printing: FAQ" }, url: SOURCE_URL_IBON_FAQ },
+    ],
+    guide: {
+      path: CONVENIENCE_PRINT_GUIDE_PATH,
+      label: { zh: "完整教學：ibon、全家上傳限制與檔案準備", en: "Full guide: ibon and FamiPort limits and file preparation" },
+    },
+  },
+  {
+    id: "famiport-print",
+    region: "TW",
+    title: { zh: "全家 FamiPort 列印：照片合成 A4 PDF", en: "FamilyMart FamiPort printing: photos as one A4 PDF" },
+    description: {
+      zh: "FamiPort 雲端列印最多 30 個檔案、總大小 20MB。把要印的照片或拍照的文件照順序合成一份 A4 PDF、壓到 20MB 以內，再上傳取得列印碼。",
+      en: "FamiPort cloud printing takes up to 30 files and 20MB in total. Combine the photos or photographed pages you want to print into one A4 PDF under 20MB, then upload it to get a print code.",
+    },
+    preset: { pageSize: "a4", margin: "narrow", qualityLevel: "standard", targetSizeKB: 20000 },
+    notes: [
+      {
+        zh: "FamiPort 的圖檔格式沒有 iPhone 的 HEIC，這裡可以直接選 HEIC，轉出來的 PDF 就能上傳。",
+        en: "FamiPort doesn't list iPhone HEIC photos as supported, but you can choose HEIC photos here and upload the resulting PDF.",
+      },
+      {
+        zh: "上傳後檔案保留 5 天，請在期限內到門市列印。",
+        en: "Uploaded files are kept for 5 days, so print them at a store within that time.",
+      },
+    ],
+    sources: [
+      { label: { zh: "FamiPort 雲端列印", en: "FamiPort cloud printing" }, url: SOURCE_URL_FAMIPORT_PRINT },
+      { label: { zh: "FamiPort 雲端列印：列印 Q&A", en: "FamiPort cloud printing: Q&A" }, url: SOURCE_URL_FAMIPORT_FAQ },
+    ],
+    guide: {
+      path: CONVENIENCE_PRINT_GUIDE_PATH,
+      label: { zh: "完整教學：ibon、全家上傳限制與檔案準備", en: "Full guide: ibon and FamiPort limits and file preparation" },
+    },
+  },
   // aws-v6.22.0：租屋補助（300 億元中央擴大租金補貼）線上申請的上傳文件（決策紀錄 SE-LOG-171）
   // 5MB 的出處是國土署的線上申請教學手冊，2027/1/1 查證；數字只寫在這裡和文章，官方改了兩邊一起改
   {
@@ -702,6 +772,84 @@ export const pdfScenarios: Scenario<PdfPreset>[] = [
 ];
 
 // ── FAQ ──────────────────────────────────────────────────
+
+// PDF 壓縮的情境卡（aws-v6.24.0，SE-LOG-175；Robert 2027/1/1 同意第一批：租屋補助 5MB、ibon 15MB、FamiPort 20MB）
+// 數字跟上面 JPG 轉 PDF 的同名情境、文章綁在一起，官方改了要一起改
+export const pdfCompressScenarios: Scenario<PdfCompressPreset>[] = [
+  {
+    id: "rent-subsidy-pdf",
+    region: "TW",
+    title: { zh: "租屋補助：PDF 壓到 5MB", en: "Taiwan rent subsidy: PDF under 5MB" },
+    description: {
+      zh: "租屋補助（300 億元中央擴大租金補貼）線上申請，每份文件不得超過 5MB。租約、存摺已經是 PDF 時，用這個設定壓到 5MB 以內。",
+      en: "Online applications for Taiwan's rent subsidy accept documents of up to 5MB each. If your lease or passbook is already a PDF, use this to get it under 5MB.",
+    },
+    preset: { level: "standard", targetSizeKB: 5000 },
+    notes: [
+      {
+        zh: "5MB 會分給每一頁，頁數越多小字越容易糊；每頁分到不到 170 KB（約 30 頁以上）時，頁面會提醒你分成幾個檔案上傳。",
+        en: "The 5MB is shared across the pages, so small text blurs more as pages increase. Under 170 KB per page (about 30 pages or more), the page suggests splitting into several files.",
+      },
+    ],
+    sources: [
+      {
+        label: { zh: "內政部國土管理署：300 億元中央擴大租金補貼線上申請教學手冊（第 15 頁）", en: "National Land Management Agency: online application guide for the rent subsidy (page 15)" },
+        url: RENT_SUBSIDY_MANUAL_URL,
+      },
+    ],
+    guide: {
+      path: RENT_SUBSIDY_GUIDE_PATH,
+      label: { zh: "完整教學：官方規定、頁數多怎麼辦", en: "Full guide: official rules and long leases" },
+    },
+  },
+  {
+    id: "ibon-print-pdf",
+    region: "TW",
+    title: { zh: "7-11 ibon 列印：PDF 壓到 15MB", en: "7-Eleven ibon printing: PDF under 15MB" },
+    description: {
+      zh: "ibon 雲端列印網單筆最多 8 個檔案、總大小 15MB。要印的 PDF 太大時，用高畫質當上限壓到 15MB 以內，印出來還是清楚。",
+      en: "ibon cloud printing takes up to 8 files and 15MB per upload. If your PDF is too large, this compresses it under 15MB with High quality as the limit, so it still prints clearly.",
+    },
+    preset: { level: "high", targetSizeKB: 15000 },
+    notes: [
+      {
+        zh: "15MB 是 8 個檔案加起來的總大小；要一起上傳好幾個檔案時，請把目標再調小。ibon 也建議單一文件 20 頁以內。",
+        en: "15MB is the total for up to 8 files; lower the target if you're uploading several files together. ibon also recommends 20 pages or fewer per document.",
+      },
+    ],
+    sources: [
+      { label: { zh: "ibon 雲端列印網：檔案上傳說明", en: "ibon cloud printing: upload rules" }, url: SOURCE_URL_IBON_UPLOAD },
+      { label: { zh: "ibon 雲端列印網：常見問題", en: "ibon cloud printing: FAQ" }, url: SOURCE_URL_IBON_FAQ },
+    ],
+    guide: {
+      path: CONVENIENCE_PRINT_GUIDE_PATH,
+      label: { zh: "完整教學：ibon、全家上傳限制與檔案準備", en: "Full guide: ibon and FamiPort limits and file preparation" },
+    },
+  },
+  {
+    id: "famiport-print-pdf",
+    region: "TW",
+    title: { zh: "全家 FamiPort 列印：PDF 壓到 20MB", en: "FamilyMart FamiPort printing: PDF under 20MB" },
+    description: {
+      zh: "FamiPort 雲端列印最多 30 個檔案、總大小 20MB。要印的 PDF 太大時，用高畫質當上限壓到 20MB 以內。",
+      en: "FamiPort cloud printing takes up to 30 files and 20MB in total. If your PDF is too large, this compresses it under 20MB with High quality as the limit.",
+    },
+    preset: { level: "high", targetSizeKB: 20000 },
+    notes: [
+      {
+        zh: "20MB 是所有檔案加起來的總大小；要一起上傳好幾個檔案時，請把目標再調小。上傳後檔案保留 5 天。",
+        en: "20MB is the total for all files; lower the target if you're uploading several files together. Uploaded files are kept for 5 days.",
+      },
+    ],
+    sources: [
+      { label: { zh: "FamiPort 雲端列印：列印 Q&A", en: "FamiPort cloud printing: Q&A" }, url: SOURCE_URL_FAMIPORT_FAQ },
+    ],
+    guide: {
+      path: CONVENIENCE_PRINT_GUIDE_PATH,
+      label: { zh: "完整教學：ibon、全家上傳限制與檔案準備", en: "Full guide: ibon and FamiPort limits and file preparation" },
+    },
+  },
+];
 
 export const faqItems: FaqItem[] = [
   {
@@ -1033,6 +1181,26 @@ export const faqItems: FaqItem[] = [
         en: "Images lose a little quality. High quality keeps images up to 2400 pixels on the long side, good for printing; Standard keeps 1800; Smallest keeps 1300, where small scanned text may look softer. Black-and-white scans are saved as color JPGs but look the same.",
       },
     ],
+  },
+  // aws-v6.24.0：壓到指定大小（數字跟 lib/pdfCompressCore.ts 的 TARGET_MIN_EDGE、TARGET_MIN_QUALITY 一致）
+  {
+    id: "pdfcompress-target",
+    tools: ["pdf_compress"],
+    question: { zh: "可以壓到指定大小嗎？", en: "Can I compress to a specific size?" },
+    answer: [
+      {
+        zh: "可以。選好 PDF 後，在「目標檔案大小」填網站規定的大小，例如 5 MB。壓縮程度會變成畫質上限：本來就在目標以內的不會壓得更小；超過才會降低圖片畫質、縮小圖片。",
+        en: "Yes. After choosing a PDF, enter the size the site allows in Target File Size, such as 5 MB. The compression level becomes the quality limit: files already within the target aren't squeezed further, and larger ones get lower image quality and smaller images.",
+      },
+      {
+        zh: "為了讓字還看得清楚，圖片最小只會縮到長邊 1000 像素（整頁約等於 A4 85 dpi）。到這個底線還超過目標、或文字和字型本身就超過目標時，會顯示壓不到，不會給你一個太糊的檔案。",
+        en: "To keep text readable, images are never made smaller than 1000 pixels on the long side (about 85 dpi for a full A4 page). If the PDF is still over the target at that point, or its text and fonts alone exceed the target, you'll be told it can't be reached instead of getting a blurry file.",
+      },
+    ],
+    article: {
+      path: PDF_COMPRESS_GUIDE_PATH,
+      label: { zh: "PDF 壓縮怎麼做：壓縮程度、壓到指定大小、壓不小的原因", en: "Compress PDF guide: levels, target sizes, and why some PDFs won't shrink" },
+    },
   },
   {
     id: "pdfcompress-not-smaller",

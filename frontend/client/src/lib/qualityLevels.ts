@@ -93,3 +93,11 @@ export function getVideoQuality(format: VideoFormat, level: QualityLevelKey): nu
   }
   return H264_QUALITY[level];
 }
+
+// PDF 壓縮的三個壓縮程度（aws-v6.24.0 從 PdfCompress.tsx 搬過來，頁面和情境卡共用）。
+// 放在這裡而不是 lib/pdfCompress.ts：情境卡元件每個工具頁都會載入，不要把 PDF 壓縮的程式一起帶進去
+export const PDF_COMPRESS_LEVEL_LABELS: Record<"high" | "standard" | "small", LocalizedText> = {
+  high: { zh: "高畫質", en: "High quality" },
+  standard: { zh: "標準（建議）", en: "Standard (recommended)" },
+  small: { zh: "最小", en: "Smallest" },
+};

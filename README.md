@@ -261,6 +261,18 @@ iPhone、iPad 與 App 內建瀏覽器多一個「儲存圖片」按鈕，用分�
 | 最小（`small`） | 1300 px | 0.60 | 約 111 dpi |
 
 上限：一次 1 個檔、最大 200MB（`MAX_COMPRESS_BYTES`）；沒壓縮的像素最多 4096 × 4096（iPhone 畫布上限）。
+
+**壓到指定大小**（v6.24.0，`compressPdf` 傳 `targetBytes`；決策紀錄 SE-LOG-175）：頁面的「目標檔案大小」跟 JPG 轉 PDF 同一套格式（`lib/targetSize.ts`，1 KB = 1000 bytes、20KB～20MB），填了之後壓縮程度變成畫質上限。
+
+1. 壓不到的部分（文字、字型、跳過的圖片）＝原檔大小 − 可以壓縮的圖片（`inspectPdfForCompress` 的 `fixedBytes`）；超過目標的 95% 就在按下前顯示壓不到、不讓按
+2. 圖片預算＝（目標 − 壓不到的部分）× 0.95，照每張圖片縮到上限後的面積分
+3. 每張圖片先用上限的設定壓；超過自己的預算就依大小比例一次推算：品質先降 0.12（最低 0.5，`TARGET_MIN_QUALITY`），還不夠再縮長邊（最少 1000 像素，`TARGET_MIN_EDGE`）。一張一輪最多編碼 2 次
+4. 存檔後還超過目標，就照超出的比例降預算、只重做超過新預算的圖片，最多 3 輪（`TARGET_MAX_ROUNDS`）；每張都到底線就停
+5. 最後還超過目標：`reachable = false`，頁面顯示「壓不到」、不給下載（Robert 選的，跟 JPG 轉 PDF 一樣）
+
+原圖本來就在預算內時，新圖要小一成才換；原圖超過預算時，有變小就換。每頁分到不到 170 KB 時顯示拆檔提醒（跟 JPG 轉 PDF 共用 `lib/pdfSplitHint.ts`）。
+順序是「先降品質、再縮小」：2027/1/1 雲端實測模擬租約照片 50 頁壓到 5MB，小字 OCR 76%；反過來先縮小只有 57%。
+實測（Node＋sharp）：掃描 10 頁 35.9MB → 2MB 得到 1.89MB（2 輪）、→ 1MB 到底線 1.11MB 壓不到；租約照片 23／30／50 頁 → 5MB 得到 4.99／4.52／4.80MB。
 `runWorkerTask` v6.21.0 起可以接收 `{ progress }`：每張圖片回報一次進度，逾時改成「多久沒有進度就放棄」（2 分鐘）。
 OffscreenCanvas 在 iPhone 是 iOS 16.4 起才有，沒有的瀏覽器會顯示請更新。
 
@@ -315,12 +327,12 @@ JPG 轉 PDF 頁的第一級顯示「原畫質」（`PDF_LEVEL_LABELS`），意�
 | （JPG 轉 PDF） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每張各一次 | `tool` = `pdf`、`output_format` = `pdf`、另有 `page_count` |
 | （PDF 合併） | 一次合併算一次 `convert_start`／`success`／`fail` | `tool` = `pdf_merge`、`output_format` = `pdf`、另有 `page_count`、`file_count` |
 | （PDF 轉 JPG） | 一份 PDF 算一次 `convert_start`／`success`／`fail`，不是每頁各一次；按「停止」不送 `convert_fail` | `tool` = `pdf_to_jpg`、`output_format` = `jpg`、另有 `page_count`、`dpi`、`page_selection`（`all`／`range`，v6.19.0） |
-| （PDF 壓縮） | 一份 PDF 算一次 `convert_start`／`success`／`fail`（v6.21.0） | `tool` = `pdf_compress`、`output_format` = `pdf`、另有 `page_count`、`level`（`high`／`standard`／`small`）；`convert_success` 多 `reduced`（1 有變小／0 沒有） |
+| （PDF 壓縮） | 一份 PDF 算一次 `convert_start`／`success`／`fail`（v6.21.0） | `tool` = `pdf_compress`、`output_format` = `pdf`、另有 `page_count`、`level`（`high`／`standard`／`small`）、`target_kb`（v6.24.0，目標大小，0 = 沒填）；`convert_success` 多 `reduced`（1 有變小／0 沒有）；壓不到目標時 `convert_fail` 的 `fail_reason` = `TARGET_UNREACHABLE` |
 | `upload_needed` | 圖片或影片在瀏覽器處理不了，詢問要不要上傳 | `tool`、`fail_reason` |
 
 從文章連到工具頁可以帶設定（`lib/toolLinks.ts`）：`/compress?scenario=情境id` 套用情境卡片，
 `/compress?target=500KB` 填入目標檔案大小；`/video?scenario=情境id` 套用影片的情境卡片、
-`/video-to-mp3?format=m4a`（或 `mp3`）選好輸出格式（v6.13.0）。參數不合格就忽略；SEO 只看網址路徑，不受影響。
+`/video-to-mp3?format=m4a`（或 `mp3`）選好輸出格式（v6.13.0）；`/pdf-compress?scenario=情境id`、`/pdf-compress?target=5MB`（v6.24.0）。參數不合格就忽略；SEO 只看網址路徑，不受影響。
 
 GA4 後台已登記的自訂維度（事件範圍）：`tool`、`scenario_id`、`output_format`、`source`、`method`、`fail_reason`。
 其他參數（`level`、`reduced`、`dpi`、`page_selection`）有送，但還沒登記，報表看不到；登記後才開始算、不會回補。

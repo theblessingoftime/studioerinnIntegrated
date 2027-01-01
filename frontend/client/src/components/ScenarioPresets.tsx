@@ -23,8 +23,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { trackEvent } from "@/lib/analytics";
 import { getHomeRegion, pickText, regionInfo, type LocalizedText, type RegionCode } from "@/lib/i18n";
 import { formatTargetSize } from "@/lib/targetSize";
-import { QUALITY_LEVEL_LABELS, type QualityLevelKey } from "@/lib/qualityLevels";
-import type { ImagePreset, MusicPreset, PdfPreset, Scenario, ToolKey, VideoPreset } from "@/lib/scenarios";
+import { PDF_COMPRESS_LEVEL_LABELS, QUALITY_LEVEL_LABELS, type QualityLevelKey } from "@/lib/qualityLevels";
+import type { ImagePreset, MusicPreset, PdfCompressPreset, PdfPreset, Scenario, ToolKey, VideoPreset } from "@/lib/scenarios";
 
 type PresetValues = Record<string, string | number>;
 
@@ -332,6 +332,20 @@ export function describePdfPreset(preset: PdfPreset, lang: string) {
     parts.push(pickText({ zh: "原畫質", en: "Original quality" }, lang));
   } else {
     parts.push(describeQualityLevel(preset.qualityLevel, lang));
+  }
+  return parts.join(" · ");
+}
+
+// PDF 壓縮（aws-v6.24.0）：「高畫質上限 · 15 MB 以下」
+export function describePdfCompressPreset(preset: PdfCompressPreset, lang: string) {
+  const parts: string[] = [];
+  const label = pickText(PDF_COMPRESS_LEVEL_LABELS[preset.level], lang).replace("（建議）", "").replace(" (recommended)", "");
+  if (preset.targetSizeKB > 0) {
+    parts.push(pickText({ zh: `${label}上限`, en: `${label} max` }, lang));
+    const size = formatTargetSize(preset.targetSizeKB);
+    parts.push(pickText({ zh: `${size} 以下`, en: `Under ${size}` }, lang));
+  } else {
+    parts.push(label);
   }
   return parts.join(" · ");
 }

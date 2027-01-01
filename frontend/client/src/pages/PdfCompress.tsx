@@ -2,8 +2,9 @@
 // 全部在使用者的裝置上處理。流程與規則見 lib/pdfCompress.ts（主執行緒）與 lib/pdfCompressCore.ts（Worker 裡的實際工作）。
 //
 // 一次一個檔案，所以跟 PDF 轉 JPG 一樣只有一欄：上傳框 → 檔案與設定 → 結果。
+// aws-v6.24.0：目標檔案大小（壓縮程度變成畫質上限）、情境卡、?target= 與 ?scenario=（SE-LOG-175）
 import { useEffect, useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { toast } from "sonner";
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronRight, Download, FileDown, FileText, Info, Loader2, X } from "lucide-react";
 import { Header } from "@/components/Header";
@@ -12,11 +13,17 @@ import { Button } from "@/components/ui/button";
 import { UploadDropzone } from "@/components/UploadDropzone";
 import { FileRetentionNote } from "@/components/FileRetentionNote";
 import { ToolFaq } from "@/components/ToolFaq";
+import { ScenarioJumpLink, ScenarioPresets, describePdfCompressPreset, getWorkspaceId } from "@/components/ScenarioPresets";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { trackDownloadClick, trackEvent } from "@/lib/analytics";
 import { canShareThese, downloadWithoutPreview, fitsShareSheet, isAppleMobile, isInAppBrowser, shareImages } from "@/lib/saveImage";
 import { formatFileSize, triggerDownload } from "@/lib/mediaApi";
 import { pickText, type LocalizedText } from "@/lib/i18n";
+import { pdfCompressScenarios } from "@/lib/scenarios";
+import { readScenarioId, readTargetSize } from "@/lib/toolLinks";
+import { TARGET_SIZE_ERROR, formatTargetSize, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
+import { getPdfSplitHint } from "@/lib/pdfSplitHint";
+import { PDF_COMPRESS_LEVEL_LABELS } from "@/lib/qualityLevels";
 import {
   MAX_COMPRESS_BYTES,
   PDF_COMPRESS_LEVELS,
@@ -29,13 +36,15 @@ import {
 } from "@/lib/pdfCompress";
 
 const MAX_MB = MAX_COMPRESS_BYTES / 1024 / 1024;
+// 目標大小的 KB 跟 JPG 轉 PDF、圖片壓縮一樣：1 KB = 1000 bytes（lib/targetSize.ts）
+const BYTES_PER_KB = 1000;
 
 const TEXT = {
   breadcrumb: { zh: "PDF 壓縮", en: "Compress PDF" },
   heading: { zh: "PDF 壓縮：把 PDF 檔案變小", en: "Compress PDF: make a PDF file smaller" },
   intro: {
-    zh: "重新壓縮 PDF 裡的照片和掃描頁，讓檔案變小；文字和線條不動，壓縮後還能選取文字。PDF 在你的裝置上處理，不用上傳。",
-    en: "Recompresses the photos and scanned pages inside a PDF to make the file smaller. Text and lines are left as they are, so text can still be selected. The PDF is processed on your device, with no upload.",
+    zh: "重新壓縮 PDF 裡的照片和掃描頁，讓檔案變小，也能壓到網站規定的大小；文字和線條不動，壓縮後還能選取文字。PDF 在你的裝置上處理，不用上傳。",
+    en: "Recompresses the photos and scanned pages inside a PDF to make the file smaller, even down to the size a site requires. Text and lines are left as they are, so text can still be selected. The PDF is processed on your device, with no upload.",
   },
   dropTitle: { zh: "點擊或拖曳 PDF 至此", en: "Click or drag a PDF here" },
   dropFormats: { zh: `一次一個 PDF，最大 ${MAX_MB}MB`, en: `One PDF at a time, up to ${MAX_MB}MB` },
@@ -46,6 +55,30 @@ const TEXT = {
   fileSummary: { zh: "{size} · {pages} 頁 · {images} 張可以壓縮的圖片", en: "{size} · {pages} pages · {images} images that can be compressed" },
   remove: { zh: "移除", en: "Remove" },
   levelLabel: { zh: "壓縮程度", en: "Compression level" },
+  targetSize: { zh: "目標檔案大小（選填）", en: "Target file size (optional)" },
+  targetPlaceholder: { zh: "例如：5", en: "e.g., 5" },
+  targetUnit: { zh: "檔案大小單位", en: "File size unit" },
+  targetHint: {
+    zh: "網站規定「5MB 以下」時，填 5 MB。填了之後，上面的壓縮程度就是畫質上限：本來就在目標以內的不會壓得更小；超過才會降低畫質、縮小圖片，但不會糊到看不清楚，壓不到會告訴你。",
+    en: "If a site says \"under 5MB\", enter 5 MB. The compression level above then becomes the quality limit: files already within the target aren't squeezed further. Larger ones get lower quality and smaller images, but not to the point of being unreadable; if the target can't be reached, you'll be told.",
+  },
+  fixedTooLarge: {
+    zh: "這個 PDF 光是文字、字型和不能壓縮的圖片就有約 {size}，壓不到 {target}。請把目標調高。",
+    en: "Text, fonts and images that can't be compressed already take about {size}, so {target} can't be reached. Please raise the target.",
+  },
+  splitHint: {
+    zh: "每頁約只分到 {kb} KB，掃描或拍照的小字可能會變模糊。如果上傳的地方可以選多個檔案，建議分成 {parts} 份（每份 {per} 頁以內）分別上傳。",
+    en: "Each page only gets about {kb} KB, so small text in scans or photos may blur. If the upload form accepts several files, split the document into {parts} parts (up to {per} pages each).",
+  },
+  raiseTargetHint: {
+    zh: "每頁約只分到 {kb} KB，掃描或拍照的小字可能會變模糊。可以的話，把目標檔案大小調高。",
+    en: "Each page only gets about {kb} KB, so small text in scans or photos may blur. If you can, raise the target size.",
+  },
+  targetUnreachable: {
+    zh: "壓不到 {target}：圖片已經縮到還看得清楚的底線，最小只能到約 {size}。可以把目標調高，或把文件分成幾個 PDF。",
+    en: "Couldn't get under {target}. The images are already at the smallest size that stays readable, and the PDF only gets down to about {size}. Try a larger target or split the document into several PDFs.",
+  },
+  progressRound: { zh: "處理圖片 {done}／{total}（第 {round} 輪）", en: "Processing image {done} of {total} (round {round})" },
   noImages: {
     zh: "這個 PDF 沒有找到可以壓縮的圖片，內容多半是文字或線條，壓縮後幾乎不會變小。",
     en: "No images that can be compressed were found. The PDF is mostly text or lines, so it will barely get smaller.",
@@ -103,15 +136,15 @@ const TEXT = {
 
 const LEVEL_TEXT: Record<PdfCompressLevel, { label: LocalizedText; hint: LocalizedText }> = {
   high: {
-    label: { zh: "高畫質", en: "High quality" },
+    label: PDF_COMPRESS_LEVEL_LABELS.high,
     hint: { zh: "圖片長邊最多 2400 像素，適合列印，檔案小得比較少。", en: "Images up to 2400 pixels on the long side. Good for printing; saves less space." },
   },
   standard: {
-    label: { zh: "標準（建議）", en: "Standard (recommended)" },
+    label: PDF_COMPRESS_LEVEL_LABELS.standard,
     hint: { zh: "圖片長邊最多 1800 像素，在手機、電腦上看或上傳都清楚。", en: "Images up to 1800 pixels. Clear on phones and computers, and for uploading." },
   },
   small: {
-    label: { zh: "最小", en: "Smallest" },
+    label: PDF_COMPRESS_LEVEL_LABELS.small,
     hint: { zh: "圖片長邊最多 1300 像素，檔案最小；掃描的小字可能比較模糊。", en: "Images up to 1300 pixels. Smallest file; small scanned text may look softer." },
   },
 };
@@ -138,6 +171,7 @@ interface CompressItem {
   pageCount: number;
   imageCount: number;
   hasSignature: boolean;
+  fixedBytes: number;
 }
 
 interface CompressResult {
@@ -189,6 +223,8 @@ export default function PdfCompress() {
   const { t, lang } = useLanguage();
   const [item, setItem] = useState<CompressItem | null>(null);
   const [level, setLevel] = useState<PdfCompressLevel>("standard");
+  const [targetSize, setTargetSize] = useState("");
+  const [targetUnit, setTargetUnit] = useState<TargetSizeUnit>("MB");
   const [signatureAccepted, setSignatureAccepted] = useState(false);
   const [status, setStatus] = useState<CompressStatus>("idle");
   const [progress, setProgress] = useState<PdfCompressProgress | null>(null);
@@ -205,6 +241,33 @@ export default function PdfCompress() {
   }, []);
   const prefersShare = (isInApp || isApple) && canSharePdf;
   const isCompressing = status === "compressing";
+  // 從文章點進來時網址帶的設定（lib/toolLinks.ts）
+  const search = useSearch();
+  const [linkedScenarioId] = useState(() => readScenarioId(search));
+  const targetLinkHandled = useRef(false);
+  const targetSizeKB = parseTargetSizeKB(targetSize, targetUnit);
+  let targetBytes = 0;
+  if (targetSizeKB !== null) {
+    targetBytes = targetSizeKB * BYTES_PER_KB;
+  }
+
+  // 網址帶 ?target=5MB：進頁面時填入目標檔案大小，只做一次
+  useEffect(() => {
+    if (targetLinkHandled.current) {
+      return;
+    }
+    targetLinkHandled.current = true;
+    const target = readTargetSize(search);
+    if (!target) {
+      return;
+    }
+    setTargetSize(target.value);
+    setTargetUnit(target.unit);
+    toast.success(
+      pickText({ zh: `已填入目標檔案大小 ${target.value} ${target.unit}`, en: `Target file size set to ${target.value} ${target.unit}` }, lang)
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 換了檔案或壓縮程度，之前的結果就不再對應，收起來，避免下載到舊的
   const resultRef = useRef<CompressResult | null>(null);
@@ -225,6 +288,11 @@ export default function PdfCompress() {
       }
     };
   }, []);
+  // 改了目標大小，之前的結果也不再對應
+  useEffect(() => {
+    clearResult();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetSize, targetUnit]);
 
   // 檢查是非同步的：檢查到一半換了檔案，舊的結果不寫回去
   const inspectToken = useRef(0);
@@ -246,7 +314,7 @@ export default function PdfCompress() {
     }
     clearResult();
     setSignatureAccepted(false);
-    setItem({ file, status: "checking", pageCount: 0, imageCount: 0, hasSignature: false });
+    setItem({ file, status: "checking", pageCount: 0, imageCount: 0, hasSignature: false, fixedBytes: file.size });
     inspectToken.current += 1;
     const token = inspectToken.current;
     inspectPdfForCompressFile(file).then((inspected) => {
@@ -272,17 +340,41 @@ export default function PdfCompress() {
 
   const isReady = item !== null && item.status === "ok";
   const needsSignatureConfirm = isReady && item !== null && item.hasSignature && !signatureAccepted;
-  const canCompress = isReady && !needsSignatureConfirm && !isCompressing;
+  // 壓不到的部分已經超過目標：按下去也壓不到，先告訴使用者（留 5% 給 PDF 結構，跟 lib/pdfCompressCore.ts 一樣）
+  const fixedTooLarge = isReady && item !== null && targetBytes > 0 && item.fixedBytes >= targetBytes * 0.95;
+  const canCompress = isReady && !needsSignatureConfirm && !isCompressing && targetSizeKB !== null && !fixedTooLarge;
+
+  // 填了目標大小、每頁分到的空間太少時提醒（跟 JPG 轉 PDF 同一條 170 KB 的線，lib/pdfSplitHint.ts）
+  let splitHintText: string | null = null;
+  if (isReady && item !== null && item.imageCount > 0 && targetSizeKB !== null && !fixedTooLarge) {
+    const splitHint = getPdfSplitHint(targetSizeKB, item.pageCount);
+    if (splitHint && splitHint.parts > 0) {
+      splitHintText = fill(pickText(TEXT.splitHint, lang), { kb: splitHint.perPageKB, parts: splitHint.parts, per: splitHint.perPart });
+    } else if (splitHint) {
+      splitHintText = fill(pickText(TEXT.raiseTargetHint, lang), { kb: splitHint.perPageKB });
+    }
+  }
 
   const compress = async () => {
     if (!canCompress || item === null) return;
-    const eventParams = { tool: "pdf_compress", output_format: "pdf", page_count: item.pageCount, level };
+    // target_kb：有沒有用「目標檔案大小」（0 = 沒有；aws-v6.24.0，GA4 還沒登記這個參數）
+    const eventParams = { tool: "pdf_compress", output_format: "pdf", page_count: item.pageCount, level, target_kb: targetSizeKB || 0 };
     setStatus("compressing");
     setErrorText(null);
     setProgress(null);
     trackEvent("convert_start", eventParams);
     try {
-      const output = await compressPdfFile(item.file, level, setProgress);
+      const output = await compressPdfFile(item.file, level, targetBytes, setProgress);
+      if (!output.reachable) {
+        // 壓不到目標：跟 JPG 轉 PDF 一樣顯示錯誤、不給下載（Robert 2027/1/1 選 B）
+        setErrorText({
+          zh: fill(TEXT.targetUnreachable.zh, { target: formatTargetSize(targetSizeKB || 0), size: formatFileSize(output.blob.size) }),
+          en: fill(TEXT.targetUnreachable.en, { target: formatTargetSize(targetSizeKB || 0), size: formatFileSize(output.blob.size) }),
+        });
+        setStatus("error");
+        trackEvent("convert_fail", { ...eventParams, fail_reason: "TARGET_UNREACHABLE" });
+        return;
+      }
       const next = {
         blob: output.blob,
         url: URL.createObjectURL(output.blob),
@@ -347,7 +439,9 @@ export default function PdfCompress() {
   if (isCompressing) {
     compressLabel = pickText(TEXT.compressing, lang);
     if (progress !== null && progress.total > 0) {
-      if (progress.done < progress.total) {
+      if (progress.done < progress.total && progress.round > 1) {
+        compressLabel = fill(pickText(TEXT.progressRound, lang), { done: progress.done + 1, total: progress.total, round: progress.round });
+      } else if (progress.done < progress.total) {
         compressLabel = fill(pickText(TEXT.progress, lang), { done: progress.done + 1, total: progress.total });
       } else {
         compressLabel = pickText(TEXT.saving, lang);
@@ -362,7 +456,8 @@ export default function PdfCompress() {
   // 沒有換到任何圖片（純文字 PDF）或只小了一點：說明原因；有換到圖片才建議改選「最小」（純文字檔換程度也不會更小）
   const changedImages = result !== null && result.changedCount > 0;
   const showSlightOnly = !changedImages || percent < 10;
-  const showTryOtherLevel = changedImages && !showSlightOnly && level !== "small";
+  // 填了目標大小時，大小由目標決定，不建議改選「最小」
+  const showTryOtherLevel = changedImages && !showSlightOnly && level !== "small" && targetBytes === 0;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50/50">
@@ -387,11 +482,16 @@ export default function PdfCompress() {
           </div>
 
           <div className="space-y-6">
-            <UploadDropzone title={pickText(TEXT.dropTitle, lang)} accept="application/pdf,.pdf" onFiles={handleFiles}>
-              <p className="text-sm text-slate-500">{pickText(TEXT.dropFormats, lang)}</p>
-            </UploadDropzone>
+            <div id={getWorkspaceId("pdf_compress")} className="scroll-mt-20">
+              <UploadDropzone title={pickText(TEXT.dropTitle, lang)} accept="application/pdf,.pdf" onFiles={handleFiles}>
+                <p className="text-sm text-slate-500">{pickText(TEXT.dropFormats, lang)}</p>
+              </UploadDropzone>
+            </div>
 
-            <FileRetentionNote tool="pdf_compress" />
+            <div className="space-y-2">
+              <FileRetentionNote tool="pdf_compress" />
+              <ScenarioJumpLink tool="pdf_compress" />
+            </div>
 
             {item && (
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
@@ -484,6 +584,57 @@ export default function PdfCompress() {
                       </div>
                     </fieldset>
 
+                    <div>
+                      <label htmlFor="pdf-compress-target" className="block text-sm font-medium text-slate-900 mb-1.5">
+                        {pickText(TEXT.targetSize, lang)}
+                      </label>
+                      <div className="flex gap-2 max-w-xs">
+                        <input
+                          id="pdf-compress-target"
+                          type="text"
+                          autoComplete="off"
+                          inputMode="decimal"
+                          placeholder={pickText(TEXT.targetPlaceholder, lang)}
+                          value={targetSize}
+                          disabled={isCompressing}
+                          onChange={(event) => setTargetSize(event.target.value)}
+                          aria-invalid={targetSizeKB === null}
+                          aria-describedby="pdf-compress-target-hint"
+                          className="flex h-9 w-full min-w-0 rounded-md border border-slate-200 bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                        />
+                        <select
+                          aria-label={pickText(TEXT.targetUnit, lang)}
+                          value={targetUnit}
+                          disabled={isCompressing}
+                          onChange={(event) => setTargetUnit(event.target.value as TargetSizeUnit)}
+                          className="h-9 shrink-0 rounded-md border border-slate-200 bg-transparent px-2 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 focus-visible:border-indigo-400"
+                        >
+                          <option value="MB">MB</option>
+                          <option value="KB">KB</option>
+                        </select>
+                      </div>
+                      {targetSizeKB === null && <p className="text-xs text-red-500 mt-1.5">{pickText(TARGET_SIZE_ERROR, lang)}</p>}
+                      <p id="pdf-compress-target-hint" className="text-xs text-slate-500 mt-1.5">
+                        {pickText(TEXT.targetHint, lang)}
+                      </p>
+                    </div>
+
+                    {fixedTooLarge && item !== null && (
+                      <p role="alert" className="flex items-start gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                        <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>
+                          {fill(pickText(TEXT.fixedTooLarge, lang), { size: formatFileSize(item.fixedBytes), target: formatTargetSize(targetSizeKB || 0) })}
+                        </span>
+                      </p>
+                    )}
+
+                    {splitHintText && (
+                      <p role="note" className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                        <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>{splitHintText}</span>
+                      </p>
+                    )}
+
                     <Button onClick={compress} disabled={!canCompress} className="w-full sm:w-auto">
                       {isCompressing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                       {!isCompressing && <FileDown className="w-4 h-4 mr-2" />}
@@ -536,6 +687,21 @@ export default function PdfCompress() {
               </div>
             )}
           </div>
+
+          <ScenarioPresets
+            tool="pdf_compress"
+            scenarios={pdfCompressScenarios}
+            currentPreset={{ level, targetSizeKB: targetSizeKB || 0 }}
+            describePreset={(preset, presetLang) => describePdfCompressPreset(preset, presetLang)}
+            linkedScenarioId={linkedScenarioId}
+            onApply={(preset) => {
+              setLevel(preset.level);
+              const target = splitTargetSize(preset.targetSizeKB);
+              setTargetSize(target.value);
+              setTargetUnit(target.unit);
+              clearResult();
+            }}
+          />
 
           <ToolFaq tool="pdf_compress" />
         </div>

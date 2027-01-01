@@ -26,6 +26,26 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2027/01/01",
     category: "feature",
+    version: "aws-v6.24.0",
+    title: { zh: "PDF 壓縮可以壓到指定大小", en: "Compress PDF: target file size" },
+    description: {
+      zh: "PDF 壓縮新增「目標檔案大小」，例如填 5MB 就會壓到 5MB 以內，選的壓縮程度變成畫質上限。為了讓字還看得清楚，壓不到時會直接告訴你，不會給你太糊的檔案。也新增租屋補助（5MB）、ibon（15MB）、FamiPort（20MB）三個情境。",
+      en: "Compress PDF now has a Target File Size: enter 5MB and the PDF is compressed to 5MB or less, with the chosen level as the quality limit. To keep text readable, you're told when a target can't be reached instead of getting a blurry file. New presets for Taiwan's rent subsidy (5MB), ibon (15MB) and FamiPort (20MB).",
+    },
+  },
+  {
+    date: "2027/01/01",
+    category: "feature",
+    version: "aws-v6.24.0",
+    title: { zh: "超商雲端列印：新文章與 ibon、FamiPort 情境", en: "Convenience store printing: new guide and ibon, FamiPort presets" },
+    description: {
+      zh: "新增 ibon、全家雲端列印的檔案準備教學，整理兩家官方的檔案數量、大小、格式限制。JPG 轉 PDF 新增 ibon（15MB）和 FamiPort（20MB）兩個情境，一鍵把照片合成 A4 PDF。",
+      en: "A new guide covers preparing files for ibon and FamiPort cloud printing, with both services' official limits on files, size and formats. JPG to PDF has two new presets, ibon (15MB) and FamiPort (20MB), to combine photos into one A4 PDF in one tap.",
+    },
+  },
+  {
+    date: "2027/01/01",
+    category: "feature",
     version: "aws-v6.23.0",
     title: { zh: "新增 PDF 壓縮教學文章", en: "New guide: compressing a PDF" },
     description: {

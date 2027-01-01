@@ -99,8 +99,8 @@ export const seoPages: PageMeta[] = [
       en: "Compress PDF: Reduce PDF File Size (No Upload) | StudioErinn",
     },
     description: {
-      zh: "免費把 PDF 裡的照片和掃描頁重新壓縮，讓檔案變小，可選高畫質、標準、最小；文字不動，壓縮後還能選取。一次一個、最大 200MB。PDF 在你的裝置上處理，不用上傳、不用註冊，也沒有浮水印。",
-      en: "Shrink a PDF for free by recompressing its photos and scanned pages, at High quality, Standard, or Smallest. Text is left as it is and can still be selected. One file at a time, up to 200MB. Processed on your device: no upload, no sign-up, no watermark.",
+      zh: "免費把 PDF 裡的照片和掃描頁重新壓縮，讓檔案變小，可選高畫質、標準、最小，也能壓到指定大小（例如 5MB）；文字不動，壓縮後還能選取。一次一個、最大 200MB。PDF 在你的裝置上處理，不用上傳、不用註冊，也沒有浮水印。",
+      en: "Shrink a PDF for free by recompressing its photos and scanned pages, at High quality, Standard, or Smallest, or down to a target size such as 5MB. Text is left as it is and can still be selected. One file at a time, up to 200MB. Processed on your device: no upload, no sign-up, no watermark.",
     },
   },
   {

@@ -4,7 +4,10 @@
 import { compressPdf, inspectPdfForCompress, stripExif, type EncodeImage, type PdfCompressLevel } from "@/lib/pdfCompressCore";
 import type { WorkerScope } from "@/lib/workerTask";
 
-type PdfCompressRequest = { kind: "inspect"; file: ArrayBuffer } | { kind: "compress"; file: ArrayBuffer; level: PdfCompressLevel };
+// targetBytes：壓到指定大小（aws-v6.24.0）；0 = 不指定
+type PdfCompressRequest =
+  | { kind: "inspect"; file: ArrayBuffer }
+  | { kind: "compress"; file: ArrayBuffer; level: PdfCompressLevel; targetBytes: number };
 
 const scope = self as unknown as WorkerScope<PdfCompressRequest>;
 
@@ -92,16 +95,22 @@ scope.onmessage = async (event) => {
       scope.postMessage({ result }, []);
       return;
     }
-    const compressed = await compressPdf(new Uint8Array(request.file), request.level, encodeImage, (progress) => {
-      scope.postMessage({ progress }, []);
-    });
+    const compressed = await compressPdf(
+      new Uint8Array(request.file),
+      request.level,
+      encodeImage,
+      (progress) => {
+        scope.postMessage({ progress }, []);
+      },
+      request.targetBytes
+    );
     // 跟 PDF 合併一樣：能直接轉交就不複製（手機記憶體）
     let buffer = compressed.bytes.buffer as ArrayBuffer;
     if (compressed.bytes.byteOffset !== 0 || compressed.bytes.byteLength !== compressed.bytes.buffer.byteLength) {
       buffer = compressed.bytes.slice().buffer as ArrayBuffer;
     }
     scope.postMessage(
-      { result: { buffer, imageCount: compressed.imageCount, changedCount: compressed.changedCount } },
+      { result: { buffer, imageCount: compressed.imageCount, changedCount: compressed.changedCount, reachable: compressed.reachable } },
       [buffer]
     );
   } catch (err) {

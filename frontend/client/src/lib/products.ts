@@ -56,10 +56,10 @@ export const products: Product[] = [
   {
     id: "pdf-compress", slug: "pdf-compress",
     title: { zh: "PDF 壓縮", en: "Compress PDF" },
-    description: { zh: "重新壓縮 PDF 裡的照片和掃描頁，讓檔案變小，文字還能選取。在你的裝置上處理，不用上傳。", en: "Shrink a PDF by recompressing its photos and scanned pages. Text can still be selected. Processed on your device, with no upload." },
+    description: { zh: "重新壓縮 PDF 裡的照片和掃描頁，讓檔案變小，也能壓到指定大小，文字還能選取。在你的裝置上處理，不用上傳。", en: "Shrink a PDF by recompressing its photos and scanned pages, even down to a target size. Text can still be selected. Processed on your device, with no upload." },
     tags: [{ zh: "PDF", en: "PDF" }, { zh: "壓縮", en: "Compress" }],
     category: "media-tools", icon: "FileDown", url: "/pdf-compress",
-    features: [{ zh: "三種壓縮程度", en: "Three levels" }, { zh: "文字可選取", en: "Text stays selectable" }, { zh: "免上傳", en: "No upload" }],
+    features: [{ zh: "壓到指定大小", en: "Target size" }, { zh: "文字可選取", en: "Text stays selectable" }, { zh: "免上傳", en: "No upload" }],
   },
   {
     id: "music-converter", slug: "music-converter",
