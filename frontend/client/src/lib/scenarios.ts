@@ -19,6 +19,8 @@ import {
   PDF_MERGE_GUIDE_PATH,
   PDF_TO_JPG_GUIDE_PATH,
   PHOTO_TOO_LARGE_GUIDE_PATH,
+  RENT_SUBSIDY_GUIDE_PATH,
+  RENT_SUBSIDY_MANUAL_URL,
   TRAFFIC_REPORT_GUIDE_PATH,
 } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
@@ -662,6 +664,38 @@ export const pdfScenarios: Scenario<PdfPreset>[] = [
     guide: {
       path: JPG_TO_PDF_GUIDE_PATH,
       label: { zh: "完整教學：排順序、紙張大小、壓到指定大小", en: "Full guide: page order, page size and file size" },
+    },
+  },
+  // aws-v6.22.0：租屋補助（300 億元中央擴大租金補貼）線上申請的上傳文件（決策紀錄 SE-LOG-171）
+  // 5MB 的出處是國土署的線上申請教學手冊，2027/1/1 查證；數字只寫在這裡和文章，官方改了兩邊一起改
+  {
+    id: "rent-subsidy-documents",
+    region: "TW",
+    title: { zh: "租屋補助：租約、存摺合成 PDF", en: "Taiwan rent subsidy: lease and passbook as one PDF" },
+    description: {
+      zh: "租屋補助（300 億元中央擴大租金補貼）線上申請要上傳存摺和當年度租賃契約，格式限 PNG、JPG、PDF，每份文件不得超過 5MB。把租約每一頁的照片照順序合成一個 A4 PDF，壓到 5MB 以內。",
+      en: "Online applications for Taiwan's rent subsidy (the NT$30 billion Central Government Expanded Rent Subsidy) ask for your passbook and this year's lease, as PNG, JPG or PDF files of up to 5MB each. Combine a photo of each lease page, in order, into one A4 PDF under 5MB.",
+    },
+    preset: { pageSize: "a4", margin: "narrow", qualityLevel: "standard", targetSizeKB: 5000 },
+    notes: [
+      {
+        zh: "5MB 會平均分給每一頁，頁數越多，小字越容易變模糊。每頁分到不到 170 KB（5MB 約 30 頁）時，工具會提醒你拆成幾個 PDF 分別上傳。",
+        en: "The 5MB is shared evenly across the pages, so the more pages, the blurrier small text gets. When each page gets less than 170 KB (about 30 pages at 5MB), the tool will suggest splitting into several PDFs.",
+      },
+      {
+        zh: "這個工具不會自動裁掉背景，也不會把拍歪的文件拉直。拍的時候正對文件、讓文件填滿畫面，字會比較清楚。",
+        en: "This tool doesn't crop the background or straighten skewed pages. Hold the phone straight above the document and fill the frame for clearer text.",
+      },
+    ],
+    sources: [
+      {
+        label: { zh: "內政部國土管理署：300 億元中央擴大租金補貼線上申請教學手冊（第 15 頁）", en: "National Land Management Agency: online application guide for the rent subsidy (page 15)" },
+        url: RENT_SUBSIDY_MANUAL_URL,
+      },
+    ],
+    guide: {
+      path: RENT_SUBSIDY_GUIDE_PATH,
+      label: { zh: "完整教學：官方規定、頁數多怎麼辦", en: "Full guide: official rules and long leases" },
     },
   },
 ];

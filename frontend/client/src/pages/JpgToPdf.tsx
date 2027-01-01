@@ -26,6 +26,7 @@ import { MAX_PDF_IMAGES, PdfBuildError, buildPdf, type PdfPhase } from "@/lib/im
 import type { PdfMargin, PdfPageSize, PdfRotation } from "@/lib/pdfLayout";
 import type { LocalImageErrorCode } from "@/lib/localImage";
 import { TARGET_SIZE_ERROR, formatTargetSize, parseTargetSizeKB, splitTargetSize, type TargetSizeUnit } from "@/lib/targetSize";
+import { getPdfSplitHint } from "@/lib/pdfSplitHint";
 import { DEFAULT_QUALITY_LEVEL, PDF_LEVEL_LABELS, getImageQuality, type QualityLevelKey } from "@/lib/qualityLevels";
 
 const TEXT = {
@@ -106,6 +107,15 @@ const TEXT = {
   targetTooSmall: {
     zh: "目標檔案大小對這麼多頁來說太小了，每頁分到的空間不夠，字會看不清楚。請調高目標，或分成兩個 PDF。",
     en: "The target is too small for this many pages — each page wouldn't have enough room to stay readable. Raise the target or split into two PDFs.",
+  },
+  // aws-v6.22.0：每頁平均分到不到 170 KB 時提醒（lib/pdfSplitHint.ts），只提醒、不擋
+  splitHint: {
+    zh: "每頁約只分到 {kb} KB，文件裡的小字可能會變模糊。如果上傳的地方可以選多個檔案，建議分成 {parts} 份 PDF（每份 {per} 張以內）分別上傳。",
+    en: "Each page only gets about {kb} KB, so small text in documents may turn blurry. If the upload form accepts more than one file, split this into {parts} PDFs (up to {per} images each) and upload them separately.",
+  },
+  raiseTargetHint: {
+    zh: "每頁約只分到 {kb} KB，文件裡的小字可能會變模糊。可以的話，把目標檔案大小調高。",
+    en: "Each page only gets about {kb} KB, so small text in documents may turn blurry. If you can, raise the target size.",
   },
   targetUnreachable: {
     zh: "壓不到指定的大小。請把目標檔案大小調高一點，或減少頁數。",
@@ -484,6 +494,20 @@ export default function JpgToPdf() {
     triggerDownload(result.url, result.name);
   };
 
+  // 填了目標大小、每頁分到的空間太少時，提醒拆成幾份（沒填或格式不對時不提醒）
+  let splitHintText: string | null = null;
+  if (targetSizeKB !== null) {
+    const splitHint = getPdfSplitHint(targetSizeKB, images.length);
+    if (splitHint && splitHint.parts > 0) {
+      splitHintText = pickText(TEXT.splitHint, lang)
+        .replace("{kb}", String(splitHint.perPageKB))
+        .replace("{parts}", String(splitHint.parts))
+        .replace("{per}", String(splitHint.perPart));
+    } else if (splitHint) {
+      splitHintText = pickText(TEXT.raiseTargetHint, lang).replace("{kb}", String(splitHint.perPageKB));
+    }
+  }
+
   // 下載按鈕下面的提示：分享選單可用 → 說明要選「儲存到檔案」；
   // iPhone 沒有分享選單 → 說明預覽後怎麼存；App 內建瀏覽器沒有分享選單 → 請改用一般瀏覽器
   let downloadHint: LocalizedText | null = null;
@@ -698,6 +722,13 @@ export default function JpgToPdf() {
                       </Button>
                     </div>
                   </div>
+
+                  {splitHintText && (
+                    <p role="note" className="px-5 py-3 border-b border-amber-200 bg-amber-50 text-sm text-amber-800 flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                      <span>{splitHintText}</span>
+                    </p>
+                  )}
 
                   <ol className="divide-y divide-slate-100">
                     {images.map((img, index) => {

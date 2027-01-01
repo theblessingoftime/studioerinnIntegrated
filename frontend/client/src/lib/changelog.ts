@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2027/01/01",
+    category: "feature",
+    version: "aws-v6.22.0",
+    title: { zh: "租屋補助上傳文件：新文章與 JPG 轉 PDF 情境", en: "Rent subsidy uploads: new guide and JPG to PDF preset" },
+    description: {
+      zh: "新增租屋補助上傳文件的教學文章，整理官方的 5MB 限制與出處。JPG 轉 PDF 新增「租屋補助」情境，一鍵套用 A4 和 5MB；填了目標檔案大小、頁數太多時，會提醒小字可能變模糊，並建議分成幾個 PDF 上傳。",
+      en: "A new guide covers uploading documents for Taiwan's rent subsidy, with the official 5MB limit and sources. JPG to PDF has a new rent subsidy preset that applies A4 and 5MB in one tap. When a target size is set and there are many pages, it now warns that small text may blur and suggests how many PDFs to split into.",
+    },
+  },
+  {
     date: "2026/12/30",
     category: "improvement",
     version: "aws-v6.21.1",

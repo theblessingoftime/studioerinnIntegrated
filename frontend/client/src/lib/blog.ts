@@ -93,8 +93,257 @@ const PDF_MERGE_PATH = "/pdf-merge";
 export const PDF_TO_JPG_GUIDE_PATH = "/blog/pdf-to-jpg";
 const PDF_TO_JPG_PATH = "/pdf-to-jpg";
 
+// 租屋補助上傳文件指南（aws-v6.22.0）。官方來源 2027/1/1 查證；SE-LOG-170 決定每 3 個月重新查證一次（下次約 2027/4/1）
+// ⚠️ 5MB、格式、必要證明跟 scenarios.ts 的 rent-subsidy-documents 情境卡綁在一起，官方改了兩邊一起改
+// ⚠️ 170 KB、30 頁的說法跟 lib/pdfSplitHint.ts 綁在一起
+// ⚠️ scenario 的值要跟 scenarios.ts 的情境 id 一樣
+export const RENT_SUBSIDY_GUIDE_PATH = "/blog/rent-subsidy-upload";
+export const RENT_SUBSIDY_MANUAL_URL =
+  "https://pip.moi.gov.tw/Upload/HouSubsidy/File2/20261109115Y_300%E5%84%84%E5%85%83%E4%B8%AD%E5%A4%AE%E6%93%B4%E5%A4%A7%E7%A7%9F%E9%87%91%E8%A3%9C%E8%B2%BC%E5%B0%88%E6%A1%88_%E7%B7%9A%E4%B8%8A%E7%94%B3%E8%AB%8B%E6%95%99%E5%AD%B8%E6%89%8B%E5%86%8A_%E5%A4%A7%E6%A9%A1.pdf";
+const RENT_SUBSIDY_SCENARIO_LINK = `${JPG_TO_PDF_PATH}?scenario=rent-subsidy-documents`;
+const RENT_SUBSIDY_COMPRESS_LINK = `${COMPRESS_PATH}?target=5MB`;
+const PDF_COMPRESS_PATH = "/pdf-compress";
+const SOURCE_URL_RENT_SUBSIDY_HOME = "https://has.nlma.gov.tw/house300e/";
+const SOURCE_URL_RENT_SUBSIDY_FAQ = "https://has.nlma.gov.tw/house300e/front/faq";
+const SOURCE_URL_RENT_SUBSIDY_INSTRUCTION = "https://has.nlma.gov.tw/house300e/front/instruction";
+const SOURCE_URL_LEASE_TEMPLATE = "https://www.ey.gov.tw/File/5E3A0378DE78B213?A=C";
+const SOURCE_URL_SOCIAL_HOUSING_NOTICE = "https://www.mnd.gov.tw/File/53942";
+
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "rent-subsidy-upload",
+    category: "guide",
+    date: "2027/01/01",
+    // 標題 Robert 2027/1/1 選定（Google Trends：租屋補助 約 162、租補 約 62、租金補貼 約 35，pdf合併＝76；
+    // 組合字「租屋補助 上傳」最高）。標題不放年度，年度寫在摘要與內文，決策紀錄 SE-LOG-171
+    title: {
+      zh: "租屋補助上傳失敗？租約、存摺照片太大或太多頁的處理方法",
+      en: "Rent Subsidy Upload Failed? What to Do When Your Lease or Passbook Photos Are Too Large or Too Many",
+    },
+    seoTitle: {
+      zh: "租屋補助上傳文件教學｜租約、存摺壓到 5MB、多頁合成一個 PDF｜StudioErinn",
+      en: "Taiwan Rent Subsidy Upload Guide: Lease and Passbook Under 5MB, Many Pages in One PDF | StudioErinn",
+    },
+    summary: {
+      zh: "116 年度租屋補助（300 億元中央擴大租金補貼）線上申請要上傳存摺和租約，每份文件不得超過 5MB。教你用手機把租約每一頁的照片合成一個 PDF、壓到 5MB，頁數太多時怎麼拆，照片在你的裝置上處理。",
+      en: "Online applications for Taiwan's 2027 rent subsidy (the NT$30 billion Central Government Expanded Rent Subsidy) ask for your passbook and lease, up to 5MB per document. Learn how to combine photos of every lease page into one PDF under 5MB on your phone, and what to do when there are too many pages. Photos are processed on your device.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "116 年度的租屋補助（300 億元中央擴大租金補貼）從 2027 年 1 月 1 日開始受理。線上申請時要上傳存摺和租約，常見的卡關有兩個：手機拍的照片太大傳不上去，還有租約一頁一張照片、不知道怎麼一次上傳。這篇整理官方的規定，再說明怎麼用手機處理。",
+          en: "Applications for Taiwan's 2027 (ROC year 116) rent subsidy, the NT$30 billion Central Government Expanded Rent Subsidy, opened on January 1, 2027. The online form asks you to upload your passbook and lease, and people usually get stuck in two places: phone photos that are too large to upload, and a lease photographed one page at a time with no obvious way to upload it all at once. This guide sums up the official rules and then shows how to handle both on your phone.",
+        },
+      },
+      { type: "heading", text: { zh: "官方怎麼規定", en: "The official rules" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "規定", en: "Rule" },
+          { zh: "出處", en: "Source" },
+        ],
+        rows: [
+          [
+            { text: { zh: "檔案格式限 PNG、JPG、PDF，每份文件檔案大小不得超過 5MB", en: "PNG, JPG or PDF only; each document may not exceed 5MB" } },
+            { text: { zh: "線上申請教學手冊，第 15 頁「步驟 3、上傳文件」", en: "Online application guide, page 15, \"Step 3: Upload documents\"" }, url: RENT_SUBSIDY_MANUAL_URL },
+          ],
+          [
+            { text: { zh: "必要證明：本人存摺（或補貼撥入指定人之存摺）、當年度租賃契約", en: "Required: your passbook (or the passbook of the person receiving the subsidy) and this year's lease" } },
+            { text: { zh: "線上申請教學手冊，第 15 頁", en: "Online application guide, page 15" }, url: RENT_SUBSIDY_MANUAL_URL },
+          ],
+          [
+            { text: { zh: "身分資格證明：只有勾選「孕有胎兒」或「災民」才要上傳", en: "Proof of status: only if you ticked \"pregnant\" or \"disaster victim\"" } },
+            { text: { zh: "線上申請教學手冊，第 15 頁", en: "Online application guide, page 15" }, url: RENT_SUBSIDY_MANUAL_URL },
+          ],
+          [
+            { text: { zh: "上傳區可以「點擊複選檔案按鈕選擇文件」，一次選多個檔案", en: "The upload area lets you pick several files at once" } },
+            { text: { zh: "線上申請教學手冊，第 15 頁", en: "Online application guide, page 15" }, url: RENT_SUBSIDY_MANUAL_URL },
+          ],
+          [
+            { text: { zh: "請勿以更改附檔名方式上傳，避免審核階段無法開啟", en: "Don't just rename the file extension; reviewers may not be able to open the file" } },
+            { text: { zh: "租金補貼網站：申請教學", en: "Rent subsidy website: How to apply" }, url: SOURCE_URL_RENT_SUBSIDY_INSTRUCTION },
+          ],
+          [
+            { text: { zh: "受理期間：116 年 1 月 1 日上午 9 時至 116 年 12 月 31 日下午 5 時", en: "Application period: 9 a.m. January 1 to 5 p.m. December 31, 2027" } },
+            { text: { zh: "租金補貼網站首頁", en: "Rent subsidy website home page" }, url: SOURCE_URL_RENT_SUBSIDY_HOME },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "申請資格、補貼金額每年可能會變，這篇不整理，請直接看租金補貼網站。",
+          en: "Eligibility and amounts can change every year, so this guide doesn't cover them. Check the rent subsidy website instead.",
+        },
+      },
+      { type: "heading", text: { zh: "兩種卡關：太大、太多頁", en: "Two snags: too large, too many pages" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "租金補貼網站的常見問題也有這兩題：「附件檔案太大，上傳失敗？」和「文件太多頁面（如：租賃契約）如何一次上傳？」。官方的教學建議在電腦安裝 XnConvert（壓縮圖片）和 PDFCreator（合併成一個 PDF）。如果你手邊只有手機，或不想另外裝軟體，可以用下面的方法在瀏覽器裡完成。",
+          en: "The rent subsidy website's FAQ covers both: \"The attachment is too large and the upload failed\" and \"How do I upload a document with many pages, such as a lease, at once?\" The official guides suggest installing XnConvert (to shrink images) and PDFCreator (to combine them into one PDF) on a computer. If you only have a phone, or don't want to install software, you can do the same in your browser.",
+        },
+      },
+      { type: "heading", text: { zh: "租約：每一頁的照片合成一個 PDF", en: "Lease: combine a photo of every page into one PDF" } },
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          {
+            text: {
+              zh: "每一頁正對著拍，讓文件填滿畫面，光線均勻、不要有手的陰影。",
+              en: "Photograph each page straight on, filling the frame, in even light without your hand's shadow.",
+            },
+          },
+          {
+            text: {
+              zh: "點下面的按鈕打開 JPG 轉 PDF，會自動套用「租屋補助」情境：A4、窄邊界、目標檔案大小 5MB。",
+              en: "Use the button below to open JPG to PDF with the rent subsidy preset applied: A4, narrow margins and a 5MB target size.",
+            },
+          },
+          {
+            text: {
+              zh: "選擇租約的照片，照頁碼排好順序（可以上下移動、旋轉），按「產生 PDF」。",
+              en: "Choose the lease photos, put them in page order (you can move and rotate them), and tap Create PDF.",
+            },
+          },
+          {
+            text: {
+              zh: "下載後打開 PDF，確認每一頁都在、順序對、小字看得清楚，再上傳到申請網站。",
+              en: "Open the downloaded PDF and check that every page is there, in order, with small text still readable. Then upload it to the application site.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: RENT_SUBSIDY_SCENARIO_LINK, text: { zh: "用租屋補助情境打開 JPG 轉 PDF", en: "Open JPG to PDF with the rent subsidy preset" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "照片在你的手機或電腦上處理，不會傳到我們的伺服器；iPhone 拍的 HEIC 照片也可以直接選。一次最多 50 張。",
+          en: "Photos are processed on your phone or computer and aren't sent to our server. You can choose HEIC photos from an iPhone directly. Up to 50 images at a time.",
+        },
+      },
+      { type: "heading", text: { zh: "頁數多的租約：分成幾個 PDF", en: "Long leases: split into several PDFs" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "5MB 會平均分給每一頁，頁數越多，每一頁能用的空間越少，小字就越模糊。我們用模擬的手機照片實測：內政部的住宅租賃契約書範本是 23 頁，壓成一個 5MB 的 PDF 跟原照片差不多清楚；到 30 頁左右小字開始變糊；40 頁以上要很用力才看得清楚。",
+          en: "The 5MB is shared evenly across the pages, so the more pages there are, the less room each page gets and the blurrier small text becomes. We tested this with simulated phone photos: the Ministry of the Interior's standard residential lease template has 23 pages, and as one 5MB PDF it looked about as clear as the original photos. Small text started to blur at around 30 pages, and at 40 pages or more it was hard to read.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "所以每一頁分到不到 170 KB 時（目標 5MB 大約是 30 頁以上），工具會提醒你，並算好可以分成幾份、每份幾張。手冊寫到上傳區可以一次選多個檔案，所以把租約拆成 2 個 PDF、每個都在 5MB 以內，分別上傳就可以，不用為了塞進一個檔案把字壓糊。",
+          en: "So when each page would get less than 170 KB (about 30 pages or more at a 5MB target), the tool warns you and works out how many parts to split into and how many images go in each. The guide shows that the upload area accepts several files, so you can split the lease into two PDFs of under 5MB each and upload both, instead of squeezing everything into one file and blurring the text.",
+        },
+      },
+      { type: "heading", text: { zh: "存摺：照片太大就壓小", en: "Passbook: shrink photos that are too large" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "存摺通常只有一兩張照片。照片超過 5MB 時，用圖片壓縮填「5MB」壓小再上傳；也可以跟租約一樣放進 JPG 轉 PDF。照片在你的裝置上處理，少數情況裝置處理不了，會先問你要不要上傳，你可以選擇不要。",
+          en: "A passbook is usually just one or two photos. If a photo is over 5MB, shrink it with Compress Image using a 5MB target before uploading, or put it into JPG to PDF like the lease. Photos are processed on your device; in rare cases the device can't handle one and you'll be asked whether to upload it, which you can decline.",
+        },
+      },
+      { type: "link", path: RENT_SUBSIDY_COMPRESS_LINK, text: { zh: "用 5MB 打開圖片壓縮", en: "Open Compress Image with a 5MB target" } },
+      { type: "heading", text: { zh: "已經是 PDF 的檔案", en: "Files that are already PDFs" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "太大：", en: "Too large: " },
+            text: {
+              zh: "用 PDF 壓縮縮小裡面的圖片，文字不會變成圖片。PDF 壓縮不能指定大小，壓完請看一下有沒有在 5MB 以內。",
+              en: "Use Compress PDF to shrink the images inside; text stays as text. Compress PDF can't aim for a set size, so check that the result is under 5MB.",
+            },
+          },
+          {
+            lead: { zh: "分成好幾個檔：", en: "Several files: " },
+            text: {
+              zh: "用 PDF 合併照順序合成一個，合併後也請確認大小。",
+              en: "Use Merge PDF to combine them in order, then check the size too.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: PDF_COMPRESS_PATH, text: { zh: "打開 PDF 壓縮", en: "Open Compress PDF" } },
+      { type: "link", path: PDF_MERGE_PATH, text: { zh: "打開 PDF 合併", en: "Open Merge PDF" } },
+      { type: "heading", text: { zh: "上傳前檢查", en: "Before you upload" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          { text: { zh: "格式是 PNG、JPG 或 PDF，每個檔案在 5MB 以內。", en: "The file is PNG, JPG or PDF, and each one is under 5MB." } },
+          { text: { zh: "每一頁都在、順序正確，字看得清楚。", en: "Every page is there, in order, and the text is readable." } },
+          {
+            text: {
+              zh: "不要只把副檔名改掉（例如把 .heic 改成 .jpg），官方提醒這樣審核時可能打不開。用工具轉出來的檔案沒有這個問題。",
+              en: "Don't just rename the extension (for example .heic to .jpg); the official site warns reviewers may not be able to open it. Files converted by the tools don't have this problem.",
+            },
+          },
+          {
+            text: {
+              zh: "檔案在我們的工具裡不會上傳，但最後還是要上傳到政府的申請系統。能不能通過由主管機關審查，這個工具沒辦法保證。",
+              en: "Our tools don't upload your files, but you'll still upload them to the government's application system. Approval is up to the authorities, and these tools can't guarantee it.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "申請中央社會住宅也會用到", en: "Also useful for central social housing" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "國家住宅及都市更新中心的中央社會住宅（安居好室）線上申請，也要上傳應備文件的電子檔。申請須知寫的是「頁面完整、無設定開啟密碼且清晰可供判讀之掃描檔或照片」，我們沒有查到檔案大小的上限，請以各期招租的申請須知為準。",
+          en: "Online applications for central social housing run by the National Housing and Urban Regeneration Center (the Anjuhaoshi portal) also ask for electronic copies of documents. Its application notices require complete, legible scans or photos with no open password. We didn't find a file size limit, so follow the notice for the round you apply to.",
+        },
+      },
+      { type: "heading", text: { zh: "資料來源", en: "Sources" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "來源", en: "Source" },
+          { zh: "這篇用到的內容", en: "What we used" },
+        ],
+        rows: [
+          [
+            { text: { zh: "內政部國土管理署：300 億元中央擴大租金補貼專案 線上申請教學手冊", en: "National Land Management Agency: online application guide for the rent subsidy (Chinese)" }, url: RENT_SUBSIDY_MANUAL_URL },
+            { text: { zh: "第 15 頁：格式、5MB、必要證明、複選檔案", en: "Page 15: formats, 5MB, required documents, choosing several files" } },
+          ],
+          [
+            { text: { zh: "300 億元中央擴大租金補貼專案：常見問題", en: "Rent subsidy website: FAQ (Chinese)" }, url: SOURCE_URL_RENT_SUBSIDY_FAQ },
+            { text: { zh: "檔案太大、文件太多頁的問題", en: "The too-large and too-many-pages questions" } },
+          ],
+          [
+            { text: { zh: "300 億元中央擴大租金補貼專案：申請教學", en: "Rent subsidy website: How to apply (Chinese)" }, url: SOURCE_URL_RENT_SUBSIDY_INSTRUCTION },
+            { text: { zh: "官方建議的軟體、不要更改附檔名", en: "Recommended software; don't rename extensions" } },
+          ],
+          [
+            { text: { zh: "300 億元中央擴大租金補貼專案：首頁", en: "Rent subsidy website: home page (Chinese)" }, url: SOURCE_URL_RENT_SUBSIDY_HOME },
+            { text: { zh: "116 年度受理期間", en: "The 2027 application period" } },
+          ],
+          [
+            { text: { zh: "行政院：住宅租賃契約書範本", en: "Executive Yuan: standard residential lease template (Chinese)" }, url: SOURCE_URL_LEASE_TEMPLATE },
+            { text: { zh: "範本頁數（23 頁）", en: "Page count of the template (23 pages)" } },
+          ],
+          [
+            { text: { zh: "國家住宅及都市更新中心：林口世大運選手村社會住宅婚育戶申請須知（114 年 10 月）", en: "National Housing and Urban Regeneration Center: an application notice for Linkou social housing (Chinese, October 2025)" }, url: SOURCE_URL_SOCIAL_HOUSING_NOTICE },
+            { text: { zh: "電子檔要是完整、無開啟密碼、清晰的掃描檔或照片", en: "Files must be complete, legible scans or photos without an open password" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2027 年 1 月 1 日。規定可能會改，上傳前請以租金補貼網站和申請系統的說明為準。頁數與清晰度是我們用模擬照片在電腦上測的，實際結果會因為拍照的光線、手機而不同。",
+          en: "Last checked: January 1, 2027. Rules may change, so check the rent subsidy website and the application system before uploading. The page-count results come from our own test with simulated photos on a computer; real results depend on your lighting and phone.",
+        },
+      },
+    ],
+  },
   {
     slug: "pdf-to-jpg",
     category: "guide",
