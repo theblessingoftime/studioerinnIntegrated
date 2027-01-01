@@ -16,6 +16,7 @@ import {
   HEIC_GUIDE_PATH,
   JPG_TO_PDF_GUIDE_PATH,
   MP4_TO_MP3_GUIDE_PATH,
+  PDF_COMPRESS_GUIDE_PATH,
   PDF_MERGE_GUIDE_PATH,
   PDF_TO_JPG_GUIDE_PATH,
   PHOTO_TOO_LARGE_GUIDE_PATH,
@@ -1047,6 +1048,11 @@ export const faqItems: FaqItem[] = [
         en: "Images that are already compressed or low resolution won't shrink much either. A few special image formats (such as JPEG 2000, JBIG2, and CMYK print colors) are kept as they are. If the PDF doesn't get smaller, the page tells you and suggests using the original.",
       },
     ],
+    // aws-v6.23.0：連到 PDF 壓縮指南
+    article: {
+      path: PDF_COMPRESS_GUIDE_PATH,
+      label: { zh: "PDF 壓縮怎麼做：壓縮程度、壓不小的原因、還是太大怎麼辦", en: "Compress PDF guide: levels, why some PDFs won't shrink, and what to do next" },
+    },
   },
   {
     id: "pdfcompress-cannot",

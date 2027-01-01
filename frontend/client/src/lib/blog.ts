@@ -93,6 +93,11 @@ const PDF_MERGE_PATH = "/pdf-merge";
 export const PDF_TO_JPG_GUIDE_PATH = "/blog/pdf-to-jpg";
 const PDF_TO_JPG_PATH = "/pdf-to-jpg";
 
+// PDF 壓縮指南（aws-v6.23.0）。內容只寫工具本身的行為（pages/PdfCompress.tsx、lib/pdfCompress.ts、lib/pdfCompressCore.ts），沒有引用外部規定
+// ⚠️ 2400／1800／1300 像素、小一成才換、200MB、iOS 16.4、iPhone 50MB 的說法跟程式綁在一起，改程式時這裡要一起改
+export const PDF_COMPRESS_GUIDE_PATH = "/blog/pdf-compress";
+const PDF_COMPRESS_PATH = "/pdf-compress";
+
 // 租屋補助上傳文件指南（aws-v6.22.0）。官方來源 2027/1/1 查證；SE-LOG-170 決定每 3 個月重新查證一次（下次約 2027/4/1）
 // ⚠️ 5MB、格式、必要證明跟 scenarios.ts 的 rent-subsidy-documents 情境卡綁在一起，官方改了兩邊一起改
 // ⚠️ 170 KB、30 頁的說法跟 lib/pdfSplitHint.ts 綁在一起
@@ -102,7 +107,6 @@ export const RENT_SUBSIDY_MANUAL_URL =
   "https://pip.moi.gov.tw/Upload/HouSubsidy/File2/20261109115Y_300%E5%84%84%E5%85%83%E4%B8%AD%E5%A4%AE%E6%93%B4%E5%A4%A7%E7%A7%9F%E9%87%91%E8%A3%9C%E8%B2%BC%E5%B0%88%E6%A1%88_%E7%B7%9A%E4%B8%8A%E7%94%B3%E8%AB%8B%E6%95%99%E5%AD%B8%E6%89%8B%E5%86%8A_%E5%A4%A7%E6%A9%A1.pdf";
 const RENT_SUBSIDY_SCENARIO_LINK = `${JPG_TO_PDF_PATH}?scenario=rent-subsidy-documents`;
 const RENT_SUBSIDY_COMPRESS_LINK = `${COMPRESS_PATH}?target=5MB`;
-const PDF_COMPRESS_PATH = "/pdf-compress";
 const SOURCE_URL_RENT_SUBSIDY_HOME = "https://has.nlma.gov.tw/house300e/";
 const SOURCE_URL_RENT_SUBSIDY_FAQ = "https://has.nlma.gov.tw/house300e/front/faq";
 const SOURCE_URL_RENT_SUBSIDY_INSTRUCTION = "https://has.nlma.gov.tw/house300e/front/instruction";
@@ -111,6 +115,254 @@ const SOURCE_URL_SOCIAL_HOUSING_NOTICE = "https://www.mnd.gov.tw/File/53942";
 
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "pdf-compress",
+    category: "guide",
+    date: "2027/01/01",
+    // 標題 Robert 2027/1/1 選 A（Google Trends 台灣、過去 12 個月，pdf合併＝77：pdf壓縮 38、pdf縮小 4、
+    // pdf太大 1、pdf壓縮 免費 1、pdf檔案太大 0、pdf壓縮 線上 0、pdf壓縮 手機 0）。
+    // 跟工具頁 /pdf-compress 分工：工具頁接「直接要壓縮」，這篇接「怎麼做、壓不小怎麼辦」；升學上傳留給另一篇（Robert 12/30 同意）
+    title: {
+      zh: "PDF 壓縮怎麼做？縮小 PDF 檔案大小、文字還能選取的免上傳教學",
+      en: "How to Compress a PDF: Reduce the File Size and Keep Text Selectable, Without Uploading",
+    },
+    seoTitle: {
+      zh: "PDF 壓縮教學｜縮小 PDF 檔案大小、選壓縮程度、壓不小的原因｜StudioErinn",
+      en: "Compress PDF Guide: Reduce File Size, Choose a Level, and Why Some PDFs Won't Shrink | StudioErinn",
+    },
+    summary: {
+      zh: "PDF 太大傳不上去、寄不出去？只重新壓縮裡面的照片和掃描頁，文字還能選取，在你的手機或電腦上處理、不用上傳。說明三種壓縮程度怎麼選、為什麼有些 PDF 壓不小，以及還是太大時怎麼辦。",
+      en: "PDF too large to upload or email? Recompress only the photos and scanned pages inside, keep text selectable, and do it on your phone or computer with no upload. Covers choosing a compression level, why some PDFs won't shrink, and what to do if it's still too large.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "申請表、掃描的證件、拍照存成的 PDF，常常一份就好幾 MB，上傳網站時超過限制，Email 也寄不出去。PDF 的大小多半來自裡面的照片和掃描頁；文字和表格本身很小。所以要讓 PDF 變小，重點是把這些圖片壓小。",
+          en: "Application forms, scanned IDs and PDFs made from photos are often several megabytes, too large for upload forms or email. Most of a PDF's size comes from the photos and scanned pages inside it; text and tables take up very little. So the way to make a PDF smaller is to shrink those images.",
+        },
+      },
+      { type: "heading", text: { zh: "三個步驟壓縮 PDF", en: "Compress a PDF in three steps" } },
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          {
+            text: {
+              zh: "點下面的連結打開 PDF 壓縮，選擇一個 PDF。網頁會先檢查頁數和裡面有幾張可以壓縮的圖片。",
+              en: "Use the link below to open Compress PDF and choose a PDF. The page first checks how many pages and compressible images it has.",
+            },
+          },
+          {
+            text: {
+              zh: "選壓縮程度（不確定就用「標準」），按「壓縮 PDF」。",
+              en: "Choose a compression level (Standard if you're not sure), then tap Compress PDF.",
+            },
+          },
+          {
+            text: {
+              zh: "看壓縮前後的大小，按「下載 PDF」。下載後打開檢查一下，小字還看得清楚再使用。",
+              en: "Check the size before and after, then tap Download PDF. Open the file to make sure small text is still readable before you use it.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: PDF_COMPRESS_PATH, text: { zh: "打開 PDF 壓縮", en: "Open Compress PDF" } },
+      { type: "heading", text: { zh: "三種壓縮程度怎麼選", en: "Choosing a compression level" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "壓縮程度", en: "Level" },
+          { zh: "圖片長邊最多", en: "Longest image side" },
+          { zh: "適合", en: "Best for" },
+        ],
+        rows: [
+          [
+            { text: { zh: "高畫質", en: "High quality" } },
+            { text: { zh: "2400 像素", en: "2400 pixels" } },
+            { text: { zh: "要列印，檔案小得比較少", en: "Printing; saves less space" } },
+          ],
+          [
+            { text: { zh: "標準（建議）", en: "Standard (recommended)" } },
+            { text: { zh: "1800 像素", en: "1800 pixels" } },
+            { text: { zh: "在手機、電腦上看或上傳都清楚", en: "Viewing on phones and computers, and uploading" } },
+          ],
+          [
+            { text: { zh: "最小", en: "Smallest" } },
+            { text: { zh: "1300 像素", en: "1300 pixels" } },
+            { text: { zh: "檔案最小；掃描的小字可能比較模糊", en: "The smallest file; small scanned text may look softer" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "比較小的圖片本來就在上限以內，不會被放大，只會重新存成 JPG；新的圖片要比原本小一成以上才會換掉，不然保留原本的圖片。",
+          en: "Images already within the limit aren't enlarged; they're only saved again as JPG. A new image replaces the original only if it's at least 10% smaller; otherwise the original is kept.",
+        },
+      },
+      { type: "heading", text: { zh: "壓縮會改變什麼", en: "What compressing changes" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "不變：", en: "Unchanged: " },
+            text: {
+              zh: "文字、線條、字型都不動，壓縮後還能選取、搜尋文字；表單、書籤、連結也會保留。",
+              en: "Text, lines and fonts stay as they are, so you can still select and search text. Forms, bookmarks and links are kept too.",
+            },
+          },
+          {
+            lead: { zh: "會變：", en: "Changed: " },
+            text: {
+              zh: "照片和掃描頁縮小尺寸、重新存成 JPG，畫質會稍微下降。黑白掃描的頁面會存成彩色 JPG，看起來一樣。",
+              en: "Photos and scanned pages are resized and saved again as JPG, losing a little quality. Black-and-white scans become color JPGs but look the same.",
+            },
+          },
+          {
+            lead: { zh: "為什麼不整頁轉成圖片：", en: "Why not turn every page into an image: " },
+            text: {
+              zh: "那樣文字就不能選取了，而且純文字的 PDF 反而會變大很多，所以我們只壓縮裡面的圖片。",
+              en: "Text would no longer be selectable, and text-only PDFs would actually get much larger, so we only compress the images inside.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "為什麼有些 PDF 壓不小", en: "Why some PDFs won't shrink" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "內容主要是文字、表格、線條的 PDF 本來就很小，幾乎壓不小。這種檔案選好後，網頁會直接告訴你沒有找到可以壓縮的圖片。",
+              en: "PDFs that are mostly text, tables or lines are already small and barely shrink. When you choose one, the page tells you it found no images to compress.",
+            },
+          },
+          {
+            text: {
+              zh: "圖片已經壓縮過、解析度不高的，也很難再變小。",
+              en: "Images that are already compressed or low resolution won't shrink much either.",
+            },
+          },
+          {
+            text: {
+              zh: "少數特殊格式的圖片（例如 JPEG 2000、JBIG2、印刷用的 CMYK 色彩）會照原樣保留。",
+              en: "A few special image formats (such as JPEG 2000, JBIG2 and CMYK print colors) are kept as they are.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "壓縮後沒有變小時，網頁不會給你下載，會建議直接使用原本的檔案。",
+          en: "If the PDF doesn't get smaller, the page won't offer a download and suggests using the original file.",
+        },
+      },
+      { type: "heading", text: { zh: "壓完還是太大怎麼辦", en: "Still too large?" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "PDF 壓縮目前不能指定要壓到幾 MB，只能選壓縮程度。壓完還是超過上傳限制時，可以這樣做：",
+          en: "Compress PDF can't aim for a specific size yet; you can only choose a level. If the result is still over the limit, try these:",
+        },
+      },
+      {
+        type: "list",
+        ordered: true,
+        items: [
+          {
+            text: {
+              zh: "改選「最小」再壓一次，壓完記得檢查小字。",
+              en: "Choose Smallest and compress again, then check the small text.",
+            },
+          },
+          {
+            text: {
+              zh: "如果是掃描或拍照的文件，手邊也有紙本，可以用手機把每一頁拍下來，再用 JPG 轉 PDF 填「目標檔案大小」，直接壓到需要的大小。",
+              en: "If it's a scanned or photographed document and you have the paper copy, photograph each page with your phone and use JPG to PDF with a target file size to get exactly the size you need.",
+            },
+          },
+          {
+            text: {
+              zh: "如果上傳的地方可以選多個檔案，把文件分成幾個 PDF 分別上傳。",
+              en: "If the upload form accepts several files, split the document into a few PDFs and upload them separately.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: JPG_TO_PDF_GUIDE_PATH, text: { zh: "JPG 轉 PDF 怎麼壓到指定大小", en: "How JPG to PDF reaches a target size" } },
+      { type: "heading", text: { zh: "哪些 PDF 不能壓縮", en: "PDFs that can't be compressed" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "要密碼才能打開：", en: "Needs a password to open: " },
+            text: {
+              zh: "目前不支援，請先用原本開啟它的軟體移除密碼。",
+              en: "Not supported yet. Remove the password in the app you normally use first.",
+            },
+          },
+          {
+            lead: { zh: "不允許修改：", en: "Changes not allowed: " },
+            text: {
+              zh: "製作的人設定了不允許修改內容，我們會照這個設定不壓縮。只限制其他功能（例如不能列印）的，壓縮後會保留原本的限制。",
+              en: "If the author doesn't allow changes, we respect that and don't compress it. If only other things are restricted (such as printing), the compressed file keeps the same restrictions.",
+            },
+          },
+          {
+            lead: { zh: "有數位簽章：", en: "Digitally signed: " },
+            text: {
+              zh: "可以壓縮，但壓縮會改動檔案，簽章會失效，網頁會先請你確認。要送出有簽章的正式文件，請用原本的檔案。",
+              en: "It can be compressed, but compressing changes the file, so the signature will no longer be valid. The page asks you to confirm first. To submit a signed document, use the original.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "會上傳嗎？一次可以多大？", en: "Is it uploaded? How large can it be?" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "不會上傳。檢查檔案、壓縮 PDF，都在你的手機或電腦上完成，原檔和壓縮後的檔案都不會傳到我們的伺服器。",
+              en: "Nothing is uploaded. Checking and compressing both happen on your phone or computer, and neither the original nor the compressed file is sent to our server.",
+            },
+          },
+          {
+            text: {
+              zh: "一次壓縮 1 個 PDF，最大 200MB。整個檔案都要先放進手機或電腦的記憶體，太大時可能處理不完。",
+              en: "One PDF at a time, up to 200MB. The whole file has to fit in your device's memory, so very large files may not finish.",
+            },
+          },
+          {
+            text: {
+              zh: "需要比較新的瀏覽器，iPhone 要 iOS 16.4 以上。",
+              en: "It needs a recent browser; on iPhone, iOS 16.4 or later.",
+            },
+          },
+          {
+            text: {
+              zh: "iPhone、iPad 按「下載 PDF」會打開分享選單，選「儲存到檔案」；超過 50MB 時會問你「要下載…嗎？」，下載後到「檔案」App 的「下載項目」找。",
+              en: "On iPhone and iPad, Download PDF opens the share menu; choose Save to Files. Over 50MB, you'll be asked whether to download it; then find it in Downloads in the Files app.",
+            },
+          },
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "要上傳租屋補助的文件？官方規定每份文件不得超過 5MB，做法整理在另一篇。",
+          en: "Uploading documents for Taiwan's rent subsidy? The official limit is 5MB per document; see our separate guide.",
+        },
+      },
+      { type: "link", path: RENT_SUBSIDY_GUIDE_PATH, text: { zh: "租屋補助上傳文件教學", en: "Rent subsidy upload guide" } },
+    ],
+  },
   {
     slug: "rent-subsidy-upload",
     category: "guide",
@@ -271,6 +523,8 @@ export const blogPosts: BlogPost[] = [
         ],
       },
       { type: "link", path: PDF_COMPRESS_PATH, text: { zh: "打開 PDF 壓縮", en: "Open Compress PDF" } },
+      // aws-v6.23.0：連到 PDF 壓縮指南（壓縮程度、壓不小的原因）
+      { type: "link", path: PDF_COMPRESS_GUIDE_PATH, text: { zh: "PDF 壓縮怎麼選程度、為什麼壓不小", en: "Compress PDF guide: levels and why some PDFs won't shrink" } },
       { type: "link", path: PDF_MERGE_PATH, text: { zh: "打開 PDF 合併", en: "Open Merge PDF" } },
       { type: "heading", text: { zh: "上傳前檢查", en: "Before you upload" } },
       {

@@ -26,6 +26,16 @@ export const changelogEntries: ChangelogEntry[] = [
   {
     date: "2027/01/01",
     category: "feature",
+    version: "aws-v6.23.0",
+    title: { zh: "新增 PDF 壓縮教學文章", en: "New guide: compressing a PDF" },
+    description: {
+      zh: "新增 PDF 壓縮的教學文章：三種壓縮程度怎麼選、壓縮後什麼會變、為什麼有些 PDF 壓不小，以及壓完還是太大時怎麼辦。PDF 壓縮頁的常見問題和租屋補助文章都可以連到這篇。",
+      en: "A new guide to compressing PDFs: choosing a level, what changes, why some PDFs won't shrink, and what to do if the file is still too large. The Compress PDF FAQ and the rent subsidy guide now link to it.",
+    },
+  },
+  {
+    date: "2027/01/01",
+    category: "feature",
     version: "aws-v6.22.0",
     title: { zh: "租屋補助上傳文件：新文章與 JPG 轉 PDF 情境", en: "Rent subsidy uploads: new guide and JPG to PDF preset" },
     description: {
