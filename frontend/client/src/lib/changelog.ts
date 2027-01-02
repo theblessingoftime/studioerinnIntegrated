@@ -24,6 +24,16 @@ export const changelogCategories: Record<ChangelogCategory, { zh: string; en: st
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2027/01/02",
+    category: "feature",
+    version: "aws-v6.25.0",
+    title: { zh: "學習歷程、申請入學：新文章與情境", en: "Learning portfolio and university application: new guide and presets" },
+    description: {
+      zh: "新增一篇文章，整理高中上傳學習歷程（文件 4MB、影片 10MB）和大學申請入學備審 PDF（每一大項 5MB）的規定與壓縮方法。PDF 壓縮、JPG 轉 PDF、影片壓縮也新增學習歷程和申請入學的情境，一鍵套用大小。",
+      en: "A new guide covers Taiwan's learning portfolio limits (4MB documents, 10MB videos) and university application review PDFs (5MB per section), and how to get files under them. Compress PDF, JPG to PDF and the video tool also get learning portfolio and university application presets that set the size for you.",
+    },
+  },
+  {
     date: "2027/01/01",
     category: "feature",
     version: "aws-v6.24.0",

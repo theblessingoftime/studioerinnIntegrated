@@ -128,8 +128,280 @@ const SOURCE_URL_RENT_SUBSIDY_INSTRUCTION = "https://has.nlma.gov.tw/house300e/f
 const SOURCE_URL_LEASE_TEMPLATE = "https://www.ey.gov.tw/File/5E3A0378DE78B213?A=C";
 const SOURCE_URL_SOCIAL_HOUSING_NOTICE = "https://www.mnd.gov.tw/File/53942";
 
+// 學習歷程、申請入學備審資料指南（aws-v6.25.0，決策紀錄 SE-LOG-176）。官方來源 2027/1/2 查證
+// - 高中 4MB／10MB：教育部全球資訊網即時新聞（發布單位：國教署）。國教署自己網站的同一則會轉到過期頁，不要改用
+// - 申請入學 5MB、時程：甄選會「簡章總則」頁 → 116 學年度簡章總則 PDF 第 10～11 頁
+// ⚠️ 4MB、10MB、5MB 跟 scenarios.ts 的 learning-portfolio-*、university-application-* 情境卡綁在一起，官方改了兩邊一起改
+// ⚠️ 影片長度與解析度的換算來自 backend/services/videoTargetPlan.js（目標 9000 KB、1080p 30fps），改演算法時這裡要一起改
+// ⚠️ scenario 的值要跟 scenarios.ts 的情境 id 一樣
+export const LEARNING_PORTFOLIO_GUIDE_PATH = "/blog/learning-portfolio-pdf";
+export const SOURCE_URL_LEARNING_PORTFOLIO_LIMIT =
+  "https://www.edu.tw/News_Content.aspx?n=9E7AC85F1954DDA8&sms=169B8E91BB75571F&s=E0FF27716EE01024";
+export const SOURCE_URL_APPLY116_RULES = "https://www.cac.edu.tw/apply116/appform_1.php";
+const PORTFOLIO_PDF_COMPRESS_LINK = "/pdf-compress?scenario=learning-portfolio-pdf";
+const PORTFOLIO_JPG_TO_PDF_LINK = `${JPG_TO_PDF_PATH}?scenario=learning-portfolio-documents`;
+const PORTFOLIO_IMAGE_COMPRESS_LINK = `${COMPRESS_PATH}?target=4MB`;
+const PORTFOLIO_VIDEO_LINK = "/video?scenario=learning-portfolio-video";
+const APPLICATION_PDF_COMPRESS_LINK = "/pdf-compress?scenario=university-application-pdf";
+const APPLICATION_JPG_TO_PDF_LINK = `${JPG_TO_PDF_PATH}?scenario=university-application-documents`;
+
 // 由新到舊排列
 export const blogPosts: BlogPost[] = [
+  {
+    slug: "learning-portfolio-pdf",
+    category: "guide",
+    date: "2027/01/02",
+    // 標題 Robert 2027/1/2 選定 B（Google Trends 過去 12 個月換算 pdf合併＝76：學習歷程 約 41、備審資料 約 8；
+    // 學習歷程 1 月最高、4 月下旬第二高）。四技二專先不寫（Robert 決定），決策紀錄 SE-LOG-176
+    title: {
+      zh: "學習歷程、備審資料 PDF 太大？高中上傳 4MB、申請入學 5MB 的壓縮教學",
+      en: "Learning Portfolio or Application PDF Too Large? How to Get Under Taiwan's 4MB and 5MB Upload Limits",
+    },
+    seoTitle: {
+      zh: "學習歷程上傳檔案太大｜文件 4MB、影片 10MB、備審 PDF 5MB｜StudioErinn",
+      en: "Learning Portfolio Upload Too Large: 4MB Documents, 10MB Videos, 5MB Application PDFs | StudioErinn",
+    },
+    summary: {
+      zh: "高中上傳學習歷程檔案，文件每件 4MB、影片每件 10MB；116 學年度大學申請入學自己做的備審 PDF，每一大項 5MB。教你用手機或電腦把 PDF、照片、影片壓到規定大小以內。",
+      en: "Taiwan's high school learning portfolio accepts documents of up to 4MB and videos of up to 10MB each, and for the 2027 university application, each section of a self-made review PDF is limited to 5MB. Learn how to get PDFs, photos and videos under these limits on your phone or computer.",
+    },
+    blocks: [
+      {
+        type: "paragraph",
+        text: {
+          zh: "學習歷程要上傳兩次：高中每學期把檔案傳到學校的平台，升大學時再把審查資料傳到甄選會。兩邊的檔案大小上限不一樣，常見的卡關是 PDF 或手機照片太大、iPhone 的 HEIC 照片格式不符，還有影片超過 10MB。這篇先整理官方規定，再說明怎麼處理。",
+          en: "In Taiwan, learning portfolio files get uploaded twice: to your high school's platform every semester, and then as review materials to the university admissions committee. The two stages have different size limits. Common snags are PDFs or phone photos that are too large, iPhone HEIC photos in a format that isn't accepted, and videos over 10MB. This guide sums up the official rules first, then shows how to handle each case.",
+        },
+      },
+      { type: "heading", text: { zh: "官方怎麼規定", en: "The official rules" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "規定", en: "Rule" },
+          { zh: "出處", en: "Source" },
+        ],
+        rows: [
+          [
+            { text: { zh: "高中的文件（pdf、jpg、png）：每件 4MB", en: "High school documents (pdf, jpg, png): 4MB each" } },
+            { text: { zh: "教育部即時新聞（國教署發布）", en: "Ministry of Education news release" }, url: SOURCE_URL_LEARNING_PORTFOLIO_LIMIT },
+          ],
+          [
+            { text: { zh: "高中的影音（mp3、mp4）：每件 10MB", en: "High school audio and video (mp3, mp4): 10MB each" } },
+            { text: { zh: "教育部即時新聞（國教署發布）", en: "Ministry of Education news release" }, url: SOURCE_URL_LEARNING_PORTFOLIO_LIMIT },
+          ],
+          [
+            { text: { zh: "申請入學自己做 PDF 上傳：每一大項 5MB", en: "University application, your own PDFs: 5MB per section" } },
+            { text: { zh: "簡章總則 PDF 第 11 頁", en: "General rules PDF, page 11" }, url: SOURCE_URL_APPLY116_RULES },
+          ],
+          [
+            { text: { zh: "每個校系選「勾選」或「PDF 上傳」其中一種", en: "Each department: select files or upload PDFs, not both" } },
+            { text: { zh: "簡章總則 PDF 第 10 頁", en: "General rules PDF, page 10" }, url: SOURCE_URL_APPLY116_RULES },
+          ],
+          [
+            { text: { zh: "部分校系另外要求郵寄", en: "Some departments also ask for materials by mail" } },
+            { text: { zh: "簡章總則 PDF 第 10 頁", en: "General rules PDF, page 10" }, url: SOURCE_URL_APPLY116_RULES },
+          ],
+          [
+            { text: { zh: "測試版：116 年 4 月 9 日至 4 月 14 日", en: "Test system: April 9–14, 2027" } },
+            { text: { zh: "簡章總則 PDF 第 11 頁", en: "General rules PDF, page 11" }, url: SOURCE_URL_APPLY116_RULES },
+          ],
+          [
+            { text: { zh: "正式上傳 116 年 4 月 29 日起，確認後不能修改", en: "Uploads open April 29, 2027; no changes after confirming" } },
+            { text: { zh: "簡章總則 PDF 第 11 頁", en: "General rules PDF, page 11" }, url: SOURCE_URL_APPLY116_RULES },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "上傳平台、開放時間、每學期可以傳幾件，由各高中自己公告（例如臺北市用酷課雲），請看學校的通知；容量上限是全國統一的規定。",
+          en: "Each high school announces its own upload platform, schedule and number of items per semester (Taipei, for example, uses CooC-Cloud), so follow your school's notices. The size limits are the same nationwide.",
+        },
+      },
+      { type: "heading", text: { zh: "高中上傳：文件壓到 4MB", en: "High school uploads: documents under 4MB" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "已經是 PDF、超過 4MB：", en: "A PDF over 4MB: " },
+            text: {
+              zh: "用 PDF 壓縮套用「學習歷程 4MB」情境。只縮小裡面的圖片，文字不會變成圖片。",
+              en: "Use Compress PDF with the learning portfolio 4MB preset. Only the images inside are shrunk; text stays as text.",
+            },
+          },
+          {
+            lead: { zh: "一張照片（作品、獎狀）：", en: "A single photo (a project or certificate): " },
+            text: {
+              zh: "用圖片壓縮填 4MB。iPhone 的 HEIC 不在可以上傳的格式裡，壓縮時會一起轉成 JPG。",
+              en: "Use Compress Image with a 4MB target. iPhone HEIC photos aren't an accepted format, and they're converted to JPG as they're compressed.",
+            },
+          },
+          {
+            lead: { zh: "好幾張照片（學習單、作品的每一頁）：", en: "Several photos (worksheets, pages of a project): " },
+            text: {
+              zh: "用 JPG 轉 PDF 照順序合成一個 PDF，套用「學習歷程 4MB」情境。",
+              en: "Use JPG to PDF to combine them in order into one PDF with the learning portfolio 4MB preset.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: PORTFOLIO_PDF_COMPRESS_LINK, text: { zh: "用學習歷程情境打開 PDF 壓縮（4MB）", en: "Open Compress PDF with the learning portfolio preset (4MB)" } },
+      { type: "link", path: PORTFOLIO_IMAGE_COMPRESS_LINK, text: { zh: "用 4MB 打開圖片壓縮", en: "Open Compress Image with a 4MB target" } },
+      { type: "link", path: PORTFOLIO_JPG_TO_PDF_LINK, text: { zh: "用學習歷程情境打開 JPG 轉 PDF（4MB）", en: "Open JPG to PDF with the learning portfolio preset (4MB)" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "PDF 壓縮、圖片壓縮、JPG 轉 PDF 都在你的手機或電腦上處理，檔案不會傳到我們的伺服器。",
+          en: "Compress PDF, Compress Image and JPG to PDF all run on your phone or computer, and your files aren't sent to our server.",
+        },
+      },
+      { type: "heading", text: { zh: "多元表現的影片：壓到 10MB 以內", en: "Achievement videos: under 10MB" } },
+      {
+        type: "paragraph",
+        text: {
+          zh: "用影片壓縮套用「學習歷程影片」情境，會轉成 MP4、壓到 9MB。留 1MB 是因為影片的大小沒辦法壓得剛剛好。",
+          en: "Use the video tool with the learning portfolio video preset. It converts to MP4 and compresses to 9MB, leaving 1MB to spare because a video's final size can't be hit exactly.",
+        },
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "10MB 是固定的，影片越長，每一秒分到的空間越少，畫面就會縮得越小。用 1080p 的影片換算：",
+          en: "The 10MB is fixed, so the longer the video, the less room each second gets and the smaller the picture becomes. Starting from a 1080p video:",
+        },
+      },
+      {
+        type: "table",
+        headers: [
+          { zh: "影片長度", en: "Length" },
+          { zh: "壓完大約的解析度", en: "Approximate resolution after compressing" },
+        ],
+        rows: [
+          [{ text: { zh: "約 30 秒", en: "About 30 seconds" } }, { text: { zh: "720p", en: "720p" } }],
+          [{ text: { zh: "1～2 分鐘", en: "1–2 minutes" } }, { text: { zh: "480p", en: "480p" } }],
+          [{ text: { zh: "3 分鐘", en: "3 minutes" } }, { text: { zh: "360p", en: "360p" } }],
+          [{ text: { zh: "5 分鐘", en: "5 minutes" } }, { text: { zh: "240p，已經很難看清楚", en: "240p, which is hard to watch" } }],
+        ],
+      },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "這個工具不能剪輯長度，影片太長請先用手機剪短：iPhone 用「照片」App、Android 用 Google 相簿，都能另存剪好的片段。原始影片請留著。",
+              en: "This tool can't trim videos, so shorten long ones on your phone first: Photos on iPhone or Google Photos on Android can both save the trimmed clip separately. Keep the original.",
+            },
+          },
+          {
+            text: {
+              zh: "影片會上傳到我們的伺服器處理，最長約 90 分鐘內自動刪除。",
+              en: "Videos are uploaded to our server for processing and deleted automatically within about 90 minutes.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: PORTFOLIO_VIDEO_LINK, text: { zh: "用學習歷程影片情境打開影片壓縮", en: "Open the video tool with the learning portfolio video preset" } },
+      { type: "heading", text: { zh: "大學申請入學：備審 PDF 每一大項 5MB", en: "University application: 5MB per section of your review PDF" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            lead: { zh: "「勾選」不用壓縮：", en: "Selecting existing files needs no compressing: " },
+            text: {
+              zh: "勾選是直接用高中已經上傳的學習歷程檔案；只有自己做 PDF 上傳時，才有每一大項 5MB 的限制。",
+              en: "Selecting uses the portfolio files your high school already uploaded. The 5MB-per-section limit only applies when you upload PDFs you made yourself.",
+            },
+          },
+          {
+            lead: { zh: "Canva、Word 匯出的 PDF 太大：", en: "PDFs exported from Canva or Word are too large: " },
+            text: {
+              zh: "通常是放了很多照片。用 PDF 壓縮套用「申請入學 5MB」情境，會用高畫質當上限，壓不到時才自動往下調。",
+              en: "Usually because of the photos in them. Use Compress PDF with the university application 5MB preset. It starts from High quality and only goes lower when it has to.",
+            },
+          },
+          {
+            lead: { zh: "獎狀、證書、作品照片要合成一個大項：", en: "Certificates and project photos for one section: " },
+            text: {
+              zh: "用 JPG 轉 PDF 套用「申請入學 5MB」情境，照順序合成一個 PDF。",
+              en: "Use JPG to PDF with the university application 5MB preset to combine them in order into one PDF.",
+            },
+          },
+          {
+            lead: { zh: "要交哪些項目：", en: "Which sections to submit: " },
+            text: {
+              zh: "看各校系的分則。測試版期間可以先試傳一次，熟悉上傳流程。",
+              en: "Check each department's requirements. Try an upload during the test period to get used to the process.",
+            },
+          },
+        ],
+      },
+      { type: "link", path: APPLICATION_PDF_COMPRESS_LINK, text: { zh: "用申請入學情境打開 PDF 壓縮（5MB）", en: "Open Compress PDF with the university application preset (5MB)" } },
+      { type: "link", path: APPLICATION_JPG_TO_PDF_LINK, text: { zh: "用申請入學情境打開 JPG 轉 PDF（5MB）", en: "Open JPG to PDF with the university application preset (5MB)" } },
+      { type: "link", path: PDF_COMPRESS_GUIDE_PATH, text: { zh: "PDF 壓縮怎麼選程度、為什麼壓不小", en: "Compress PDF guide: levels and why some PDFs won't shrink" } },
+      { type: "heading", text: { zh: "上傳前檢查", en: "Before you upload" } },
+      {
+        type: "list",
+        ordered: false,
+        items: [
+          {
+            text: {
+              zh: "格式、大小符合：高中的文件 4MB、影片 10MB；申請入學每一大項 5MB。",
+              en: "Format and size fit: 4MB for high school documents, 10MB for videos, and 5MB per section for the university application.",
+            },
+          },
+          { text: { zh: "打開壓好的檔案，確認每一頁都在、字看得清楚。", en: "Open the compressed file and check that every page is there and the text is readable." } },
+          { text: { zh: "申請入學按下確認後就不能改，確認前再看一次。", en: "University application uploads can't be changed after you confirm, so check once more before confirming." } },
+          { text: { zh: "特殊選才、四技二專等其他管道的規定不一樣，請看各自的簡章。", en: "Other admission routes, such as special talent admission and vocational college admission, have different rules. Check their own guides." } },
+          {
+            text: {
+              zh: "檔案在我們的 PDF 和圖片工具裡不會上傳，但最後還是要上傳到學校或甄選會的系統。審查結果由學校決定，這些工具沒辦法保證。",
+              en: "Our PDF and image tools don't upload your files, but you'll still upload them to your school's or the admissions committee's system. Review results are up to the schools, and these tools can't guarantee them.",
+            },
+          },
+        ],
+      },
+      { type: "heading", text: { zh: "資料來源", en: "Sources" } },
+      {
+        type: "table",
+        headers: [
+          { zh: "來源", en: "Source" },
+          { zh: "這篇用到的內容", en: "What we used" },
+        ],
+        rows: [
+          [
+            {
+              text: {
+                zh: "教育部：學習歷程檔案容量上限調增（國教署發布）",
+                en: "Ministry of Education: learning portfolio size limits (Chinese)",
+              },
+              url: SOURCE_URL_LEARNING_PORTFOLIO_LIMIT,
+            },
+            { text: { zh: "文件 4MB、影音 10MB、可以上傳的格式", en: "4MB for documents, 10MB for audio and video, accepted formats" } },
+          ],
+          [
+            {
+              text: {
+                zh: "甄選會：116 學年度申請入學簡章總則",
+                en: "College Admission Committee: 2027 general rules (Chinese)",
+              },
+              url: SOURCE_URL_APPLY116_RULES,
+            },
+            { text: { zh: "PDF 第 10～11 頁：繳交方式、每一大項 5MB、測試版與上傳時間", en: "PDF pages 10–11: submission methods, 5MB per section, test and upload dates" } },
+          ],
+        ],
+      },
+      {
+        type: "paragraph",
+        text: {
+          zh: "查證日期：2027 年 1 月 2 日。規定可能會改，上傳前請以學校的通知和甄選會的簡章為準。影片長度與解析度的對照是依我們工具的計算方式換算，實際結果會因為影片內容而不同。",
+          en: "Last checked: January 2, 2027. Rules may change, so follow your school's notices and the admissions committee's guide before uploading. The length-to-resolution figures are worked out from how our tool calculates its settings; real results vary with the video.",
+        },
+      },
+    ],
+  },
   {
     slug: "ibon-famiport-print",
     category: "guide",

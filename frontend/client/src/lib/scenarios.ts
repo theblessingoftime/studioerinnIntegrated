@@ -16,6 +16,7 @@ import {
   CONVENIENCE_PRINT_GUIDE_PATH,
   HEIC_GUIDE_PATH,
   JPG_TO_PDF_GUIDE_PATH,
+  LEARNING_PORTFOLIO_GUIDE_PATH,
   MP4_TO_MP3_GUIDE_PATH,
   PDF_COMPRESS_GUIDE_PATH,
   PDF_MERGE_GUIDE_PATH,
@@ -23,10 +24,12 @@ import {
   PHOTO_TOO_LARGE_GUIDE_PATH,
   RENT_SUBSIDY_GUIDE_PATH,
   RENT_SUBSIDY_MANUAL_URL,
+  SOURCE_URL_APPLY116_RULES,
   SOURCE_URL_FAMIPORT_FAQ,
   SOURCE_URL_FAMIPORT_PRINT,
   SOURCE_URL_IBON_FAQ,
   SOURCE_URL_IBON_UPLOAD,
+  SOURCE_URL_LEARNING_PORTFOLIO_LIMIT,
   TRAFFIC_REPORT_GUIDE_PATH,
 } from "@/lib/blog";
 import type { LocalizedText, RegionCode } from "@/lib/i18n";
@@ -501,6 +504,22 @@ export const musicScenarios: Scenario<MusicPreset>[] = [
 
 // ── 影片 ─────────────────────────────────────────────────
 
+// ── 學習歷程、申請入學（aws-v6.25.0，決策紀錄 SE-LOG-176；Robert 2027/1/2 同意 5 張）──
+// 4MB／10MB 的出處是教育部即時新聞（發布單位：國教署），5MB 的出處是甄選會 116 學年度簡章總則，2027/1/2 查證
+// 數字跟文章 /blog/learning-portfolio-pdf 綁在一起，官方改了兩邊一起改
+const SOURCE_LEARNING_PORTFOLIO_LIMIT: ScenarioSource = {
+  label: { zh: "教育部：學習歷程檔案容量上限調增（發布單位：國教署）", en: "Ministry of Education: learning portfolio file size limits (Chinese)" },
+  url: SOURCE_URL_LEARNING_PORTFOLIO_LIMIT,
+};
+const SOURCE_APPLY116_RULES: ScenarioSource = {
+  label: { zh: "甄選會：116 學年度大學申請入學簡章總則（PDF 第 10～11 頁）", en: "College Admission Committee: 2027 application general rules (PDF pages 10–11, Chinese)" },
+  url: SOURCE_URL_APPLY116_RULES,
+};
+const LEARNING_PORTFOLIO_GUIDE: ScenarioGuide = {
+  path: LEARNING_PORTFOLIO_GUIDE_PATH,
+  label: { zh: "完整教學：高中 4MB、影片 10MB、申請入學 5MB", en: "Full guide: 4MB, 10MB and 5MB limits" },
+};
+
 export const videoScenarios: Scenario<VideoPreset>[] = [
   {
     id: "hevc-to-mp4",
@@ -543,6 +562,28 @@ export const videoScenarios: Scenario<VideoPreset>[] = [
       path: TRAFFIC_REPORT_GUIDE_PATH,
       label: { zh: "各縣市檔案大小與格式對照表", en: "File limits by city" },
     },
+  },
+  {
+    id: "learning-portfolio-video",
+    region: "TW",
+    title: { zh: "學習歷程：多元表現影片壓到 10MB 以內", en: "Learning portfolio: achievement videos under 10MB" },
+    description: {
+      zh: "高中上傳學習歷程的影音檔案限 mp3、mp4，每件上限 10MB。套用後會轉成 MP4、壓到 9MB，需要時自動縮小解析度。",
+      en: "Taiwan's high school learning portfolio accepts mp3 or mp4 audio and video of up to 10MB each. This converts to MP4 and compresses to 9MB, lowering the resolution if needed.",
+    },
+    preset: { outputFormat: "mp4", qualityLevel: "standard", maxWidth: "", targetSizeKB: 9000 },
+    notes: [
+      {
+        zh: "影片越長畫面越小：1080p 影片約 30 秒會是 720p、1～2 分鐘 480p、3 分鐘 360p。",
+        en: "The longer the video, the smaller the picture: from 1080p, about 30 seconds gives 720p, 1–2 minutes 480p and 3 minutes 360p.",
+      },
+      {
+        zh: "本工具不能剪輯長度，太長請先用手機剪短（iPhone 用「照片」App、Android 用 Google 相簿），原始影片要留著。",
+        en: "This tool can't trim videos. Shorten long ones on your phone first (Photos on iPhone or Google Photos on Android) and keep the original.",
+      },
+    ],
+    sources: [SOURCE_LEARNING_PORTFOLIO_LIMIT],
+    guide: LEARNING_PORTFOLIO_GUIDE,
   },
   {
     id: "old-pc-video",
@@ -737,6 +778,50 @@ export const pdfScenarios: Scenario<PdfPreset>[] = [
       label: { zh: "完整教學：ibon、全家上傳限制與檔案準備", en: "Full guide: ibon and FamiPort limits and file preparation" },
     },
   },
+  {
+    id: "learning-portfolio-documents",
+    region: "TW",
+    title: { zh: "學習歷程：照片合成 PDF（4MB）", en: "Learning portfolio: photos as one PDF (4MB)" },
+    description: {
+      zh: "高中上傳學習歷程的文件限 pdf、jpg、png，每件上限 4MB。把學習單、作品每一頁的照片照順序合成一個 A4 PDF，壓到 4MB 以內。",
+      en: "Taiwan's high school learning portfolio accepts pdf, jpg or png documents of up to 4MB each. Combine photos of each worksheet or project page, in order, into one A4 PDF under 4MB.",
+    },
+    preset: { pageSize: "a4", margin: "narrow", qualityLevel: "standard", targetSizeKB: 4000 },
+    notes: [
+      {
+        zh: "iPhone 的 HEIC 照片不在可以上傳的格式裡，這裡可以直接選 HEIC，轉出來的 PDF 就能上傳。",
+        en: "iPhone HEIC photos aren't an accepted format, but you can choose HEIC photos here and upload the resulting PDF.",
+      },
+      {
+        zh: "上傳平台、時間、件數依各高中公告。",
+        en: "Each high school announces its own upload platform, schedule and number of items.",
+      },
+    ],
+    sources: [SOURCE_LEARNING_PORTFOLIO_LIMIT],
+    guide: LEARNING_PORTFOLIO_GUIDE,
+  },
+  {
+    id: "university-application-documents",
+    region: "TW",
+    title: { zh: "申請入學：照片合成備審 PDF（5MB）", en: "University application: photos as a review PDF (5MB)" },
+    description: {
+      zh: "116 學年度大學申請入學，自己做 PDF 上傳時，每一大項的檔案以 5MB 為限。把獎狀、證書、作品的照片照順序合成一個 A4 PDF，壓到 5MB 以內。",
+      en: "For Taiwan's 2027 university application, each section you upload as your own PDF is limited to 5MB. Combine photos of certificates or projects, in order, into one A4 PDF under 5MB.",
+    },
+    preset: { pageSize: "a4", margin: "narrow", qualityLevel: "standard", targetSizeKB: 5000 },
+    notes: [
+      {
+        zh: "「勾選」高中已上傳的學習歷程檔案不用壓縮；每個校系只能選勾選或 PDF 上傳其中一種。",
+        en: "Selecting portfolio files your high school already uploaded needs no compressing. For each department, choose either selecting or uploading PDFs, not both.",
+      },
+      {
+        zh: "正式上傳 116 年 4 月 29 日起，按下確認後不能修改，確認前請再檢查一次。",
+        en: "Uploads open April 29, 2027 and can't be changed after you confirm, so check again before confirming.",
+      },
+    ],
+    sources: [SOURCE_APPLY116_RULES],
+    guide: LEARNING_PORTFOLIO_GUIDE,
+  },
   // aws-v6.22.0：租屋補助（300 億元中央擴大租金補貼）線上申請的上傳文件（決策紀錄 SE-LOG-171）
   // 5MB 的出處是國土署的線上申請教學手冊，2027/1/1 查證；數字只寫在這裡和文章，官方改了兩邊一起改
   {
@@ -801,6 +886,46 @@ export const pdfCompressScenarios: Scenario<PdfCompressPreset>[] = [
       path: RENT_SUBSIDY_GUIDE_PATH,
       label: { zh: "完整教學：官方規定、頁數多怎麼辦", en: "Full guide: official rules and long leases" },
     },
+  },
+  {
+    id: "learning-portfolio-pdf",
+    region: "TW",
+    title: { zh: "學習歷程：PDF 壓到 4MB", en: "Learning portfolio: PDF under 4MB" },
+    description: {
+      zh: "高中上傳學習歷程的文件限 pdf、jpg、png，每件上限 4MB。PDF 太大時，用高畫質當上限壓到 4MB 以內，文字不會變成圖片。",
+      en: "Taiwan's high school learning portfolio accepts documents of up to 4MB each. If your PDF is too large, this compresses it under 4MB with High quality as the limit, and text stays as text.",
+    },
+    preset: { level: "high", targetSizeKB: 4000 },
+    notes: [
+      {
+        zh: "上傳平台、時間、件數依各高中公告。",
+        en: "Each high school announces its own upload platform, schedule and number of items.",
+      },
+    ],
+    sources: [SOURCE_LEARNING_PORTFOLIO_LIMIT],
+    guide: LEARNING_PORTFOLIO_GUIDE,
+  },
+  {
+    id: "university-application-pdf",
+    region: "TW",
+    title: { zh: "申請入學：備審 PDF 壓到 5MB", en: "University application: review PDF under 5MB" },
+    description: {
+      zh: "116 學年度大學申請入學，自己做 PDF 上傳時，每一大項的檔案以 5MB 為限。Canva、Word 匯出的 PDF 太大時，用高畫質當上限壓到 5MB 以內。",
+      en: "For Taiwan's 2027 university application, each section you upload as your own PDF is limited to 5MB. If a PDF exported from Canva or Word is too large, this compresses it under 5MB with High quality as the limit.",
+    },
+    preset: { level: "high", targetSizeKB: 5000 },
+    notes: [
+      {
+        zh: "「勾選」高中已上傳的學習歷程檔案不用壓縮；每個校系只能選勾選或 PDF 上傳其中一種。",
+        en: "Selecting portfolio files your high school already uploaded needs no compressing. For each department, choose either selecting or uploading PDFs, not both.",
+      },
+      {
+        zh: "正式上傳 116 年 4 月 29 日起，按下確認後不能修改，確認前請再檢查一次。",
+        en: "Uploads open April 29, 2027 and can't be changed after you confirm, so check again before confirming.",
+      },
+    ],
+    sources: [SOURCE_APPLY116_RULES],
+    guide: LEARNING_PORTFOLIO_GUIDE,
   },
   {
     id: "ibon-print-pdf",
